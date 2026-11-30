@@ -277,9 +277,9 @@ export interface Xkc25CalibrateOptions {
 }
 
 function defaultSleep(ms: number): Promise<void> {
+  // Без `unref`: пауза держит event loop (см. commands.ts).
   return new Promise((resolve) => {
-    const timer = setTimeout(resolve, ms);
-    timer.unref?.();
+    setTimeout(resolve, ms);
   });
 }
 

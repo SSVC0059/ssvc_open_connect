@@ -72,7 +72,7 @@ export function assertUniqueToolNames(tools: readonly ToolDef[]): readonly ToolD
   }
   if (duplicates.size > 0) {
     throw new Error(
-      `Каталог инструментов содержит повторяющиеся имена: ${[...duplicates].sort().join(', ')}. ` +
+      `Каталог инструментов содержит повторяющиеся имена: ${[...duplicates].sort((a, b) => a.localeCompare(b)).join(', ')}. ` +
         'У каждого инструмента должно быть ровно одно определение: дубликат молча перекрыл бы ' +
         'соседний инструмент в реестре MCP.',
     );
@@ -87,7 +87,7 @@ export const allTools: readonly ToolDef[] = assertUniqueToolNames(
 
 /** Имена инструментов в алфавитном порядке — стабильны для тестов и документации. */
 export const uniqueToolNames: readonly string[] = Object.freeze(
-  allTools.map((tool) => tool.name).sort(),
+  allTools.map((tool) => tool.name).sort((a, b) => a.localeCompare(b)),
 );
 
 /** Инструмент по имени (для тестов и диагностики); `undefined`, если такого нет. */
