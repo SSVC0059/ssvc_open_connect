@@ -28,7 +28,7 @@
  */
 
 import { mkdir, writeFile } from 'node:fs/promises';
-import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
+import { dirname, isAbsolute, relative, resolve, sep, win32 } from 'node:path';
 import type { DeviceClient, HttpResponse } from '../device/DeviceClient.js';
 import {
   bodyForDetails,
@@ -625,11 +625,27 @@ function resolveSaveDir(saveDir: string | undefined, baseDir: string): string {
       details: { save_dir: requested },
     });
   }
-  if (isAbsolute(requested)) {
+  // win32-проверка обязательна: `isAbsolute` из node:path на Linux не считает
+  // `C:\outside` абсолютным, и такой save_dir проходил проверку.
+  if (isAbsolute(requested) || win32.isAbsolute(requested)) {
     throw new OcError('validation_failed', 'save_dir должен быть относительным путём', {
       hint:
         'Абсолютные пути запрещены: файлы сохраняются только внутри рабочего каталога ' +
         `MCP-сервера. Используйте, например, ${DEFAULT_DOWNLOAD_DIR}.`,
+      details: { save_dir: requested },
+    });
+  }
+
+  // Сегменты `..` проверяются до resolve и по обоим разделителям: на Linux
+  // `a\..\..\outside` — обычное имя каталога, и выход наружу прошёл бы.
+  const hasParentSegment = requested
+    .split(/[\\/]+/)
+    .some((segment) => segment === '..');
+  if (hasParentSegment) {
+    throw new OcError('validation_failed', 'save_dir выходит за пределы рабочего каталога', {
+      hint:
+        'Файлы нельзя сохранять вне каталога MCP-сервера. Укажите относительный путь ' +
+        `внутри него, например ${DEFAULT_DOWNLOAD_DIR}.`,
       details: { save_dir: requested },
     });
   }
