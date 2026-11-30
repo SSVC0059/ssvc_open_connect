@@ -102,7 +102,10 @@
 <div class="flex min-w-0 flex-col gap-3">
 	<div class="grid gap-2 sm:grid-cols-3">
 		{#each metrics as metric (metric.label)}
-			<div class="border-base-content/10 bg-base-200/40 min-w-0 rounded-lg border p-3">
+			<div
+				class="border-base-content/10 bg-base-200/40 min-w-0 rounded-lg border p-3"
+				data-metric={metric.label}
+			>
 				<span class="text-base-content/60 block text-xs leading-snug">{metric.label}</span>
 				<span class="mt-0.5 block text-base font-semibold break-words">{metric.value}</span>
 				<span class="text-base-content/60 mt-0.5 block text-xs leading-snug">{metric.hint}</span>

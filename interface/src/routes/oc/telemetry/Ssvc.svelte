@@ -18,6 +18,9 @@
 		fetchXkc25Status
 	} from '$lib/api/ssvcApi';
 	import Control from '$lib/components/Telemetry/Control.svelte';
+	import PredecEvents from '$lib/components/Telemetry/PredecEvents.svelte';
+	import { appendPredecEvents, type PredecEvent } from '$lib/components/Telemetry/predecEvents';
+	import { predecEventDelta } from '$lib/actions/rectificationRules';
 	import ValveParameters from '$lib/components/Telemetry/ValveParameters.svelte';
 	import { getStageDescription } from '$lib/utils/ssvcHelper';
 	import ThermalSensors from '$lib/components/Telemetry/ThermalSensors.svelte';
@@ -25,6 +28,18 @@
 	import ApiVersionGuard from '$lib/components/ApiVersionGuard.svelte';
 
 	let data = $state<SsvcOpenConnectMessage | null>();
+
+	/**
+	 * События предекремента: `preempt_cnt` опрашивается раз в 2 с, поэтому
+	 * фиксируем только прирост между опросами. Сбрасываем при смене прогона —
+	 * это новый этап со своим счётчиком.
+	 */
+	let prevPreemptCnt = $state<number | null>(null);
+	let predecEvents = $state<PredecEvent[]>([]);
+	let predecEventIndex = $state(0);
+	let predecRunKey = $state<string | null>(null);
+	// Опрос телеметрии не должен выполняться параллельно сам с собой.
+	let telemetryInFlight = false;
 	let temperatureResponse = $state<TemperatureResponse | null>();
 	let alarmThresholds = $state<AlarmThresholdsState | null>();
 	let xkc25Status = $state<Xkc25StatusResponse | null>(null);
@@ -219,6 +234,11 @@
 	};
 
 	async function loadTelemetry(): Promise<void> {
+		// Не запускаем новый опрос, пока не вернулся предыдущий: поздний ответ
+		// откатил бы baseline preempt_cnt и продублировал событие.
+		if (telemetryInFlight) return;
+		telemetryInFlight = true;
+
 		try {
 			const shouldGetTelemetry = telemetryCounter % (TELEMETRY_INTERVAL / BASE_INTERVAL) === 0;
 			const shouldGetStatus = statusCounter % (STATUS_INTERVAL / BASE_INTERVAL) === 0;
@@ -248,12 +268,42 @@
 					merged.status = base.status;
 				}
 
+				// Новый прогон: счётчик preempt_cnt мог сброситься — начинаем заново,
+				// чтобы сам сброс не выглядел как событие предекремента. `pid`
+				// различает прогоны с одинаковым этапом.
+				const nextTelemetry = merged.telemetry;
+				const runKey = `${nextTelemetry.type ?? ''}:${nextTelemetry.pid ?? ''}`;
+				if (predecRunKey !== runKey) {
+					predecRunKey = runKey;
+					prevPreemptCnt = null;
+					predecEvents = [];
+					predecEventIndex = 0;
+				}
+
+				const nextPreemptCnt = nextTelemetry.preempt_cnt;
+				if (typeof nextPreemptCnt === 'number') {
+					const delta = predecEventDelta(prevPreemptCnt, nextPreemptCnt);
+					if (delta > 0) {
+						predecEventIndex += 1;
+						predecEvents = appendPredecEvents(predecEvents, {
+							index: predecEventIndex,
+							count: delta,
+							td1: nextTelemetry.common?.tp1,
+							td2: nextTelemetry.common?.tp2
+						});
+					}
+					prevPreemptCnt = nextPreemptCnt;
+				}
+
 				data = merged;
 			}
 
 			telemetryCounter++;
 			statusCounter++;
-		} catch (err: any) {}
+		} catch (err: any) {
+		} finally {
+			telemetryInFlight = false;
+		}
 	}
 
 	$effect(() => {
@@ -443,6 +493,15 @@
 							{@render param(row.label, row.value)}
 						{/each}
 					</dl>
+				</section>
+			{/if}
+
+			{#if predecEvents.length > 0}
+				<section class="flex min-w-0 flex-col gap-1.5">
+					<h2 class="text-base-content/50 text-xs font-semibold tracking-wide uppercase">
+						Предекременты
+					</h2>
+					<PredecEvents events={predecEvents} />
 				</section>
 			{/if}
 		</div>

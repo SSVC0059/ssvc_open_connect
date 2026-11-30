@@ -272,6 +272,7 @@
 		gap: 0.5rem;
 		align-items: center;
 		flex-wrap: nowrap;
+		flex-shrink: 0;
 	}
 
 	:global(.value-item) {
@@ -285,10 +286,12 @@
 		font: inherit;
 		font-weight: 600;
 		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
 	}
 
 	:global(.value-unit) {
 		font-size: 0.8125rem;
+		white-space: nowrap;
 		opacity: 0.65;
 	}
 
