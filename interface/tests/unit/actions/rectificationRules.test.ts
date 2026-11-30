@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
 	FORMULA_END_TEMP,
 	FORMULA_START_TEMP_DEFAULT,
+	FORMULA_START_TEMP_MIN,
 	formulaModeHint,
 	formulaModeLabel,
 	formulaStartTempForMode,
@@ -88,10 +89,13 @@ describe('rectificationRules: пороги защиты', () => {
 });
 
 describe('rectificationRules: температура начала формулы', () => {
-	it('нормализует пустое значение в 92 °C', () => {
-		expect(normalizeFormulaStartTemp(0)).toBe(FORMULA_START_TEMP_DEFAULT);
-		expect(normalizeFormulaStartTemp(undefined)).toBe(FORMULA_START_TEMP_DEFAULT);
-		expect(normalizeFormulaStartTemp(Number.NaN)).toBe(FORMULA_START_TEMP_DEFAULT);
+	// Отклонение от main: прошивка (setFormulaStartTemp) клампит 0 в 84 °C,
+	// поэтому пустое значение нормализуется в нижнюю границу, а не в дефолт 92.
+	// 92 °C — это дефолт нового профиля, а не результат нормализации нуля.
+	it('нормализует пустое значение в нижнюю границу 84 °C', () => {
+		expect(normalizeFormulaStartTemp(0)).toBe(FORMULA_START_TEMP_MIN);
+		expect(normalizeFormulaStartTemp(undefined)).toBe(FORMULA_START_TEMP_MIN);
+		expect(normalizeFormulaStartTemp(Number.NaN)).toBe(FORMULA_START_TEMP_MIN);
 	});
 
 	it('зажимает значение в диапазон 84…100 °C', () => {
@@ -103,7 +107,7 @@ describe('rectificationRules: температура начала формулы
 	it('для «авто 92+» использует фиксированные 92 °C', () => {
 		expect(formulaStartTempForMode(2, 95)).toBe(FORMULA_START_TEMP_DEFAULT);
 		expect(formulaStartTempForMode(1, 95)).toBe(95);
-		expect(formulaStartTempForMode(0, 0)).toBe(FORMULA_START_TEMP_DEFAULT);
+		expect(formulaStartTempForMode(1, 0)).toBe(FORMULA_START_TEMP_MIN);
 	});
 
 	it('даёт разные подписи и пояснения для режимов', () => {

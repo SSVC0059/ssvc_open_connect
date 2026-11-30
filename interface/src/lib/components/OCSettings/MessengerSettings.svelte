@@ -19,35 +19,16 @@
 	);
 </script>
 
-<div class="messenger-stack">
-	<h2 class="messenger-stack__title">Telegram</h2>
-	<TelegramSettings disabled={!subsystemsState.telegram_bot} onToggle={onToggleTelegram} />
+<div class="flex min-w-0 flex-col gap-5">
+	<section class="space-y-3">
+		<h3 class="text-base-content/50 text-xs font-semibold tracking-wide uppercase">Telegram</h3>
+		<TelegramSettings disabled={!subsystemsState.telegram_bot} onToggle={onToggleTelegram} />
+	</section>
 
 	{#if vkFeature}
-		<h2 class="messenger-stack__title messenger-stack__title--second">ВКонтакте</h2>
-		<VkSettings disabled={!subsystemsState.vk_bot} onToggle={onToggleVk} />
+		<section class="border-base-content/10 space-y-3 border-t pt-4">
+			<h3 class="text-base-content/50 text-xs font-semibold tracking-wide uppercase">ВКонтакте</h3>
+			<VkSettings disabled={!subsystemsState.vk_bot} onToggle={onToggleVk} />
+		</section>
 	{/if}
 </div>
-
-<style lang="scss">
-	@use '$lib/styles/base/variables' as v;
-
-	.messenger-stack {
-		display: flex;
-		flex-direction: column;
-		gap: 0;
-	}
-
-	.messenger-stack__title {
-		font-size: 1.125rem;
-		font-weight: 600;
-		margin: 0 0 0.75rem;
-		color: var(--color-base-content, inherit);
-	}
-
-	.messenger-stack__title--second {
-		margin-top: 1.5rem;
-		padding-top: 1rem;
-		border-top: 1px solid color-mix(in srgb, var(--color-base-content, #888) 12%, transparent);
-	}
-</style>

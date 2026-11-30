@@ -9,7 +9,7 @@
 	&__header {
 		flex-shrink: 0;
 		padding-bottom: 0.5rem;
-		border-bottom: 1px solid oklch(var(--bc) / 0.12);
+		border-bottom: 1px solid color-mix(in oklab, var(--color-base-content) 12%, transparent);
 	}
 
 	/* Прокрутка страницы — у родителя (.drawer-content > … overflow-y-auto), без вложенного scrollport */
@@ -21,7 +21,7 @@
 	&__section {
 		padding-bottom: 1.5rem;
 		margin-bottom: 1.5rem;
-		border-bottom: 1px solid oklch(var(--bc) / 0.1);
+		border-bottom: 1px solid color-mix(in oklab, var(--color-base-content) 10%, transparent);
 		scroll-margin-top: 0.75rem;
 
 		&:last-child {
@@ -43,7 +43,7 @@
 	&__section--target {
 		@media (max-width: v.$breakpoint-md - 1px) {
 			border-radius: 0.5rem;
-			outline: 2px solid oklch(var(--p) / 0.45);
+			outline: 2px solid color-mix(in oklab, var(--color-primary) 45%, transparent);
 			outline-offset: 0.25rem;
 		}
 	}
@@ -52,7 +52,7 @@
 		margin: 0 0 0.75rem;
 		font-size: 1.125rem;
 		font-weight: 600;
-		color: oklch(var(--bc));
+		color: var(--color-base-content);
 		text-align: center;
 		width: 100%;
 
@@ -67,31 +67,8 @@
 
 	&__footer {
 		flex-shrink: 0;
-		border-top: 1px solid oklch(var(--bc) / 0.1);
+		border-top: 1px solid color-mix(in oklab, var(--color-base-content) 10%, transparent);
 		padding-top: 1rem;
-	}
-
-	@media (max-width: v.$breakpoint-md - 1px) {
-		:global(.settings-container) {
-			box-shadow: none;
-		}
-	}
-
-	&--dense-grid {
-		@media (max-width: v.$breakpoint-md - 1px) {
-			:global(.settings-grid) {
-				gap: 0.5rem;
-			}
-
-			:global(.settings-grid .settings-panel .settings-section) {
-				margin: 0.25rem;
-				padding: 0.625rem 0.75rem;
-			}
-
-			:global(.settings-panel .settings-section .settings-section-title) {
-				margin-bottom: 0.5rem;
-			}
-		}
 	}
 
 	/* Как system/update/+page: только отступ между карточками, без линии под каждой секцией */

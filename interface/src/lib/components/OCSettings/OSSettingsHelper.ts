@@ -20,6 +20,15 @@ export function getZoneDescription(zone: string): string {
 			return 'Атмосфера';
 		case 'deleted':
 			return 'удаленные';
+		// Приёмные ёмкости — зоны прошивки для датчиков уровня XKC-25
+		// (`SensorZone::RECEIVER_TANK_1…3`). Без этих case'ов ключ попадал в
+		// «не известная», и на экране висело сырое `receiver_tank_1`.
+		case 'receiver_tank_1':
+			return 'Приёмная ёмкость 1';
+		case 'receiver_tank_2':
+			return 'Приёмная ёмкость 2';
+		case 'receiver_tank_3':
+			return 'Приёмная ёмкость 3';
 		default:
 			return `не известная`;
 	}

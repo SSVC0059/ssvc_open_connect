@@ -1,30 +1,18 @@
 <script lang="ts">
-	import type { PageData } from './$types';
-	import SystemMetrics from './SystemMetrics.svelte';
-	import BatteryMetrics from './BatteryMetrics.svelte';
-	import { user } from '$lib/stores/user';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
+	import SystemMetricsTab from '../SystemMetricsTab.svelte';
 
-	interface Props {
-		data: PageData;
-	}
-
-	let { data }: Props = $props();
-
+	/**
+	 * Адрес `/system/metrics` оставлен рабочим для старых ссылок: он показывает
+	 * ту же вкладку, что `/system?tab=metrics`. Отдельная копия экрана на
+	 * легаси-стилях удалена — источником истины стала вкладка.
+	 */
 	if (!page.data.features.analytics && !page.data.features.battery) {
 		goto('/');
 	}
 </script>
 
-<div
-	class="mx-0 my-1 flex flex-col space-y-4
-     sm:mx-8 sm:my-8"
->
-	{#if page.data.features.analytics}
-		<SystemMetrics />
-	{/if}
-	{#if page.data.features.battery}
-		<BatteryMetrics />
-	{/if}
+<div class="mx-0 my-1 flex min-w-0 flex-col px-3 py-2 sm:mx-8 sm:my-4 sm:px-0">
+	<SystemMetricsTab />
 </div>

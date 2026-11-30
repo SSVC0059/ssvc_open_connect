@@ -9,6 +9,10 @@
  *
  * Модуль не импортирует Svelte и API: только чистые функции, чтобы одно и то же
  * правило не расходилось между экранами и проверялось юнит-тестами.
+ *
+ * Зеркало модели: те же константы и функции живут в
+ * `packages/rectification/src/formula.js` (Node/MCP не могут импортировать TS).
+ * Значения обязаны совпадать; расхождение — дефект, а не «две реализации».
  */
 
 /** Значения `predec` в UART API: 0 — выключен, 7 и 13 — сотые доли °C. */
@@ -106,10 +110,17 @@ export function protectionThresholds(
 	return { stopAt, predecAt };
 }
 
-/** Нормализует температуру начала формулы: 0/пусто → 92, кламп 84…100. */
+/**
+ * Нормализует температуру начала формулы: 0/пусто → 84 °C, кламп 84…100.
+ *
+ * Сознательное отклонение от main (там 0 → 92): прошивка
+ * (`SvcSettings.cpp`, `setFormulaStartTemp`) клампит значение в 84…100 °C,
+ * поэтому отправленный 0 реально станет 84 °C. 92 °C — дефолт нового профиля
+ * (`FORMULA_START_TEMP_DEFAULT`), а не результат нормализации нуля.
+ */
 export function normalizeFormulaStartTemp(value: number | null | undefined): number {
 	if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
-		return FORMULA_START_TEMP_DEFAULT;
+		return FORMULA_START_TEMP_MIN;
 	}
 	return Math.min(Math.max(value, FORMULA_START_TEMP_MIN), FORMULA_START_TEMP_MAX);
 }
@@ -119,7 +130,7 @@ export function normalizeFormulaStartTemp(value: number | null | undefined): num
  *
  * Для «авто 92+» руководство называет фиксированный порог 92 °C, а UART-документ
  * говорит, что `formula_start_temp` актуальна при `formula=1`. Поэтому в режиме 2
- * используем 92 °C, пока поведение не проверено на живом контроллере.
+ * используем 92 °C, независимо от сохранённого значения (включая 0).
  */
 export function formulaStartTempForMode(
 	mode: number,
@@ -148,6 +159,8 @@ export function formulaModeHint(mode: number): string {
 /**
  * Прирост счётчика `preempt_cnt` между опросами. Сброс счётчика (новый этап)
  * и первый опрос события не дают.
+ *
+ * Для панели телеметрии (следующий этап): в расчёте плана не используется.
  */
 export function predecEventDelta(
 	prev: number | null | undefined,
@@ -161,7 +174,11 @@ export function predecEventDelta(
 
 export type PredecVerdict = 'early' | 'normal' | 'late';
 
-/** Оценка первого предекремента по ТД2 в момент события. */
+/**
+ * Оценка первого предекремента по ТД2 в момент события.
+ *
+ * Для панели телеметрии (следующий этап): в расчёте плана не используется.
+ */
 export function predecVerdict(td2: number | null | undefined): PredecVerdict | null {
 	if (typeof td2 !== 'number' || !Number.isFinite(td2)) return null;
 	if (td2 < PREDEC_OPTIMAL_MIN_TD2) return 'early';

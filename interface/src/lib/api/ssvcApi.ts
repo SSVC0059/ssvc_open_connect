@@ -3,6 +3,7 @@ import { user } from '$lib/stores/user';
 import { get, writable } from 'svelte/store';
 import type { AlarmThresholdsState, TemperatureResponse } from '$lib/types/Sensors';
 import type {
+	CommandAcceptedResponse,
 	OcHardwareConfigResponse,
 	OcHardwareFaultsResponse,
 	SendCommandResponse,
@@ -98,20 +99,12 @@ export async function updateSetting(field: string, value: unknown): Promise<bool
 export async function saveSettings(
 	settings: Partial<SsvcSettings> | undefined
 ): Promise<boolean> {
-	console.log('Attempting to save settings:', settings);
 	const url = '/rest/settings';
-	console.log(`Sending PUT request to ${url}`);
-
 	const response = await apiFetch<unknown>(url, 'PUT', settings);
 
-	console.log('saveSettings response:', response);
-
-	if (response.success) {
-		console.log('Settings saved successfully.');
-	} else {
+	if (!response.success) {
 		console.error('Failed to save settings:', response.error);
 	}
-
 	return response.success;
 }
 
@@ -128,19 +121,6 @@ export async function fetchSensorsTemperatureByZone(): Promise<TemperatureRespon
  */
 export async function updateSensorZone(address: string, zone: string): Promise<boolean> {
 	const url = `/rest/sensors/zone?address=${encodeURIComponent(address)}&zone=${encodeURIComponent(zone)}`;
-	const response = await apiFetch<unknown>(url, 'PUT');
-	return response.success;
-}
-
-/**
- * Обновление порогов датчика
- */
-export async function updateSensorThresholds(
-	address: string,
-	warning: number,
-	critical: number,
-): Promise<boolean> {
-	const url = `/rest/sensors/thresholds?address=${encodeURIComponent(address)}&warning=${warning}&critical=${critical}`;
 	const response = await apiFetch<unknown>(url, 'PUT');
 	return response.success;
 }
@@ -358,7 +338,7 @@ export async function postXkc25Calibrate(
  * Отправка команды на сервер
  */
 export async function sendCommand(command: string): Promise<SendCommandResponse> {
-	const response = await apiFetch<SendCommandResponse>(
+	const response = await apiFetch<CommandAcceptedResponse>(
 		'/rest/commands',
 		'POST',
 		{ commands: command }
@@ -369,7 +349,8 @@ export async function sendCommand(command: string): Promise<SendCommandResponse>
 		return { success: false, message: response.error };
 	}
 
-	return { success: true, message: response.data?.message ?? 'Command accepted' };
+	// 200 — это «принято в очередь» (тело всегда JSON, без поля message).
+	return { success: true, message: 'Command accepted' };
 }
 
 // ======================== Телеметрия ======================== //
@@ -642,6 +623,54 @@ function getAuthHeaders(): HeadersInit {
 	};
 }
 
+/**
+ * Пути, для которых 401 не запускает обновление токена: сам вход и сам refresh
+ * (иначе получилась бы рекурсия).
+ */
+const REFRESH_EXCLUDED_PATHS = ['/rest/signIn', '/rest/refreshToken'];
+
+/** Единственное обновление в полёте: параллельные 401 не плодят запросы. */
+let refreshInFlight: Promise<boolean> | null = null;
+
+function shouldRefreshToken(url: string): boolean {
+	// На не-secure сборке JWT нет вообще — обновлять нечего.
+	if (!page.data.features.security) return false;
+	return !REFRESH_EXCLUDED_PATHS.some((path) => url.startsWith(path));
+}
+
+/**
+ * Запрашивает у устройства новый токен и сохраняет его в стор тем же способом,
+ * что и вход (user.init): декодирует username/admin из payload и пишет
+ * bearer_token в localStorage.
+ */
+async function refreshAccessToken(): Promise<boolean> {
+	if (refreshInFlight) return refreshInFlight;
+
+	const attempt = (async (): Promise<boolean> => {
+		try {
+			const response = await fetch('/rest/refreshToken', {
+				method: 'GET',
+				headers: getAuthHeaders(),
+				cache: 'no-store'
+			});
+			if (!response.ok) return false;
+			const data = (await response.json()) as { token?: unknown };
+			if (typeof data.token !== 'string' || data.token === '') return false;
+			user.init(data.token);
+			return true;
+		} catch (error) {
+			console.error('Не удалось обновить токен:', error);
+			return false;
+		}
+	})();
+
+	refreshInFlight = attempt;
+	try {
+		return await attempt;
+	} finally {
+		if (refreshInFlight === attempt) refreshInFlight = null;
+	}
+}
 
 /**
  * Универсальный fetch-запрос с обработкой ошибок
@@ -649,7 +678,8 @@ function getAuthHeaders(): HeadersInit {
 export async function apiFetch<T>(
 	url: string,
 	method: string = 'GET',
-	body?: unknown
+	body?: unknown,
+	isRetry: boolean = false
 ): Promise<ApiResponse<T>> {
 	try {
 		const response = await fetch(url, {
@@ -659,6 +689,16 @@ export async function apiFetch<T>(
 			// Свежие данные с контроллера (избегаем устаревшего кэша GET после POST)
 			cache: method === 'GET' ? 'no-store' : 'default'
 		});
+
+		// Токен истёк: один раз обновляем его и повторяем исходный запрос.
+		// isRetry ограничивает повтор одним разом, а refresh идёт напрямую
+		// (не через apiFetch), поэтому зацикливания нет.
+		if (response.status === 401 && !isRetry && shouldRefreshToken(url)) {
+			if (await refreshAccessToken()) {
+				return apiFetch<T>(url, method, body, true);
+			}
+			// Обновление не удалось — отдаём исходную ошибку 401 ниже.
+		}
 
 		if (!response.ok) {
 			// Тело отказа несёт причину (какие параметры отвергнуты), без него

@@ -8,15 +8,18 @@ import {
 	predecState
 } from '$lib/actions/rectificationRules.ts';
 
-const CALC_ROOT_SELECTOR = '.editor-layout#app';
-
-/** Поля SSVC, которые модель пересчитывает и которые нужно показывать в инпутах (не только в analytics). */
-const SSVC_COMPUTED_INPUT_PATHS = [
-	'ssvcSettings.heads.0',
-	'ssvcSettings.late_heads.0',
-	'ssvcSettings.hearts.0',
-	'ssvcSettings.tails.0'
-];
+/**
+ * Автономный калькулятор в документации (MkDocs).
+ *
+ * Контракт разметки (docs/calculator/index.md):
+ *   - корень: `.calculator-page#app`; после инициализации на нём `data-calc-ready="1"`;
+ *   - поля ввода: `data-path="<путь в профиле>"` (числа, чекбоксы, select);
+ *   - вычисляемые значения: `data-result="<путь в результате модели>"`, только чтение;
+ *   - предупреждения: `#protection-warning`, `#fraction-warning`, `#calc-issues`;
+ *   - `[data-issue-for="<поле>"]` — слот для ошибки/предупреждения модели по полю.
+ * Вычисляемые поля (`ssvcSettings.*.0` и таймеры) в разметке не редактируются.
+ */
+const CALC_ROOT_SELECTOR = '.calculator-page#app';
 
 const model = new DistillationCycleModel();
 
@@ -51,8 +54,6 @@ const formatTime = (s) => {
 
 function buildFreshDefaults() {
 	const p = deepClone(createDefaultProfile());
-	p.virtual_bw_late = 7500;
-	p.virtual_bw_tails = 7000;
 	return p;
 }
 
@@ -86,6 +87,52 @@ function deferredInit() {
 	tick();
 }
 
+/**
+ * Рендерит `analytics.issues`: общий список в `#calc-issues`, счётчик в сводке
+ * и сообщения в слотах `[data-issue-for="<поле>"]`. Это единственный способ
+ * показать пользователю причины, по которым план неисполним (C1/C4).
+ */
+function renderIssues(profile) {
+	const issues = Array.isArray(profile?.analytics?.issues) ? profile.analytics.issues : [];
+
+	const list = document.getElementById('calc-issues');
+	if (list) {
+		list.replaceChildren();
+		issues.forEach((issue) => {
+			const item = document.createElement('li');
+			const severity = issue.severity === 'error' ? 'error' : 'warning';
+			item.className = `calc-issue calc-issue--${severity}`;
+			item.textContent = issue.message;
+			list.appendChild(item);
+		});
+	}
+
+	document.querySelectorAll('[data-issue-for]').forEach((slot) => {
+		const field = slot.dataset.issueFor;
+		const matched = issues.filter(
+			(issue) =>
+				issue.field === field ||
+				(issue.field && (issue.field.startsWith(`${field}.`) || issue.field.startsWith(`${field}[`)))
+		);
+		slot.textContent = matched.map((issue) => issue.message).join(' ');
+	});
+
+	const summary = document.getElementById('calc-issues-summary');
+	if (summary) {
+		const errors = issues.filter((issue) => issue.severity === 'error').length;
+		const warnings = issues.length - errors;
+		if (!issues.length) {
+			summary.textContent = 'Без предупреждений';
+		} else {
+			const parts = [];
+			if (errors) parts.push(`ошибок: ${errors}`);
+			if (warnings) parts.push(`предупреждений: ${warnings}`);
+			summary.textContent = `Внимание — ${parts.join(', ')}`;
+		}
+		summary.classList.toggle('calc-summary-note--alert', errors > 0);
+	}
+}
+
 function initCalculator() {
 	const root = getCalcRoot();
 	if (!root) return;
@@ -104,15 +151,18 @@ function initCalculator() {
 			if (path.endsWith('avgFactor')) return `${Math.round(value * 100)} %`;
 			return `${value.toFixed(1)} °C`;
 		}
-		if (path.includes('timer') || path.includes('Time') || path.includes('process')) {
-			return formatTime(value);
+		if (/^ssvcSettings\.(heads|late_heads|hearts|tails)\.0$/.test(path)) {
+			return `${Number(value).toFixed(2)} с`;
 		}
 		if (
-			path.includes('.0') ||
-			path.includes('Ratio') ||
-			path.includes('Temp') ||
-			path.includes('phlegmatic')
+			path.includes('timer') ||
+			path.includes('Time') ||
+			path.includes('process') ||
+			path.includes('stabilizationSec')
 		) {
+			return formatTime(value);
+		}
+		if (path.includes('Ratio') || path.includes('Temp') || path.includes('kpn')) {
 			return value.toFixed(2) + (path.includes('Temp') ? ' °C' : '');
 		}
 		const unit =
@@ -196,24 +246,15 @@ function initCalculator() {
 				const value = getValueByPath(profile, path);
 				if (value !== null && value !== undefined && !isNaN(value)) {
 					el.textContent = formatResultText(path, value);
+				} else if (path.startsWith('analytics.formula')) {
+					// Режим снижения выключен — у формулы нет чисел; прочерк честнее пустоты.
+					el.textContent = '—';
 				} else {
 					el.textContent = '';
 				}
 			});
 
-			SSVC_COMPUTED_INPUT_PATHS.forEach((path) => {
-				const value = getValueByPath(profile, path);
-				const input = r.querySelector(`[data-path="${path}"]`);
-				if (
-					input &&
-					input.type !== 'checkbox' &&
-					value !== null &&
-					value !== undefined &&
-					!Number.isNaN(value)
-				) {
-					input.value = value;
-				}
-			});
+			renderIssues(profile);
 
 			const totalPercent =
 				(currentParams.heads.enabled ? currentParams.heads.percent : 0) +

@@ -1,73 +1,11 @@
-// WizardSettings/logic.ts
-import { fetchSettings } from '$lib/api/ssvcApi';
 import type { SsvcSettings } from '$lib/types/ssvc';
 
-export async function loadSettings(): Promise<SsvcSettings | null> {
-	return (await fetchSettings()) ?? null;
-}
-export function secondsToTimeString(sec: number): string {
-	const hours = Math.floor(sec / 3600)
-		.toString()
-		.padStart(2, '0');
-	const minutes = Math.floor((sec % 3600) / 60)
-		.toString()
-		.padStart(2, '0');
-	return `${hours}:${minutes}`;
-}
-
-export function handleInputChange(settings: SsvcSettings, event: Event) {
-	const target = event.target as HTMLInputElement;
-	const correctedTime = handleTimeChange(target.value);
-	settings.heads_timer = timeStringToSeconds(correctedTime);
-	target.value = correctedTime;
-}
-
-function timeStringToSeconds(timeString: string): number {
-	const [hoursStr, minutesStr] = timeString.split(':');
-	const hours = parseInt(hoursStr, 10);
-	const minutes = parseInt(minutesStr, 10);
-
-	if (isNaN(hours) || isNaN(minutes)) {
-		return 0;
-	}
-
-	return Math.min(hours * 3600 + minutes * 60, 86400);
-}
-
-function handleTimeChange(value: string): string {
-	const seconds = timeStringToSeconds(value);
-	const roundedSeconds = Math.round(seconds / 300) * 300;
-	return secondsToTimeString(roundedSeconds);
-}
-
 /**
- * Рассчитывает скорость отбора в мл/час
- * @param openTime Время открытого клапана в секундах
- * @param period Период открытия в секундах (общий цикл: открыто + закрыто)
- * @param flowRate Пропускная способность клапана в мл/час (при постоянном открытии)
- * @returns Скорость отбора в мл/час
- */
-export function calculateSamplingRate(
-	openTime: number,
-	period: number,
-	flowRate: number
-): number {
-	console.log(openTime);
-
-	// Рассчитываем коэффициент открытия (долю времени, когда клапан открыт)
-	const dutyCycle = openTime / period;
-
-	// Скорость отбора = пропускная способность * коэффициент открытия
-	return flowRate * dutyCycle;
-}
-
-/**
- * Рассчитывает скорость отбора.
- * @param openTime Время открытия клапана (сек)
- * @param period Период между открытиями (сек)
- * @param settings Настройки SsvcSettings
- * @param valveIndex Индекс клапана (по умолчанию 2)
- * @returns Скорость отбора (мл/час)
+ * Скорость отбора в мл/ч по времени открытия, периоду и пропускной способности.
+ *
+ * `valveIndex` — индекс в `valve_bw`: 0 — головы, 1 — тело, 2 — подголовники
+ * или хвосты. Значение справочное: контроллер считает отбор сам, здесь оно
+ * нужно, чтобы пользователь видел ожидаемую производительность до запуска.
  */
 export function getSamplingRate(
 	openTime: number,
@@ -75,6 +13,7 @@ export function getSamplingRate(
 	settings: SsvcSettings,
 	valveIndex: number = 2
 ): number {
-	const flowRate = settings.valve_bw?.[valveIndex] || 7000;
-	return calculateSamplingRate(openTime, period, flowRate);
+	if (!Number.isFinite(openTime) || !Number.isFinite(period) || period <= 0) return 0;
+	const flowRate = settings.valve_bw?.[valveIndex] ?? 0;
+	return flowRate * (openTime / period);
 }

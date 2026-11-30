@@ -13,7 +13,7 @@
 	import Step6 from '$lib/components/StartWizard/steps/WizardStep6.svelte';
 	import Step7 from '$lib/components/StartWizard/steps/WizardStep7.svelte';
 	import type { SsvcSettings } from '$lib/types/ssvc';
-	import { fetchSettings, saveSettings, sendCommand } from '$lib/api/ssvcApi';
+	import { fetchSettings, getInfo, saveSettings, sendCommand } from '$lib/api/ssvcApi';
 	import { normalizeSettingsForWizard } from '$lib/components/StartWizard/wizardDefaults';
 	import { formulaStartTempForMode } from '$lib/actions/rectificationRules';
 	import { deepDiff } from '$lib/utils/deepDiff';
@@ -43,6 +43,13 @@
 	let currentIndex = $state(0);
 	let isStepDataInitialized = $state(false);
 	let hasFetchedInitialData = $state(false);
+	/**
+	 * «Сброс и снижение» есть только у прошивки с подголовниками
+	 * (`is_support_release` в `/rest/oc/info`). Пока ответа нет — считаем, что
+	 * поля есть: скрывать их по сетевому сбою хуже, чем показать и получить
+	 * ошибку SET уже при запуске.
+	 */
+	let releaseSupported = $state(true);
 
 	// Текущий шаг из кэшированного массива
 	const currentStep = $derived(cachedVisibleSteps[currentIndex] ?? null);
@@ -51,6 +58,15 @@
 		if (hasFetchedInitialData) return; // Предотвращаем повторные вызовы
 
 		try {
+			// Признак ветки прошивки — отдельным запросом: его отсутствие не
+			// должно мешать загрузке настроек (и не должно ронять тесты/офлайн).
+			try {
+				const info = await getInfo();
+				releaseSupported = info?.oc.is_support_release ?? true;
+			} catch {
+				releaseSupported = true;
+			}
+
 			const loaded = await fetchSettings();
 			const normalized = normalizeSettingsForWizard(loaded);
 			settings = normalized;
@@ -82,18 +98,9 @@
 	});
 
 	const steps: Step[] = [
-		{ id: 1,
-			title: 'Основные',
-			component: Step1
-		},
-		{ id: 2,
-			title: 'Клапана',
-			component: Step2
-		},
-		{ id: 3,
-			title: 'Головы',
-			component: Step3
-		},
+		{ id: 1, title: 'Основные', component: Step1 },
+		{ id: 2, title: 'Клапана', component: Step2 },
+		{ id: 3, title: 'Головы', component: Step3 },
 		{
 			id: 4,
 			title: 'Подголовники',
@@ -119,28 +126,24 @@
 		}
 	];
 
-	// Обновляем кэш когда меняются настройки
-	// НОВОЕ (оптимизированное)
+	// Шаги зависят от настроек (`condition`): набор пересобирается при их
+	// изменении, иначе после правки ветки прошивки в списке оставались шаги,
+	// которых в текущем наборе полей нет.
 	$effect(() => {
 		if (!settings) return;
 
-		const newVisibleSteps = steps.filter(step => {
+		const newVisibleSteps = steps.filter((step) => {
 			if (!step.condition) return true;
 			return step.condition(settings);
 		});
 
-		// Более надежная проверка изменений
 		const hasChanged =
 			newVisibleSteps.length !== cachedVisibleSteps.length ||
-			newVisibleSteps.some((step, i) =>
-				cachedVisibleSteps[i]?.id !== step.id
-			);
+			newVisibleSteps.some((step, i) => cachedVisibleSteps[i]?.id !== step.id);
 
 		if (hasChanged) {
-			console.log('🔄 Updating visible steps', newVisibleSteps.map(s => s.id));
 			cachedVisibleSteps = newVisibleSteps;
 
-			// Корректируем currentIndex если нужно
 			if (currentIndex >= cachedVisibleSteps.length) {
 				currentIndex = Math.max(0, cachedVisibleSteps.length - 1);
 			}
@@ -166,8 +169,7 @@
 			// относительно прочитанного состояния. Полный объект затирал
 			// настройки, выставленные непосредственно на контроллере, а поля,
 			// которых нет в PARAM_HANDLERS, отклоняли весь запрос.
-			const payload =
-				settings && originalSettings ? deepDiff(settings, originalSettings) : {};
+			const payload = settings && originalSettings ? deepDiff(settings, originalSettings) : {};
 			// Начало формулы приводим к тому же значению, которое видел пользователь:
 			// в «Авто 92+» это 92 °C, в остальных режимах — кламп 84…100 °C. Поле
 			// уходит на контроллер, только если пользователь его действительно менял.
@@ -205,100 +207,147 @@
 			isLoading = false;
 		}
 	};
-
 </script>
 
 {#if isOpen}
-	<div
-		role="dialog"
-		class="wizard-overlay-override"
-	>
-		<div class="wizard"	>
-			<!-- Заголовок -->
-			<div class="modal-header">
-				<h2 class="modal-title">Мастер запуска ректификации</h2>
+	<!--
+		Модалка на DaisyUI по шаблону layout-guide §4.5: оверлей, центрирование,
+		скруглённая панель. Прежние `.wizard` / `.steps-container` / `.wizard-nav`
+		приходили из глобального SCSS, из-за чего панель была белой в тёмной
+		теме (`--white`) и прокручивалась вторым скроллом внутри страницы.
+	-->
+	<div class="fixed inset-0 z-50 flex items-center justify-center p-4">
+		<button
+			type="button"
+			class="absolute inset-0 bg-black/40 backdrop-blur-sm"
+			aria-label="Закрыть мастер"
+			onclick={closeModal}
+			disabled={isLoading}
+		></button>
+
+		<div
+			role="dialog"
+			aria-modal="true"
+			aria-labelledby="start-wizard-title"
+			class="border-base-content/10 bg-base-100 relative z-10 flex h-[calc(100dvh_-_2rem)] w-full
+			       max-w-2xl flex-col gap-3 overflow-hidden rounded-2xl border p-4 shadow-2xl md:max-h-[48rem]"
+		>
+			<header class="flex shrink-0 items-start justify-between gap-3">
+				<h2 id="start-wizard-title" class="text-lg font-semibold">Мастер запуска ректификации</h2>
 				<button
 					type="button"
-					class="modal-close"
+					class="btn btn-ghost btn-sm btn-square"
 					onclick={closeModal}
-					aria-label="Close"
+					aria-label="Закрыть"
+					title="Закрыть"
 					disabled={isLoading}
 				>
-					<Cancel class="modal-icon" />
+					<Cancel class="size-4 shrink-0" aria-hidden="true" />
 				</button>
-			</div>
+			</header>
 
-			<div class="divider m-0"></div>
-
-			<!-- Индикатор шагов -->
-			<div class="steps-container">
-				<div
-					class="steps-wrapper"
-					style:transform={`translateX(calc(-${currentIndex} * var(--step-width)))`}
-				>
-					{#each cachedVisibleSteps as step, i}
-						<div
-							class="step"
-							class:current={i === currentIndex}
+			<!--
+				Шаги — свой список, а не сдвигаемая лента: лента зависела от
+				`--step-width` из SCSS и на узком экране обрезала подписи.
+				Текущий шаг выделен цветом и `aria-current`.
+			-->
+			<ol class="m-0 flex shrink-0 list-none flex-wrap gap-1.5 p-0">
+				{#each cachedVisibleSteps as step, i (step.id)}
+					<li
+						class="flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs {i === currentIndex
+							? 'bg-primary text-primary-content font-semibold'
+							: 'text-base-content/60'}"
+						aria-current={i === currentIndex ? 'step' : undefined}
+					>
+						<span
+							class="flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-semibold {i ===
+							currentIndex
+								? 'bg-primary-content text-primary'
+								: 'bg-base-content/10'}"
 						>
-							<div class="step-circle">
-								{i + 1}
-							</div>
-							<span class="step-title">
-                {step.title}
-              </span>
-						</div>
-					{/each}
-				</div>
-			</div>
+							{i + 1}
+						</span>
+						<span class="truncate">{step.title}</span>
+					</li>
+				{/each}
+			</ol>
 
 			{#if settings && currentStep && cachedVisibleSteps.length > 0}
 				{@const Component = currentStep.component}
-				<div class="wizard-content">
+				<!-- Прокручивается содержимое шага, а не страница под модалкой. -->
+				<div class="min-h-0 flex-1 overflow-y-auto py-1">
 					<Component
 						bind:settings
 						{...stepData[currentStep.id]}
+						releaseSupported={currentStep.id === 3 ? releaseSupported : undefined}
 					/>
+				</div>
+			{:else}
+				<div class="flex flex-1 items-center justify-center gap-2" role="status">
+					<span class="loading loading-spinner loading-sm text-primary" aria-hidden="true"></span>
+					<span class="text-base-content/60 text-sm">Загрузка настроек…</span>
 				</div>
 			{/if}
 
-			<div class="wizard-nav">
+			<div
+				class="border-base-content/10 flex shrink-0 items-center justify-between gap-2 border-t pt-3"
+			>
 				{#if cachedVisibleSteps.length > 1}
-					<button 
-						type="button" 
-						onclick={prevStep} 
-						class="btn btn-back" disabled={isLoading}>
-						<ChevronLeft />
+					<button
+						type="button"
+						onclick={prevStep}
+						class="btn btn-ghost btn-sm"
+						disabled={isLoading}
+					>
+						<ChevronLeft class="size-4 shrink-0" aria-hidden="true" />
 						Назад
 					</button>
 				{:else}
-					<div></div>
+					<span></span>
 				{/if}
 
 				{#if currentIndex < cachedVisibleSteps.length - 1}
-					<button 
-						type="button" 
-						onclick={nextStep} 
-						class="btn btn-primary" disabled={isLoading}>
+					<button
+						type="button"
+						onclick={nextStep}
+						class="btn btn-primary btn-sm"
+						disabled={isLoading}
+					>
 						Дальше
-						<ChevronRight />
+						<ChevronRight class="size-4 shrink-0" aria-hidden="true" />
 					</button>
 				{:else}
-					<button 
-						type="button" 
-						onclick={submitSettings} 
-						class="btn btn-success" disabled={isLoading}>
+					<button
+						type="button"
+						onclick={submitSettings}
+						class="btn btn-start btn-sm"
+						disabled={isLoading}
+					>
 						{#if isLoading}
-							<span class="loading loading-spinner loading-md text-primary-content" aria-hidden="true"></span>
+							<span class="loading loading-spinner loading-xs" aria-hidden="true"></span>
 						{:else}
-							<Check class="h-5 w-5" />
+							<Check class="size-4 shrink-0" aria-hidden="true" />
 						{/if}
 						Запустить
 					</button>
 				{/if}
 			</div>
 		</div>
-
 	</div>
 {/if}
 
+<style>
+	/**
+	 * «Запустить» — главное действие мастера, но `btn-success` без фона:
+	 * глобальный `.btn` в `+layout.svelte` задаёт `background: none`
+	 * (layout-guide §6.1).
+	 */
+	.btn-start {
+		background-color: var(--color-success);
+		color: var(--color-success-content);
+	}
+
+	.btn-start:hover:not(:disabled) {
+		opacity: 0.9;
+	}
+</style>

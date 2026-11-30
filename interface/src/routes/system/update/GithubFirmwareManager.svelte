@@ -31,8 +31,13 @@
 	}
 
 	const SEMVER_REGEX = /^v?\d+\.\d+\.\d+/;
-	/** На узком экране полностью раскрыты только последние N стабильных релизов; остальные — в сворачиваемом блоке. */
-	const MOBILE_RELEASES_EXPANDED = 3;
+	/**
+	 * Сколько стабильных релизов показывать сразу. Остальные — в сворачиваемом
+	 * блоке «Ранее вышедшие релизы»: список на десятки строк растягивал вкладку
+	 * на несколько экранов, и до «Загрузки обновления» приходилось долго
+	 * прокручивать.
+	 */
+	const RECENT_RELEASES = 5;
 	/** Тег ночной сборки: старый "nightly" или новый v{BASE}-nightly (например v0.2.6.2-nightly). */
 	function isNightly(release: { tag_name: string }) {
 		const tag = release.tag_name;
@@ -219,9 +224,7 @@
 			modals.close();
 			const status = await getSystemStatus();
 			const simulate = isSimulateLowMemory();
-			const effectiveStatus = simulate
-				? ({ free_heap: 50 * 1024 } as SystemInformation)
-				: status;
+			const effectiveStatus = simulate ? ({ free_heap: 50 * 1024 } as SystemInformation) : status;
 			const lowMemory =
 				simulate ||
 				(effectiveStatus != null &&
@@ -268,8 +271,65 @@
 	}
 </script>
 
+<!--
+	Строка релиза в таблице. Вынесена в сниппет: список свежих релизов и
+	свёрнутый блок «Ранее вышедшие» рисуют одни и те же колонки, и копия
+	разметки разъезжалась бы при правке.
+-->
+{#snippet releaseRow(release: {
+	tag_name: string;
+	name?: string;
+	html_url?: string;
+	published_at: string;
+	prerelease?: boolean;
+	assets: { name: string; browser_download_url: string }[];
+})}
+	<tr class={isCurrentVersion(release) ? 'bg-primary text-primary-content' : ''}>
+		<td class="text-base font-semibold">
+			<a href={release.html_url} class="link link-hover" target="_blank" rel="noopener noreferrer"
+				>{release.name ?? release.tag_name}</a
+			>
+		</td>
+		<td class="hidden sm:table-cell">
+			{new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium' }).format(
+				new Date(release.published_at)
+			)}
+		</td>
+		<td>
+			{#if release.prerelease}
+				<Prerelease class="text-accent size-5" />
+				<span class="sr-only">Предварительный релиз</span>
+			{/if}
+		</td>
+		<td>
+			{#if canInstall(release)}
+				<button
+					class="btn btn-ghost btn-sm"
+					type="button"
+					title="Установить с интернета (устройство скачивает)"
+					aria-label="Установить {release.name} на устройство"
+					onclick={() => confirmGithubUpdate(release.assets, false)}
+				>
+					<CloudDown class="text-secondary size-5 shrink-0" aria-hidden="true" />
+				</button>
+			{/if}
+		</td>
+		<td>
+			<button
+				class="btn btn-ghost btn-sm gap-1"
+				type="button"
+				title="Скачать файл прошивки на компьютер"
+				onclick={() => confirmInstallViaBrowser(release.assets, false)}
+			>
+				<FileUpload class="text-secondary size-4 shrink-0" aria-hidden="true" />
+				<span>Скачать</span>
+			</button>
+		</td>
+	</tr>
+{/snippet}
+
 <div
-	class="update-card rounded-box border border-base-content/10 mx-auto flex w-full flex-col gap-4 p-4 max-md:mx-0 max-md:gap-3 max-md:p-3 sm:p-6 lg:w-3/4"
+	class="update-card rounded-box border border-base-content/10 flex w-full min-w-0 flex-col gap-4 p-4 sm:p-5"
 >
 	<div class="flex items-center gap-2 text-xl font-medium">
 		<Github class="h-6 w-6" />
@@ -283,21 +343,27 @@
 	{:then githubReleases}
 		{@const stableReleases = githubReleases.filter((r: { tag_name: string }) => !isNightly(r))}
 		{@const nightlyRelease = githubReleases.find((r: { tag_name: string }) => isNightly(r))}
-		{@const mobileRecentReleases = stableReleases.slice(0, MOBILE_RELEASES_EXPANDED)}
-		{@const mobileOlderReleases = stableReleases.slice(MOBILE_RELEASES_EXPANDED)}
-		<div
-			class="alert alert-info max-md:shadow-none md:shadow-sm max-md:rounded-lg max-md:border-0 max-md:bg-base-200/55 max-md:px-3 max-md:py-2"
-		>
-			<div>
-				<span class="font-bold">Текущая версия:</span>
-				v{page.data.features.firmware_version}
-			</div>
+		<!--
+			Один и тот же срез на всех ширинах: свежие релизы видны сразу,
+			остальные — в свёрнутом блоке. Раньше на десктопе показывались все
+			релизы подряд, и вкладка растягивалась на несколько экранов.
+		-->
+		{@const recentReleases = stableReleases.slice(0, RECENT_RELEASES)}
+		{@const olderReleases = stableReleases.slice(RECENT_RELEASES)}
+		<!--
+			Текущая версия — строкой «подпись — значение», а не во всю ширину:
+			залитый `alert-info` на всю карточку читался как предупреждение и
+			перетягивал внимание с таблицы.
+		-->
+		<div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+			<span class="text-base-content/60 text-sm">Текущая версия</span>
+			<span class="font-semibold tabular-nums">v{page.data.features.firmware_version}</span>
 		</div>
 		<div class="relative w-full overflow-visible">
 			<div
 				class="flex flex-col overflow-hidden rounded-box border border-base-content/10 bg-base-100 max-md:divide-y max-md:divide-base-content/10 md:hidden"
 			>
-				{#each mobileRecentReleases as release (release.id ?? release.tag_name)}
+				{#each recentReleases as release (release.id ?? release.tag_name)}
 					<GithubReleaseMobileCard
 						embedded
 						{release}
@@ -308,15 +374,15 @@
 					/>
 				{/each}
 
-				{#if mobileOlderReleases.length > 0}
+				{#if olderReleases.length > 0}
 					<div class="px-1 py-1">
 						<details class="collapse-arrow collapse border-0 bg-transparent shadow-none">
 							<summary class="collapse-title min-h-0 py-2.5 text-sm font-medium after:!end-3">
-								Ранее вышедшие релизы ({mobileOlderReleases.length})
+								Ранее вышедшие релизы ({olderReleases.length})
 							</summary>
 							<div class="collapse-content !px-1 !pb-2 pt-0">
 								<div class="flex flex-col divide-y divide-base-content/10">
-									{#each mobileOlderReleases as release (release.id ?? release.tag_name)}
+									{#each olderReleases as release (release.id ?? release.tag_name)}
 										<GithubReleaseMobileCard
 											embedded
 											{release}
@@ -338,66 +404,41 @@
 			>
 				<table class="table w-full table-auto">
 					<thead>
-						<tr class="font-bold">
-							<th align="left">Release</th>
-							<th align="center" class="hidden sm:table-cell">Release Date</th>
-							<th align="center">Exp.</th>
-							<th align="center">Установить</th>
-							<th align="center">Скачать релиз</th>
+						<tr class="text-base-content/60 text-xs uppercase">
+							<th>Release</th>
+							<th class="hidden sm:table-cell">Release Date</th>
+							<th>Exp.</th>
+							<th>Установить</th>
+							<th>Скачать релиз</th>
 						</tr>
 					</thead>
 					<tbody>
-						{#each stableReleases as release}
-							<tr
-								class={isCurrentVersion(release)
-									? 'bg-primary text-primary-content'
-									: 'h-14'}
-							>
-								<td align="left" class="text-base font-semibold">
-									<a
-										href={release.html_url}
-										class="link link-hover"
-										target="_blank"
-										rel="noopener noreferrer">{release.name}</a
-									></td
-								>
-								<td align="center" class="hidden min-h-full align-middle sm:table-cell">
-									<div class="my-2">
-										{new Intl.DateTimeFormat('en-GB', {
-											dateStyle: 'medium'
-										}).format(new Date(release.published_at))}
-									</div>
-								</td>
-								<td align="center">
-									{#if release.prerelease}
-										<Prerelease class="text-accent h-5 w-5" />
-									{/if}
-								</td>
-								<td align="center">
-									{#if canInstall(release)}
-										<button
-											class="btn btn-ghost btn-sm"
-											title="Установить с интернета (устройство скачивает)"
-											onclick={() => confirmGithubUpdate(release.assets, false)}
-										>
-											<CloudDown class="text-secondary h-6 w-6" />
-										</button>
-									{/if}
-								</td>
-								<td align="center">
-									<button
-										class="btn btn-ghost btn-sm gap-1"
-										title="Скачать файл прошивки на компьютер"
-										onclick={() => confirmInstallViaBrowser(release.assets, false)}
-									>
-										<FileUpload class="text-secondary h-5 w-5 shrink-0" />
-										<span>Скачать релиз</span>
-									</button>
-								</td>
-							</tr>
+						{#each recentReleases as release (release.id ?? release.tag_name)}
+							{@render releaseRow(release)}
 						{/each}
 					</tbody>
 				</table>
+
+				{#if olderReleases.length > 0}
+					<!--
+						Остальные релизы свёрнуты: вкладка не должна растягиваться
+						на несколько экранов из-за истории версий.
+					-->
+					<details class="collapse-arrow collapse border-0 bg-transparent shadow-none">
+						<summary class="collapse-title min-h-0 px-0 py-2.5 text-sm font-medium after:!end-3">
+							Ранее вышедшие релизы ({olderReleases.length})
+						</summary>
+						<div class="collapse-content !px-0 !pb-2 pt-0">
+							<table class="table w-full table-auto">
+								<tbody>
+									{#each olderReleases as release (release.id ?? release.tag_name)}
+										{@render releaseRow(release)}
+									{/each}
+								</tbody>
+							</table>
+						</div>
+					</details>
+				{/if}
 			</div>
 		</div>
 		{#if nightlyRelease}
@@ -412,8 +453,8 @@
 				</summary>
 				<div class="collapse-content max-w-full overflow-x-hidden px-2 pb-2 pt-0 sm:px-3 sm:pb-3">
 					<p class="text-base-content/85 mb-3 text-sm leading-snug">
-						Ночная сборка обновляется ежедневно и может быть нестабильной. Не рекомендуется для обычных
-						пользователей.
+						Ночная сборка обновляется ежедневно и может быть нестабильной. Не рекомендуется для
+						обычных пользователей.
 					</p>
 					<div class="min-w-0">
 						<a
@@ -462,7 +503,10 @@
 	{:catch error}
 		<div class="alert alert-error shadow-lg">
 			<ErrorIcon class="h-6 w-6 shrink-0" />
-			<span>Пожалуйста, подключитесь к сети с доступом в Интернет, чтобы выполнить обновление встроенного ПО.</span>
+			<span
+				>Пожалуйста, подключитесь к сети с доступом в Интернет, чтобы выполнить обновление
+				встроенного ПО.</span
+			>
 		</div>
 	{/await}
 </div>

@@ -1,4 +1,12 @@
 <script lang="ts">
+	/**
+	 * События предекремента за текущий прогон.
+	 *
+	 * Показывает, при каких ТД1/ТД2 контроллер снизил скорость, и оценивает
+	 * первый предекремент: норма — 92…94 °C, раньше или позже — повод проверить
+	 * профиль. Для последующих событий выводится только температура: оценка
+	 * относится к первому срабатыванию.
+	 */
 	import type { PredecEvent } from './predecEvents';
 	import {
 		predecVerdict,
@@ -8,7 +16,6 @@
 
 	const { events }: { events: PredecEvent[] } = $props();
 
-	// Короткая оценка для строки события; полный текст с причиной — в подсказке.
 	const VERDICT_LABEL: Record<PredecVerdict, string> = {
 		early: 'рано',
 		normal: 'в норме 92–94 °C',
@@ -23,92 +30,34 @@
 </script>
 
 {#if events.length > 0}
-	<div class="predec-events">
+	<div class="flex flex-col">
 		{#each events as event (event.index)}
 			{@const verdict = event.index === 1 ? predecVerdict(event.td2) : null}
-			{@const summary = `Предекремент №${event.index}: ТД1 ${formatTemp(event.td1)} °C, ТД2 ${formatTemp(event.td2)} °C`}
-			<div class="reading-item">
-				<span class="reading-label">{summary}</span>
-				<span class="reading-value"
-					>{verdict
-						? VERDICT_LABEL[verdict]
-						: event.index === 1
-							? 'нет данных'
-							: '—'}</span
-				>
+			<div class="border-base-content/10 border-b py-1.5 last:border-b-0">
+				<div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+					<span class="min-w-0 text-xs leading-snug">
+						Предекремент №{event.index}: ТД1 {formatTemp(event.td1)} °C, ТД2
+						{formatTemp(event.td2)} °C
+					</span>
+					<span class="text-sm font-semibold"
+						>{verdict ? VERDICT_LABEL[verdict] : event.index === 1 ? 'нет данных' : '—'}</span
+					>
+				</div>
+				{#if event.count > 1}
+					<p class="text-warning text-xs font-semibold">{event.count} срабатываний за интервал</p>
+				{/if}
+				{#if verdict}
+					<p class="text-base-content/60 text-xs leading-snug">{predecVerdictHint(verdict)}</p>
+				{/if}
 			</div>
-			{#if event.count > 1}
-				<div class="predec-events-note">{event.count} срабатываний за интервал</div>
-			{/if}
-			{#if verdict}
-				<div class="predec-events-hint">{predecVerdictHint(verdict)}</div>
-			{/if}
 		{/each}
 		{#if events.length > 1 && events.some((event) => event.index === 1)}
-			<p class="predec-events-caption">
+			<p class="text-base-content/60 mt-1 text-xs leading-snug">
 				Оценка 92–94 °C относится к первому зафиксированному предекременту; для следующих показана
 				только температура.
 			</p>
 		{/if}
 	</div>
 {:else}
-	<p class="predec-events-empty">Пока не было</p>
+	<p class="text-base-content/60 text-sm">Пока не было</p>
 {/if}
-
-<style lang="scss">
-	@use '$lib/styles/base/mixins' as *;
-
-	.predec-events {
-		display: flex;
-		flex-direction: column;
-		margin-top: 0.5rem;
-
-		.reading-item {
-			display: flex;
-			flex-direction: column;
-			align-items: flex-start;
-			gap: 0.1rem;
-			padding: 0.25rem 0;
-			border-bottom: 1px dashed var(--primary-200);
-		}
-
-		.reading-label {
-			font-size: 0.85rem;
-			color: var(--glass-primary-800);
-			@include dark-theme-color;
-		}
-
-		.reading-value {
-			font-size: 0.9rem;
-			font-weight: 600;
-			color: var(--glass-primary-800);
-			@include dark-theme-color;
-		}
-
-		.predec-events-note {
-			font-size: 0.8rem;
-			font-weight: 600;
-			color: var(--orange-500);
-		}
-
-		.predec-events-hint {
-			font-size: 0.8rem;
-			color: var(--glass-secondary-700);
-			@include dark-theme-color;
-		}
-
-		.predec-events-caption {
-			margin: 0.4rem 0 0;
-			font-size: 0.75rem;
-			line-height: 1.35;
-			color: var(--glass-secondary-600);
-		}
-	}
-
-	.predec-events-empty {
-		margin: 0.35rem 0 0;
-		text-align: center;
-		font-size: 0.85rem;
-		color: var(--glass-secondary-600);
-	}
-</style>

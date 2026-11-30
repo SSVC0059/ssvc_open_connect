@@ -1,4 +1,12 @@
 <script lang="ts">
+	/**
+	 * Сводка защиты от стопа: пороги по текущей Т отбора и предупреждения о
+	 * несовместимых сочетаниях «предекремент + гистерезис» и «Авто 92+ без
+	 * предекремента».
+	 *
+	 * Метрики — не карточки-виджеты, а простые плитки в сетке: тот же приём,
+	 * что в просмотре профиля (заголовок капсом, значение крупнее подписи).
+	 */
 	import {
 		FORMULA_END_TEMP,
 		formulaStartTempForMode,
@@ -24,7 +32,10 @@
 
 	/** 0.12 → «0,12»; 92 → «92»; 78.65 → «78,65». */
 	function formatNumber(value: number): string {
-		return value.toFixed(2).replace(/\.?0+$/, '').replace('.', ',');
+		return value
+			.toFixed(2)
+			.replace(/\.?0+$/, '')
+			.replace('.', ',');
 	}
 
 	function formatTemp(value: number): string {
@@ -62,9 +73,7 @@
 	});
 
 	const formulaValue = $derived(
-		settings.formula === 0
-			? 'Выкл'
-			: `${formatNumber(formulaStart)} → ${FORMULA_END_TEMP} °C`
+		settings.formula === 0 ? 'Выкл' : `${formatNumber(formulaStart)} → ${FORMULA_END_TEMP} °C`
 	);
 
 	const formulaHint = $derived.by(() => {
@@ -72,6 +81,12 @@
 		if (settings.formula === 1) return 'снижение с начала формулы';
 		return 'снижение по ТД2 выключено';
 	});
+
+	const metrics = $derived([
+		{ label: 'Остановка отбора', value: stopValue, hint: stopHint },
+		{ label: 'Предекремент', value: predecValue, hint: predecHint },
+		{ label: 'Формула', value: formulaValue, hint: formulaHint }
+	]);
 
 	// Правки — только по явному нажатию и только одного поля: пара predec + hyst
 	// одним запросом не отправляется, чтобы не получить частичное применение.
@@ -84,181 +99,57 @@
 	}
 </script>
 
-<section class="protection-card">
-	<div class="protection-head">
-		<h3 class="protection-title">Защита от стопа</h3>
-		<a
-			class="protection-link"
-			href="https://smartmodule.ru/portfolio/ssvc0059_v2/auto92/"
-			target="_blank"
-			rel="noopener"
-		>
-			Как это работает
-		</a>
+<div class="flex min-w-0 flex-col gap-3">
+	<div class="grid gap-2 sm:grid-cols-3">
+		{#each metrics as metric (metric.label)}
+			<div
+				class="border-base-content/10 bg-base-200/40 min-w-0 rounded-lg border p-3"
+				data-metric={metric.label}
+			>
+				<span class="text-base-content/60 block text-xs leading-snug">{metric.label}</span>
+				<span class="mt-0.5 block text-base font-semibold break-words">{metric.value}</span>
+				<span class="text-base-content/60 mt-0.5 block text-xs leading-snug">{metric.hint}</span>
+			</div>
+		{/each}
 	</div>
 
-	<div class="protection-metrics">
-		<div class="protection-metric">
-			<span class="protection-metric-label">Остановка отбора</span>
-			<span class="protection-metric-value">{stopValue}</span>
-			<span class="protection-metric-hint">{stopHint}</span>
-		</div>
-
-		<div class="protection-metric">
-			<span class="protection-metric-label">Предекремент</span>
-			<span class="protection-metric-value">{predecValue}</span>
-			<span class="protection-metric-hint">{predecHint}</span>
-		</div>
-
-		<div class="protection-metric">
-			<span class="protection-metric-label">Формула</span>
-			<span class="protection-metric-value">{formulaValue}</span>
-			<span class="protection-metric-hint">{formulaHint}</span>
-		</div>
-	</div>
+	<a
+		class="link link-hover text-base-content/70 w-fit text-xs"
+		href="https://smartmodule.ru/portfolio/ssvc0059_v2/auto92/"
+		target="_blank"
+		rel="noopener"
+	>
+		Как это работает
+	</a>
 
 	{#if state === 'hysteresis-too-small' && minHyst !== null}
-		<div class="protection-alert">
-			<p>
-				Предекремент не сработает: гистерезис {formatTemp(settings.hyst)} меньше минимального
-				{formatTemp(minHyst)} — контроллер отключит предекремент.
-			</p>
-			{#if predecAvailable}
-				<button type="button" class="btn btn-warning btn-sm" onclick={raiseHysteresis}>
-					Поднять гистерезис до {formatTemp(minHyst)}
-				</button>
-			{/if}
+		<div class="alert alert-warning alert-soft alert-horizontal items-start" role="alert">
+			<div class="flex flex-col items-start gap-2">
+				<p class="text-sm leading-snug">
+					Предекремент не сработает: гистерезис {formatTemp(settings.hyst)} меньше минимального
+					{formatTemp(minHyst)} — контроллер отключит предекремент.
+				</p>
+				{#if predecAvailable}
+					<button type="button" class="btn btn-warning btn-xs" onclick={raiseHysteresis}>
+						Поднять гистерезис до {formatTemp(minHyst)}
+					</button>
+				{/if}
+			</div>
 		</div>
 	{/if}
 
 	{#if auto92WithoutPredec}
-		<div class="protection-alert">
-			<p>
-				Авто 92+ не сработает без предекремента: режим включается после первого
-				предекремента.
-			</p>
-			{#if predecAvailable}
-				<button type="button" class="btn btn-warning btn-sm" onclick={enablePredec}>
-					Включить предекремент 0,07
-				</button>
-			{/if}
+		<div class="alert alert-warning alert-soft alert-horizontal items-start" role="alert">
+			<div class="flex flex-col items-start gap-2">
+				<p class="text-sm leading-snug">
+					Авто 92+ не сработает без предекремента: режим включается после первого предекремента.
+				</p>
+				{#if predecAvailable}
+					<button type="button" class="btn btn-warning btn-xs" onclick={enablePredec}>
+						Включить предекремент 0,07
+					</button>
+				{/if}
+			</div>
 		</div>
 	{/if}
-</section>
-
-<style lang="scss">
-	.protection-card {
-		padding: 1rem 1.25rem;
-		border: 1px solid color-mix(in srgb, var(--color-base-content) 12%, transparent);
-		border-radius: 1rem;
-		background: var(--color-base-100);
-	}
-
-	.protection-head {
-		display: flex;
-		align-items: baseline;
-		justify-content: space-between;
-		gap: 1rem;
-		margin-bottom: 0.85rem;
-	}
-
-	.protection-title {
-		margin: 0;
-		font-size: 1.125rem;
-		font-weight: 600;
-		color: var(--color-base-content);
-	}
-
-	.protection-link {
-		flex-shrink: 0;
-		font-size: 0.8125rem;
-		color: var(--color-base-content);
-		opacity: 0.8;
-		text-decoration: underline;
-		text-underline-offset: 0.15em;
-	}
-
-	.protection-metrics {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 0.75rem;
-	}
-
-	.protection-metric {
-		display: flex;
-		flex-direction: column;
-		gap: 0.15rem;
-		min-width: 0;
-		padding: 0.65rem 0.8rem;
-		border: 1px solid color-mix(in srgb, var(--color-base-content) 8%, transparent);
-		border-radius: 0.65rem;
-		background: color-mix(in srgb, var(--color-base-200) 65%, transparent);
-	}
-
-	.protection-metric-label {
-		font-size: 0.75rem;
-		font-weight: 600;
-		letter-spacing: 0.02em;
-		text-transform: uppercase;
-		color: var(--color-base-content);
-		opacity: 0.65;
-	}
-
-	.protection-metric-value {
-		font-size: 1.05rem;
-		font-weight: 600;
-		line-height: 1.3;
-		color: var(--color-base-content);
-		overflow-wrap: anywhere;
-	}
-
-	.protection-metric-hint {
-		font-size: 0.75rem;
-		line-height: 1.35;
-		color: var(--color-base-content);
-		opacity: 0.7;
-	}
-
-	.protection-alert {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.75rem;
-		margin-top: 0.75rem;
-		padding: 0.6rem 0.8rem;
-		border-left: 3px solid var(--yellow-500);
-		border-radius: 0.5rem;
-		background: color-mix(in srgb, var(--yellow-500) 12%, transparent);
-
-		p {
-			margin: 0;
-			font-size: 0.8125rem;
-			line-height: 1.4;
-		}
-
-		.btn {
-			flex-shrink: 0;
-		}
-	}
-
-	@media (max-width: 767px) {
-		.protection-card {
-			padding: 0.85rem 0.95rem;
-		}
-
-		.protection-head {
-			flex-direction: column;
-			align-items: flex-start;
-			gap: 0.25rem;
-		}
-
-		.protection-metrics {
-			grid-template-columns: 1fr;
-		}
-
-		.protection-alert {
-			flex-direction: column;
-			align-items: flex-start;
-		}
-	}
-</style>
+</div>

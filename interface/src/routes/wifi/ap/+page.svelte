@@ -1,17 +1,12 @@
 <script lang="ts">
-	import type { PageData } from './$types';
-	import Accesspoint from './Accesspoint.svelte';
+	import ApSettings from '../ApSettings.svelte';
 
-	interface Props {
-		data: PageData;
-	}
-
-	let { data }: Props = $props();
+	/**
+	 * Адрес `/wifi/ap` оставлен рабочим для старых ссылок: это тот же раздел
+	 * «Access Point», что на `/wifi`. Отдельная копия на легаси-стилях удалена.
+	 */
 </script>
 
-<div
-	class="mx-0 my-1 flex flex-col space-y-4
-     sm:mx-8 sm:my-8"
->
-	<Accesspoint />
+<div class="mx-0 my-1 flex min-w-0 flex-col px-3 py-2 sm:mx-8 sm:my-4 sm:px-0">
+	<ApSettings />
 </div>

@@ -1,23 +1,19 @@
 <script lang="ts">
 	import type { PageData } from './$types';
-	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { modals } from 'svelte-modals';
-	import { slide } from 'svelte/transition';
-	import { cubicOut } from 'svelte/easing';
 	import { user } from '$lib/stores/user';
 	import type { userProfile } from '$lib/stores/user';
 	import { page } from '$app/state';
 	import { notifications } from '$lib/components/toasts/notifications';
 	import InputPassword from '$lib/components/InputPassword.svelte';
-	import SettingsCard from '$lib/components/SettingsCard.svelte';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import EditUser from './EditUser.svelte';
+	import SectionHeading from '$lib/components/ui/SectionHeading.svelte';
 	import Delete from '~icons/tabler/trash';
 	import AddUser from '~icons/tabler/user-plus';
 	import Edit from '~icons/tabler/pencil';
 	import Admin from '~icons/tabler/key';
-	import Users from '~icons/tabler/users';
 	import Warning from '~icons/tabler/alert-triangle';
 	import Cancel from '~icons/tabler/x';
 	import Check from '~icons/tabler/check';
@@ -150,90 +146,113 @@
 </script>
 
 {#if $user.admin}
-	<div
-		class="mx-0 my-1 flex flex-col space-y-4
-     sm:mx-8 sm:my-8"
-	>
-		<SettingsCard collapsible={false}>
-			{#snippet icon()}
-				<Users class="lex-shrink-0 mr-2 h-6 w-6 self-end" />
-			{/snippet}
-			{#snippet title()}
-				<span>Управление пользователями</span>
-			{/snippet}
-			{#await getSecuritySettings()}
-				<div class="flex flex-col items-center justify-center gap-2 py-6">
-					<span class="loading loading-spinner loading-lg text-primary" aria-hidden="true"></span>
-				</div>
-			{:then nothing}
-				<div class="relative w-full overflow-visible">
-					<button
-						class="btn btn-primary text-primary-content btn-md absolute -top-14 right-0"
-						onclick={handleNewUser}
-					>
-						<AddUser class="h-6 w-6" /></button
-					>
+	<div class="mx-0 my-1 flex min-w-0 flex-col gap-8 px-3 py-2 sm:mx-8 sm:my-4 sm:px-0">
+		{#await getSecuritySettings()}
+			<div class="flex items-center gap-2 py-3">
+				<span class="loading loading-spinner loading-sm text-primary" aria-hidden="true"></span>
+				<p class="text-base-content/60 text-sm">Загрузка пользователей…</p>
+			</div>
+		{:then nothing}
+			<section class="flex min-w-0 flex-col gap-1.5">
+				<SectionHeading hint="Учётные записи веб-интерфейса и права администратора">
+					Пользователи
+				</SectionHeading>
 
-					<div class="overflow-x-auto" transition:slide|local={{ duration: 300, easing: cubicOut }}>
-						<table class="table w-full table-auto">
+				<!--
+					Действие — в строке заголовка раздела, а не абсолютной кнопкой
+					поверх таблицы: прежняя `absolute -top-14` наезжала на соседние
+					блоки при переносе строки заголовка.
+				-->
+				<div class="flex justify-end">
+					<button class="btn btn-primary btn-sm" type="button" onclick={handleNewUser}>
+						<AddUser class="size-4 shrink-0" aria-hidden="true" />
+						<span>Добавить</span>
+					</button>
+				</div>
+
+				{#if securitySettings.users.length === 0}
+					<p class="text-base-content/60 text-sm">Пользователей нет.</p>
+				{:else}
+					<div class="overflow-x-auto">
+						<table class="table table-sm w-full">
 							<thead>
-								<tr class="font-bold">
-									<th align="left">Имя пользователя</th>
-									<th align="center">Администратор</th>
-									<th align="right" class="pr-8">Edit</th>
+								<tr class="text-base-content/60 text-xs uppercase">
+									<th>Имя пользователя</th>
+									<th class="w-32">Администратор</th>
+									<th class="w-28 text-right">Действия</th>
 								</tr>
 							</thead>
 							<tbody>
-								{#each securitySettings.users as user, index}
-									<tr>
-										<td align="left">{user.username}</td>
-										<td align="center">
-											{#if user.admin}
-												<Admin class="text-secondary" />
+								{#each securitySettings.users as account, index (account.username)}
+									<tr class="border-base-content/10 border-b last:border-b-0">
+										<td class="font-semibold">{account.username}</td>
+										<td>
+											{#if account.admin}
+												<span class="badge badge-sm badge-primary">
+													<Admin class="size-3.5 shrink-0" aria-hidden="true" />
+													<span class="sr-only">Администратор</span>
+												</span>
+											{:else}
+												<span class="text-base-content/40 text-sm">—</span>
 											{/if}
 										</td>
-										<td align="right">
-											<span class="my-auto inline-flex flex-row space-x-2">
+										<td>
+											<div class="flex justify-end gap-1">
 												<button
 													class="btn btn-ghost btn-xs"
+													type="button"
+													title="Изменить пользователя {account.username}"
+													aria-label="Изменить пользователя {account.username}"
 													onclick={() => handleEdit(index)}
 												>
-													<Edit class="h-6 w-6" /></button
-												>
+													<Edit class="size-4 shrink-0" aria-hidden="true" />
+												</button>
 												<button
 													class="btn btn-ghost btn-xs"
+													type="button"
+													title="Удалить пользователя {account.username}"
+													aria-label="Удалить пользователя {account.username}"
 													onclick={() => confirmDelete(index)}
 												>
-													<Delete class="text-error h-6 w-6" />
+													<Delete class="text-error size-4 shrink-0" aria-hidden="true" />
 												</button>
-											</span>
+											</div>
 										</td>
 									</tr>
 								{/each}
 							</tbody>
 						</table>
 					</div>
-				</div>
-				<div class="divider mb-0"></div>
+				{/if}
+			</section>
 
-				<span class="pb-2 text-xl font-medium">Настройки безопасности</span>
-				<div class="alert alert-warning shadow-lg">
-					<Warning class="h-6 w-6 shrink-0" />
-					<span
-						>Секрет JWT используется для подписи токенов аутентификации.
-						Если вы измените секрет JWT, все пользователи выйдут из системы.</span
+			<section class="flex min-w-0 max-w-xl flex-col gap-2">
+				<SectionHeading>Настройки безопасности</SectionHeading>
 
+				<div class="alert alert-warning alert-soft" role="alert">
+					<Warning class="size-4 shrink-0" aria-hidden="true" />
+					<span class="text-sm"
+						>Секрет JWT подписывает токены аутентификации. После его изменения все пользователи
+						выйдут из системы.</span
 					>
 				</div>
-				<label class="label" for="secret">JWT Secret</label>
-				<InputPassword bind:value={securitySettings.jwt_secret} id="secret" />
-				<div class="mt-6 flex justify-end">
-					<button class="btn btn-primary" onclick={() => postSecuritySettings(securitySettings)}
-						>Применить</button
-					>
+
+				<div class="grid min-w-0 gap-1.5">
+					<label class="text-sm leading-none font-medium" for="secret">Секрет JWT</label>
+					<InputPassword bind:value={securitySettings.jwt_secret} id="secret" />
 				</div>
-			{/await}
-		</SettingsCard>
+
+				<div class="flex justify-end pt-1">
+					<button
+						class="btn btn-primary btn-sm"
+						type="button"
+						onclick={() => postSecuritySettings(securitySettings)}
+					>
+						Применить
+					</button>
+				</div>
+			</section>
+		{/await}
 	</div>
 {:else}
 	{goto('/')}

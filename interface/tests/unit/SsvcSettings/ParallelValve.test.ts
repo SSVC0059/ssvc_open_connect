@@ -10,35 +10,37 @@ import ParallelValve from '$lib/components/SsvcSettings/ParallelValve.svelte';
 import { createMockSsvcSettings } from '../../lib/createMockSsvcSettings';
 import { PARALLEL_VALVE_EXPECTED_REQUESTS } from '../../lib/parallelValveExpectedRequests';
 
-/** Найти секцию по заголовку; при нескольких — по индексу (0-based). */
-function getSectionByTitle(title: string, index = 0): Element | null {
-	const headings = screen.getAllByText(title);
-	const el = headings[index];
-	return el?.closest('.settings-section') ?? null;
+/** Секция по имени поля API: `data-setting="parallel_v1"` и т.д. */
+function sectionByField(field: string): Element | null {
+	return document.querySelector(`[data-setting="${field}"]`);
 }
 
 /** Открыть модалку в секции, нажать «Сохранить». */
 async function saveModalInSection(section: Element | null) {
-	const editBtn = section?.querySelector('button');
+	const editBtn = section?.querySelector('button.edit-button');
 	expect(editBtn).toBeTruthy();
 	await userEvent.setup().click(editBtn!);
 	await waitFor(() => {
 		expect(screen.getByRole('dialog', { hidden: true })).toBeInTheDocument();
 	});
 	const dialog = screen.getByRole('dialog', { hidden: true });
-	await userEvent.setup().click(within(dialog).getByRole('button', { name: /Сохранить/i, hidden: true }));
+	await userEvent
+		.setup()
+		.click(within(dialog).getByRole('button', { name: /Сохранить/i, hidden: true }));
 }
 
 /** Открыть модалку в секции, нажать «Отменить». */
 async function cancelModalInSection(section: Element | null) {
-	const editBtn = section?.querySelector('button');
+	const editBtn = section?.querySelector('button.edit-button');
 	expect(editBtn).toBeTruthy();
 	await userEvent.setup().click(editBtn!);
 	await waitFor(() => {
 		expect(screen.getByRole('dialog', { hidden: true })).toBeInTheDocument();
 	});
 	const dialog = screen.getByRole('dialog', { hidden: true });
-	await userEvent.setup().click(within(dialog).getByRole('button', { name: /Отменить/i, hidden: true }));
+	await userEvent
+		.setup()
+		.click(within(dialog).getByRole('button', { name: /Отменить/i, hidden: true }));
 }
 
 describe('ParallelValve (Параллельный отбор)', () => {
@@ -53,7 +55,7 @@ describe('ParallelValve (Параллельный отбор)', () => {
 		const settings = createMockSsvcSettings({ parallel_v1: spec.expectedRequestBody });
 		render(ParallelValve, { props: { settings, onSave: mockOnSave } });
 
-		const section = getSectionByTitle(spec.sectionTitle);
+		const section = sectionByField(spec.field);
 		expect(section).toBeTruthy();
 		await saveModalInSection(section);
 
@@ -64,10 +66,12 @@ describe('ParallelValve (Параллельный отбор)', () => {
 
 	it('при сохранении параллельного отбора клапаном №3 (parallel_v3) вызывает onSave с массивом точек из реестра', async () => {
 		const spec = PARALLEL_VALVE_EXPECTED_REQUESTS.parallel_v3;
-		const settings = createMockSsvcSettings({ parallel_v3: spec.expectedRequestBody as [number, number, number][] });
+		const settings = createMockSsvcSettings({
+			parallel_v3: spec.expectedRequestBody as [number, number, number][]
+		});
 		render(ParallelValve, { props: { settings, onSave: mockOnSave } });
 
-		const section = getSectionByTitle(spec.sectionTitle, spec.sectionIndex ?? 0);
+		const section = sectionByField(spec.field);
 		expect(section).toBeTruthy();
 		await saveModalInSection(section);
 
@@ -84,7 +88,7 @@ describe('ParallelValve (Параллельный отбор)', () => {
 		});
 		render(ParallelValve, { props: { settings, onSave: mockOnSave } });
 
-		const section = getSectionByTitle(spec.sectionTitle, spec.sectionIndex ?? 1);
+		const section = sectionByField(spec.field);
 		expect(section).toBeTruthy();
 		await saveModalInSection(section);
 
@@ -97,16 +101,18 @@ describe('ParallelValve (Параллельный отбор)', () => {
 		const spec = PARALLEL_VALVE_EXPECTED_REQUESTS.parallel_v1;
 		const settings = createMockSsvcSettings({ parallel_v1: spec.expectedRequestBody });
 		render(ParallelValve, { props: { settings, onSave: mockOnSave } });
-		const section = getSectionByTitle(spec.sectionTitle);
+		const section = sectionByField(spec.field);
 		await cancelModalInSection(section);
 		expect(mockOnSave).not.toHaveBeenCalled();
 	});
 
 	it('при нажатии «Отменить» в модалке parallel_v3 не вызывает onSave', async () => {
 		const spec = PARALLEL_VALVE_EXPECTED_REQUESTS.parallel_v3;
-		const settings = createMockSsvcSettings({ parallel_v3: spec.expectedRequestBody as [number, number, number][] });
+		const settings = createMockSsvcSettings({
+			parallel_v3: spec.expectedRequestBody as [number, number, number][]
+		});
 		render(ParallelValve, { props: { settings, onSave: mockOnSave } });
-		const section = getSectionByTitle(spec.sectionTitle, spec.sectionIndex ?? 0);
+		const section = sectionByField(spec.field);
 		await cancelModalInSection(section);
 		expect(mockOnSave).not.toHaveBeenCalled();
 	});
@@ -116,8 +122,8 @@ describe('ParallelValve (Параллельный отбор)', () => {
 		const settings = createMockSsvcSettings({ parallel_v3: initial });
 		render(ParallelValve, { props: { settings, onSave: mockOnSave } });
 
-		const section = getSectionByTitle('Скорость параллельного отбора клапаном №3', 0);
-		const editBtn = section?.querySelector('button');
+		const section = sectionByField('parallel_v3');
+		const editBtn = section?.querySelector('button.edit-button');
 		await userEvent.setup().click(editBtn!);
 		await waitFor(() => {
 			expect(screen.getByRole('dialog', { hidden: true })).toBeInTheDocument();
@@ -127,7 +133,9 @@ describe('ParallelValve (Параллельный отбор)', () => {
 		expect(inputs.length).toBeGreaterThanOrEqual(3);
 		await userEvent.setup().clear(inputs[0]);
 		await userEvent.setup().type(inputs[0], '90');
-		await userEvent.setup().click(within(dialog).getByRole('button', { name: /Сохранить/i, hidden: true }));
+		await userEvent
+			.setup()
+			.click(within(dialog).getByRole('button', { name: /Сохранить/i, hidden: true }));
 
 		await waitFor(() => {
 			expect(mockOnSave).toHaveBeenCalledTimes(1);

@@ -24,12 +24,12 @@
 	// Clear file input when BIN upload finishes (success or error)
 	$effect(() => {
 		const status = $telemetry.ota_status.status;
-		
+
 		if ((status === 'finished' || status === 'error') && fileInput) {
 			fileInput.value = '';
 			files = undefined;
 		}
-		
+
 		// Clear MD5 status when firmware update succeeds
 		if (status === 'finished') {
 			md5StatusMessage = '';
@@ -130,7 +130,7 @@
 				},
 				body: formData
 			});
-			
+
 			if (!response.ok) {
 				// All upload errors (including file size) are handled via WebSocket EVENT_OTA_UPDATE
 				// The backend's handleError() method emits detailed error information
@@ -144,9 +144,9 @@
 			// (Vite dev proxy may send RST after HTTP 503, causing catch after successful error handling)
 			if ($telemetry.ota_status.status !== 'error') {
 				console.error('Error:', error);
-				telemetry.setOTAStatus({ 
-					status: 'error', 
-					progress: 0, 
+				telemetry.setOTAStatus({
+					status: 'error',
+					progress: 0,
 					error: 'Network error during firmware upload'
 				});
 			}
@@ -157,7 +157,7 @@
 
 		// Clear file validation error when selecting a new file
 		fileValidationError = '';
-		
+
 		// Clear MD5 error status, but keep success status
 		if (md5StatusType === 'error') {
 			md5StatusMessage = '';
@@ -209,7 +209,7 @@
 </script>
 
 <div
-	class="update-card rounded-box border border-base-content/10 mx-auto flex w-full flex-col gap-4 p-4 max-md:mx-0 max-md:gap-3 max-md:p-3 sm:p-6 lg:w-3/4"
+	class="update-card rounded-box border border-base-content/10 flex w-full min-w-0 flex-col gap-4 p-4 sm:p-5"
 >
 	<div class="flex items-center gap-2 text-xl font-medium">
 		<OTA class="h-6 w-6" />

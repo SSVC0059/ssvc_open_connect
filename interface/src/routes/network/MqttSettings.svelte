@@ -4,8 +4,10 @@
 	import { notifications } from '$lib/components/toasts/notifications';
 	import Toggle from '$lib/components/Toggle.svelte';
 	import InputPassword from '$lib/components/InputPassword.svelte';
-	import MQTT from '~icons/tabler/topology-star-3';
-	import Client from '~icons/tabler/robot';
+	import SectionHeading from '$lib/components/ui/SectionHeading.svelte';
+	import SettingRow from '$lib/components/SsvcSettings/SettingRow.svelte';
+	import StatusRow from '$lib/components/ui/StatusRow.svelte';
+	import AlertTriangle from '~icons/tabler/alert-triangle';
 	import type { MQTTSettings, MQTTStatus } from '$lib/types/models';
 
 	let mqttSettings: MQTTSettings | null = $state(null);
@@ -159,286 +161,185 @@
 	}
 </script>
 
-<div class="mqtt-settings-root">
-	<div class="settings-container">
-		<div class="settings-grid">
-			<div class="settings-panel">
-				<!-- Section 1: MQTT status -->
-				<div class="settings-section">
-					{#if isStatusLoading}
-						<div class="loading-container flex flex-col items-center gap-2">
-							<p class="loading-text">Loading MQTT status...</p>
-							<span class="loading loading-spinner loading-lg text-primary" aria-hidden="true"></span>
-						</div>
-					{:else if statusError}
-						<div class="error-container">
-							<p class="error-text">{statusError}</p>
-						</div>
-						{:else if mqttStatus}
-						<div class="flex w-full flex-col space-y-1">
-							<div class="rounded-box flex items-center space-x-3 px-4 py-2">
-								<div
-									class="mask mask-hexagon h-auto w-10 {mqttStatus.connected === true
-										? 'bg-success'
-										: 'bg-error'}"
-								>
-									<MQTT
-										class="h-auto w-full scale-75 {mqttStatus.connected === true
-											? 'text-success-content'
-											: 'text-error-content'}"
-									/>
-								</div>
-								<div>
-									<div class="font-bold">Статус подсистемы</div>
-									<div class="text-sm opacity-75">
-										{#if mqttStatus.connected}
-											MQTT работает
-										{:else if !mqttStatus.enabled}
-											MQTT выключен
-										{:else}
-											{mqttStatus.last_error}
-										{/if}
-									</div>
-								</div>
-							</div>
-
-							<div class="rounded-box flex items-center space-x-3 px-4 py-2">
-								<div class="mask mask-hexagon bg-primary h-auto w-10">
-									<Client class="text-primary-content h-auto w-full scale-75" />
-								</div>
-								<div>
-									<div class="font-bold">Client ID</div>
-									<div class="text-sm opacity-75">
-										{mqttStatus.client_id}
-									</div>
-								</div>
-							</div>
-						</div>
-					{/if}
-				</div>
-
-				<!-- Section 2: MQTT settings -->
-				<div class="settings-section settings-section--collapsible">
-					<button
-						class="btn btn-outline btn-primary w-full"
-						type="button"
-						onclick={() => (isSettingsExpanded = !isSettingsExpanded)}
-						aria-expanded={isSettingsExpanded}
-					>
-						{isSettingsExpanded ? 'Скрыть настройки' : 'Показать настройки'}
-					</button>
-					{#if isSettingsExpanded}
-						{#if isSettingsLoading}
-							<div class="loading-container mt-4 flex flex-col items-center gap-2">
-								<p class="loading-text">Загрузка настроек MQTT...</p>
-								<span class="loading loading-spinner loading-lg text-primary" aria-hidden="true"></span>
-							</div>
-						{:else if settingsError}
-							<div class="error-container mt-4">
-								<p class="error-text">{settingsError}</p>
-							</div>
-						{:else if mqttSettings}
-							<div class="settings-group mt-4">
-								<!-- Enable MQTT toggle -->
-								<div class="settings-item mqtt-toggle-row">
-									<div class="input-label-container">
-										<span class="input-label">Подсистема MQTT</span>
-										<span class="settings-description">
-											{mqttSettings.enabled ? 'включена' : 'выключена'}
-										</span>
-									</div>
-									<Toggle checked={mqttSettings.enabled} onchange={handleToggleEnabled} />
-								</div>
-
-								<!-- URI -->
-								<div class="settings-item settings-item--stacked" class:read-only={isFieldsDisabled}>
-									<span class="input-label">URI</span>
-									<div class="input-wrapper">
-										<input
-											type="text"
-											min="3"
-											max="64"
-											class="input-field"
-											bind:value={mqttSettings.uri}
-											id="host"
-											required
-											disabled={isFieldsDisabled}
-										/>
-									</div>
-									{#if formErrors.host}
-										<p class="settings-description text-error text-sm">
-											Must be a valid URI (hostname or IPv4).
-										</p>
-									{:else}
-										<p class="settings-description">Hostname or IPv4 address with optional path.</p>
-									{/if}
-								</div>
-
-								<!-- Username -->
-								<div class="settings-item settings-item--stacked" class:read-only={isFieldsDisabled}>
-									<span class="input-label">Username</span>
-									<div class="input-wrapper">
-										<input
-											type="text"
-											class="input-field"
-											bind:value={mqttSettings.username}
-											id="user"
-											disabled={isFieldsDisabled}
-										/>
-									</div>
-								</div>
-
-								<!-- Password -->
-								<div class="settings-item settings-item--stacked" class:read-only={isFieldsDisabled}>
-									<span class="input-label">Password</span>
-									<div class="input-wrapper">
-										<InputPassword bind:value={mqttSettings.password} id="pwd" />
-									</div>
-								</div>
-
-								<!-- Client ID -->
-								<div class="settings-item settings-item--stacked" class:read-only={isFieldsDisabled}>
-									<span class="input-label">Client ID</span>
-									<div class="input-wrapper">
-										<input
-											type="text"
-											class="input-field"
-											bind:value={mqttSettings.client_id}
-											id="clientid"
-											disabled={isFieldsDisabled}
-										/>
-									</div>
-								</div>
-
-								<!-- Keep Alive -->
-								<div class="settings-item settings-item--stacked" class:read-only={isFieldsDisabled}>
-									<span class="input-label">Keep Alive</span>
-									<div class="input-wrapper">
-										<input
-											type="number"
-											min="1"
-											max="600"
-											class="input-field"
-											bind:value={mqttSettings.keep_alive}
-											id="keepalive"
-											required
-											disabled={isFieldsDisabled}
-										/>
-									</div>
-									{#if formErrors.keep_alive}
-										<p class="settings-description text-error text-sm">
-											Must be between 1 and 600 seconds.
-										</p>
-									{:else}
-										<p class="settings-description">Seconds between keep-alive packets (1–600).</p>
-									{/if}
-								</div>
-
-								<!-- Publish Message Interval -->
-								<div class="settings-item settings-item--stacked" class:read-only={isFieldsDisabled}>
-									<span class="input-label">Publish Message Interval</span>
-									<div class="input-wrapper">
-										<input
-											type="number"
-											min="0"
-											max="1000"
-											class="input-field"
-											bind:value={mqttSettings.message_interval_ms}
-											id="ratelimit"
-											required
-											disabled={isFieldsDisabled}
-										/>
-									</div>
-									{#if formErrors.rate_limit}
-										<p class="settings-description text-error text-sm">
-											Must be between 0 and 1000 milliseconds.
-										</p>
-									{:else}
-										<p class="settings-description">
-											Milliseconds between published messages (0–1000).
-										</p>
-									{/if}
-								</div>
-
-								<!-- Clean Session -->
-								<div class="settings-item" class:read-only={isFieldsDisabled}>
-									<span class="settings-label">Clean Session</span>
-									<div class="checkbox-container">
-										<input
-											type="checkbox"
-											bind:checked={mqttSettings.clean_session}
-											class="clean-session-checkbox"
-											disabled={isFieldsDisabled}
-										/>
-									</div>
-								</div>
-
-								<!-- Actions -->
-								<div class="settings-item">
-									<div class="modal-actions">
-										<button class="btn btn-primary" type="button" onclick={submitMQTTSettings}>
-											Применить настройки
-										</button>
-									</div>
-								</div>
-							</div>
-						{/if}
-					{/if}
-				</div>
+<div class="flex min-w-0 flex-col gap-5">
+	<!--
+		Статус — строки «подпись — значение». Прежние карточки с шестиугольными
+		иконками дублировали оформление на каждом поле, а цвет состояния теперь
+		несёт бейдж: он читается и без иконки и не зависит от маски (layout-guide §5.1).
+	-->
+	<div class="flex min-w-0 flex-col">
+		{#if isStatusLoading}
+			<p class="text-base-content/60 flex items-center gap-2 py-1 text-sm" role="status">
+				<span class="loading loading-spinner loading-xs" aria-hidden="true"></span>
+				Загрузка статуса MQTT…
+			</p>
+		{:else if statusError}
+			<div class="alert alert-error alert-soft" role="alert">
+				<AlertTriangle class="size-4 shrink-0" aria-hidden="true" />
+				<span class="text-sm">{statusError}</span>
 			</div>
-		</div>
+		{:else if mqttStatus}
+			<StatusRow
+				label="Статус подсистемы"
+				hint={!mqttStatus.connected && mqttStatus.enabled ? mqttStatus.last_error : undefined}
+			>
+				{#if mqttStatus.connected}
+					<span class="badge badge-success badge-sm">Работает</span>
+				{:else if !mqttStatus.enabled}
+					<span class="badge badge-ghost badge-sm">Выключено</span>
+				{:else}
+					<span class="badge badge-error badge-sm">Ошибка</span>
+				{/if}
+			</StatusRow>
+			<StatusRow label="Client ID" value={mqttStatus.client_id} />
+		{/if}
+	</div>
+
+	<div class="flex min-w-0 flex-col gap-2">
+		<!--
+			Раскрытие — в заголовке секции, а не отдельной кнопкой под ней: на
+			двухколоночном экране действия колонок оказываются на одной линии,
+			хотя сами колонки остаются разной высоты.
+		-->
+		<SectionHeading
+			level={3}
+			expanded={isSettingsExpanded}
+			onToggle={() => (isSettingsExpanded = !isSettingsExpanded)}
+		>
+			Параметры подключения
+		</SectionHeading>
+
+		{#if isSettingsExpanded}
+			{#if isSettingsLoading}
+				<p class="text-base-content/60 flex items-center gap-2 py-1 text-sm" role="status">
+					<span class="loading loading-spinner loading-xs" aria-hidden="true"></span>
+					Загрузка настроек MQTT…
+				</p>
+			{:else if settingsError}
+				<div class="alert alert-error alert-soft" role="alert">
+					<AlertTriangle class="size-4 shrink-0" aria-hidden="true" />
+					<span class="text-sm">{settingsError}</span>
+				</div>
+			{:else if mqttSettings}
+				<div class="flex min-w-0 flex-col">
+					<!--
+						Тумблер и чекбокс — строки настройки с контролом справа; поля
+						ввода идут столбиком, потому что URI и клиентский ID длинные и в
+						паре «подпись — контрол» обрезались бы на половине колонки.
+					-->
+					<SettingRow
+						label="Подсистема MQTT"
+						hint={mqttSettings.enabled ? 'Включена' : 'Выключена'}
+					>
+						<Toggle checked={mqttSettings.enabled} onchange={handleToggleEnabled} />
+					</SettingRow>
+
+					<div class="border-base-content/10 flex flex-col gap-1.5 border-b py-3">
+						<label class="text-sm font-medium" for="host">URI</label>
+						<input
+							type="text"
+							min="3"
+							max="64"
+							class="input w-full"
+							bind:value={mqttSettings.uri}
+							id="host"
+							required
+							disabled={isFieldsDisabled}
+						/>
+						{#if formErrors.host}
+							<p class="text-error text-xs">Укажите корректный URI (имя хоста или IPv4).</p>
+						{:else}
+							<p class="text-base-content/60 text-xs">
+								Имя хоста или IPv4-адрес с необязательным путём.
+							</p>
+						{/if}
+					</div>
+
+					<div class="border-base-content/10 flex flex-col gap-1.5 border-b py-3">
+						<label class="text-sm font-medium" for="user">Имя пользователя</label>
+						<input
+							type="text"
+							class="input w-full"
+							bind:value={mqttSettings.username}
+							id="user"
+							disabled={isFieldsDisabled}
+						/>
+					</div>
+
+					<div class="border-base-content/10 flex flex-col gap-1.5 border-b py-3">
+						<label class="text-sm font-medium" for="pwd">Пароль</label>
+						<!-- Кнопка показа уже есть в InputPassword — не собираем её заново. -->
+						<InputPassword bind:value={mqttSettings.password} id="pwd" />
+					</div>
+
+					<div class="border-base-content/10 flex flex-col gap-1.5 border-b py-3">
+						<label class="text-sm font-medium" for="clientid">Client ID</label>
+						<input
+							type="text"
+							class="input w-full"
+							bind:value={mqttSettings.client_id}
+							id="clientid"
+							disabled={isFieldsDisabled}
+						/>
+					</div>
+
+					<div class="border-base-content/10 flex flex-col gap-1.5 border-b py-3">
+						<label class="text-sm font-medium" for="keepalive">Интервал keep-alive</label>
+						<input
+							type="number"
+							min="1"
+							max="600"
+							class="input w-full tabular-nums"
+							bind:value={mqttSettings.keep_alive}
+							id="keepalive"
+							required
+							disabled={isFieldsDisabled}
+						/>
+						{#if formErrors.keep_alive}
+							<p class="text-error text-xs">Допустимо от 1 до 600 секунд.</p>
+						{:else}
+							<p class="text-base-content/60 text-xs">Секунды между пакетами keep-alive (1–600).</p>
+						{/if}
+					</div>
+
+					<div class="border-base-content/10 flex flex-col gap-1.5 border-b py-3">
+						<label class="text-sm font-medium" for="ratelimit">Интервал публикации</label>
+						<input
+							type="number"
+							min="0"
+							max="1000"
+							class="input w-full tabular-nums"
+							bind:value={mqttSettings.message_interval_ms}
+							id="ratelimit"
+							required
+							disabled={isFieldsDisabled}
+						/>
+						{#if formErrors.rate_limit}
+							<p class="text-error text-xs">Допустимо от 0 до 1000 миллисекунд.</p>
+						{:else}
+							<p class="text-base-content/60 text-xs">
+								Миллисекунды между публикуемыми сообщениями (0–1000).
+							</p>
+						{/if}
+					</div>
+
+					<SettingRow label="Clean Session">
+						<input
+							type="checkbox"
+							bind:checked={mqttSettings.clean_session}
+							class="checkbox checkbox-primary"
+							disabled={isFieldsDisabled}
+							aria-label="Clean Session"
+						/>
+					</SettingRow>
+
+					<div class="flex justify-end pt-3">
+						<button class="btn btn-primary btn-sm" type="button" onclick={submitMQTTSettings}>
+							Применить настройки
+						</button>
+					</div>
+				</div>
+			{/if}
+		{/if}
 	</div>
 </div>
-
-<style lang="scss">
-	:global(.mqtt-settings-root .settings-container) {
-		width: 100%;
-	}
-
-	:global(.mqtt-settings-root .settings-grid) {
-		grid-template-columns: 1fr;
-	}
-
-	:global(.mqtt-settings-root .settings-panel) {
-		width: 100%;
-	}
-
-	/* Убираем разделительные линии между строками настроек внутри MQTT */
-	:global(.mqtt-settings-root .settings-group .settings-item) {
-		border-bottom: none;
-	}
-
-	/* Вся строка с тумблером растягивается на ширину карточки,
-	   текст слева, тумблер прижат вправо */
-	:global(.mqtt-settings-root .mqtt-toggle-row) {
-		width: 100%;
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-	}
-
-	:global(.mqtt-settings-root .mqtt-toggle-row .input-label-container) {
-		display: flex;
-		align-items: center;
-		gap: 0.4rem;
-		margin-right: 0.75rem;
-	}
-
-	:global(.mqtt-settings-root .mqtt-toggle-row .settings-description) {
-		margin: 0;
-	}
-
-	:global(.mqtt-settings-root .settings-section--collapsible) {
-		display: flex;
-		flex-direction: column;
-	}
-
-	:global(.mqtt-settings-root .clean-session-checkbox) {
-		appearance: auto;
-		width: 1.1rem;
-		height: 1.1rem;
-		display: inline-block;
-		accent-color: var(--color-primary);
-	}
-</style>
-

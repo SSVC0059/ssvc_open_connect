@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest';
+
+import type { Profile } from '$lib/types/ssvc';
+import { normalizeProfile } from '$lib/utils/deepMerge';
+
+describe('normalizeProfile: нули не заменяются дефолтами', () => {
+	it('сохраняет formula_start_temp = 0 («не задано», прошивка клампит к 84 °C)', () => {
+		const saved = { ssvcSettings: { formula_start_temp: 0 } } as unknown as Partial<Profile>;
+		const profile = normalizeProfile(saved);
+
+		expect(profile.ssvcSettings.formula_start_temp).toBe(0);
+	});
+
+	it('сохраняет нулевой процент голов и автоскорость (targetFlowMlh = 0)', () => {
+		const saved = { heads: { percent: 0, targetFlowMlh: 0 } } as unknown as Partial<Profile>;
+		const profile = normalizeProfile(saved);
+
+		expect(profile.heads.percent).toBe(0);
+		expect(profile.heads.targetFlowMlh).toBe(0);
+	});
+
+	it('подставляет дефолты для отсутствующих полей', () => {
+		const profile = normalizeProfile({});
+
+		expect(profile.ssvcSettings.formula_start_temp).toBe(92);
+	});
+});

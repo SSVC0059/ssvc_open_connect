@@ -1,7 +1,4 @@
 <script lang="ts">
-	import { page } from '$app/stores';
-	import { browser } from '$app/environment';
-	import { tick } from 'svelte';
 	import type { OcApiFeature, SsvcSettings } from '$lib/types/ssvc';
 	import {
 		fetchSettings,
@@ -16,11 +13,9 @@
 	import ValveBandwidth from '$lib/components/SsvcSettings/ValveBandwidth.svelte';
 	import SpeedSettings from '$lib/components/SsvcSettings/SpeedSettings.svelte';
 	import ParallelValve from '$lib/components/SsvcSettings/ParallelValve.svelte';
-	import Reload from '~icons/tabler/reload';
-	import { goto } from '$app/navigation';
-	import SettingsMobileScroll from '$lib/components/settings-layout/SettingsMobileScroll.svelte';
-
-	const MOBILE_MQ = '(max-width: 767px)';
+	import { hasParallelSettings } from '$lib/utils/parallelSupport';
+	import TabbedPage from '$lib/components/ui/TabbedPage.svelte';
+	import type { TabItem } from '$lib/components/ui/TabbedPage.svelte';
 
 	let ssvcSettings = $state<SsvcSettings | null>();
 	// Возможности API подключённого контроллера: по ним поля, появившиеся в
@@ -29,14 +24,13 @@
 	// Признак ветки прошивки: «Сброс и снижение» есть только у прошивки
 	// с подголовниками. undefined — старая прошивка openConnect, поля нет.
 	let isSupportRelease = $state<boolean | undefined>(undefined);
-	// Текущая целевая ТД1 из телеметрии: по ней панель «Защита от стопа»
-	// показывает реальные пороги. null — данных нет, панель покажет формулу.
+	// Текущая целевая ТД1 из телеметрии: панель защиты показывает реальные
+	// пороги остановки/предекремента. null — данных ещё нет (панель покажет
+	// «Т + гистерезис» вместо точной температуры).
 	let tp1Target = $state<number | null>(null);
-	// Номер последнего запроса телеметрии: ответы прошлых запросов не должны
-	// перетирать более новый target, иначе пороги считаются по старым данным.
+	// Защита от гонок: устаревший ответ не должен перезаписать свежий.
 	let tp1RequestId = 0;
 
-	let activeTab = $state(0);
 
 	const loadSsvcSettings = async () => {
 		try {
@@ -57,8 +51,7 @@
 		isSupportRelease = info?.oc.is_support_release;
 	};
 
-	// Одно чтение телеметрии: только Т отбора для панели защиты. Ошибку чтения
-	// не показываем — панель в этом случае объясняет пороги формулой.
+	/** Целевая ТД1 для панели защиты; устаревшие ответы отбрасываются. */
 	const loadTp1Target = async () => {
 		const requestId = ++tp1RequestId;
 		try {
@@ -67,6 +60,7 @@
 				tp1Target = response?.telemetry?.tp1_target ?? null;
 			}
 		} catch {
+			// Панель в этом случае объясняет пороги формулой; ошибку не показываем.
 			if (requestId === tp1RequestId) tp1Target = null;
 		}
 	};
@@ -116,25 +110,6 @@
 
 	const availableTabs = $derived(computeTabs(ssvcSettings));
 
-	/**
-	 * Параллельный отбор отдаётся контроллером только для поддерживающей его
-	 * ветки SSVC0059: `fillSettings` пропускает пустые кортежи. Если полей нет,
-	 * вкладка была бы пустой — не показываем её вовсе.
-	 */
-	function hasParallelSettings(settings: SsvcSettings): boolean {
-		const s = settings as unknown as {
-			parallel?: unknown;
-			parallel_v1?: unknown;
-			parallel_v3?: unknown;
-		};
-		const isPair = (value: unknown) => Array.isArray(value) && value.length >= 2;
-		return (
-			isPair(s.parallel) ||
-			isPair(s.parallel_v1) ||
-			(Array.isArray(s.parallel_v3) && s.parallel_v3.length > 0)
-		);
-	}
-
 	function computeTabs(settings: SsvcSettings | null | undefined): Tab[] {
 		if (!settings) return [];
 
@@ -171,16 +146,18 @@
 		return tabs;
 	}
 
-	const mobileItems = $derived(
-		availableTabs.map((t) => ({
-			id: t.id,
-			title: t.title,
-			component: t.component,
-			props: t.props
+	/**
+	 * Вкладки для общей оболочки `TabbedPage`: первая из них — «Общие», дальше
+	 * список зависит от поддержки параллельного отбора прошивкой.
+	 */
+	const tabItems = $derived(
+		availableTabs.map((tab) => ({
+			id: tab.id,
+			title: tab.title,
+			component: tab.component,
+			props: tab.props as Record<string, unknown>
 		}))
 	);
-
-	const tabFromUrl = $derived($page.url.searchParams.get('tab'));
 
 	$effect(() => {
 		// Сброс кеша /rest/oc/info (переподключение) должен перечитать гейты
@@ -204,170 +181,19 @@
 		};
 	});
 
-	$effect(() => {
-		const tabId = tabFromUrl;
-		if (!ssvcSettings || availableTabs.length === 0) return;
-		if (tabId) {
-			const index = availableTabs.findIndex((t) => t.id === tabId);
-			if (index !== -1) {
-				activeTab = index;
-				return;
-			}
-			goto('/oc/ssvc', { replaceState: true });
-			return;
-		}
-		if (activeTab >= availableTabs.length) {
-			activeTab = 0;
-		}
-	});
-
-	$effect(() => {
-		const tabId = tabFromUrl;
-		if (!browser || !tabId || !ssvcSettings) return;
-		tick().then(() => {
-			try {
-				if (!window.matchMedia(MOBILE_MQ).matches) return;
-			} catch {
-				return;
-			}
-			const el = document.getElementById(`oc-ssvc-section-${tabId}`);
-			if (el && typeof el.scrollIntoView === 'function') {
-				el.scrollIntoView({ block: 'start', behavior: 'instant' });
-			}
-		});
-	});
-
-	function setActiveTab(index: number) {
-		activeTab = index;
-		const tab = availableTabs[index];
-		if (tab) {
-			goto(`/oc/ssvc?tab=${tab.id}`, { replaceState: true });
-		}
-	}
 </script>
 
 {#if !ssvcSettings}
-		<div class="flex flex-col items-center justify-center gap-2 py-6">
-			<p class="loading-text">Загрузка настроек SSVC...</p>
-			<span class="loading loading-spinner loading-lg text-primary" aria-hidden="true"></span>
-		</div>
-	{:else}
-		<div class="hidden md:block">
-			<div class="container oc-ssvc-settings-root">
-				<div class="tabs-container">
-					<div class="tabs tabs-lift tabs-md w-full" role="tablist" aria-label="SSVC settings tabs">
-						{#each availableTabs as tab, index}
-							<input
-								type="radio"
-								name="oc_ssvc_tabs"
-								role="tab"
-								class="tab flex-1 whitespace-nowrap"
-								aria-label={tab.title}
-								checked={activeTab === index}
-								onchange={() => setActiveTab(index)}
-							/>
-							<div role="tabpanel" class="tab-content mt-4 w-full">
-								{#if activeTab === index}
-									{@const Component = tab.component}
-									<div class="settings-container">
-										<Component {...tab.props} />
-									</div>
-								{/if}
-							</div>
-						{/each}
-					</div>
-
-					<div class="ssvc-refresh-actions mt-6 flex justify-center">
-						<button
-							type="button"
-							class="btn btn-ssvc-refresh"
-							title="Перезагрузить настройки"
-							onclick={loadSsvcSettings}
-						>
-							<Reload class="h-5 w-5" />
-							<span>Обновить</span>
-						</button>
-					</div>
-				</div>
-			</div>
-		</div>
-
-		<div class="oc-ssvc-settings-root flex w-full flex-col md:hidden">
-			<SettingsMobileScroll
-				items={mobileItems}
-				sectionIdPrefix="oc-ssvc"
-				tabFromUrl={tabFromUrl}
-				pageTitle="Настройки SSVC"
-				onRefresh={loadSsvcSettings}
-				denseGrid={true}
-				sectionBodyCard={false}
-			/>
-		</div>
-	{/if}
-
-<style lang="scss">
-	.tabs-container {
-		display: flex;
-		flex-direction: column;
-	}
-
-	/* Единая карточная сетка страницы SSVC: секции — самостоятельные карточки
-	   на фоне страницы, без вложенного «контейнера-карточки». */
-	:global(.oc-ssvc-settings-root .settings-container) {
-		width: 100%;
-		padding: 0;
-		background: transparent;
-		border: none;
-		box-shadow: none;
-		backdrop-filter: none;
-	}
-
-	:global(.oc-ssvc-settings-root .settings-grid) {
-		gap: 1rem;
-	}
-
-	:global(.oc-ssvc-settings-root .settings-grid .settings-panel) {
-		display: flex;
-		flex-direction: column;
-		gap: 1rem;
-		overflow: visible;
-	}
-
-	:global(.oc-ssvc-settings-root .settings-grid .settings-panel .settings-section) {
-		margin: 0;
-		padding: 1rem 1.25rem;
-		border: 1px solid color-mix(in srgb, var(--color-base-content) 12%, transparent);
-		border-bottom: 1px solid color-mix(in srgb, var(--color-base-content) 12%, transparent);
-		border-radius: 1rem;
-		background: var(--color-base-100);
-	}
-
-	:global(.oc-ssvc-settings-root .settings-section-title) {
-		color: var(--color-base-content);
-	}
-
-	@media (max-width: 767px) {
-		:global(.oc-ssvc-settings-root .settings-grid .settings-panel .settings-section) {
-			padding: 0.85rem 0.95rem;
-		}
-	}
-
-	:global(.tabs .tab) {
-		font-size: 1.125rem;
-		font-weight: 600;
-	}
-
-	:global(.tabs .tab:checked) {
-		background-color: var(--color-primary);
-	}
-
-	.btn-ssvc-refresh {
-		background-color: var(--color-info);
-		color: oklch(1 0 0);
-		border: none;
-	}
-
-	.btn-ssvc-refresh:hover {
-		opacity: 0.9;
-	}
-</style>
+	<div class="flex items-center gap-2 py-3">
+		<span class="loading loading-spinner loading-sm text-primary" aria-hidden="true"></span>
+		<p class="text-base-content/60 text-sm">Загрузка настроек SSVC…</p>
+	</div>
+{:else}
+	<TabbedPage
+		tabs={tabItems}
+		sectionIdPrefix="oc-ssvc"
+		mobileTitle="Настройки SSVC"
+		onRefresh={loadSsvcSettings}
+		sectionBodyCard={true}
+	/>
+{/if}

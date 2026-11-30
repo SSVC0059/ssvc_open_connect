@@ -13,18 +13,28 @@ import {
 	type SpeedSettingsFieldKey
 } from '../../lib/speedSettingsExpectedRequests';
 
+/** Секция этапа по полю API: `data-setting="heads"` и т.д. */
+function sectionByField(field: string): Element | null {
+	return document.querySelector(`[data-setting="${field}"]`);
+}
+
 /** Открыть модалку секции, нажать «Сохранить». Ожидания берутся из реестра по ключу. */
-async function saveSectionWithoutChanges(key: SpeedSettingsFieldKey, settings: ReturnType<typeof createMockSsvcSettings>) {
+async function saveSectionWithoutChanges(
+	key: SpeedSettingsFieldKey,
+	settings: ReturnType<typeof createMockSsvcSettings>
+) {
 	const spec = SPEED_SETTINGS_EXPECTED_REQUESTS[key];
-	const section = screen.getByText(spec.sectionTitle).closest('.settings-section');
-	const editBtn = section?.querySelector('button.edit-button, button.edit_button');
+	const section = sectionByField(spec.field);
+	const editBtn = section?.querySelector('button.edit-button');
 	expect(editBtn).toBeTruthy();
 	await userEvent.setup().click(editBtn!);
 	await waitFor(() => {
 		expect(screen.getByRole('dialog', { hidden: true })).toBeInTheDocument();
 	});
 	const dialog = screen.getByRole('dialog', { hidden: true });
-	await userEvent.setup().click(within(dialog).getByRole('button', { name: /Сохранить/i, hidden: true }));
+	await userEvent
+		.setup()
+		.click(within(dialog).getByRole('button', { name: /Сохранить/i, hidden: true }));
 	return spec;
 }
 
@@ -40,7 +50,9 @@ describe('SpeedSettings (Параметры отбора)', () => {
 		const settings = createMockSsvcSettings({ heads: spec.expectedRequestBody });
 		render(SpeedSettings, { props: { settings, onSave: mockOnSave } });
 
-		const editButtons = screen.getAllByRole('button').filter((btn) => !btn.textContent?.includes('Перезагрузить'));
+		const editButtons = screen
+			.getAllByRole('button')
+			.filter((btn) => !btn.textContent?.includes('Перезагрузить'));
 		await userEvent.setup().click(editButtons[0]);
 		await waitFor(() => {
 			expect(screen.getByRole('dialog', { hidden: true })).toBeInTheDocument();
@@ -52,7 +64,9 @@ describe('SpeedSettings (Параметры отбора)', () => {
 		await userEvent.setup().type(inputs[0], '2.5');
 		await userEvent.setup().clear(inputs[1]);
 		await userEvent.setup().type(inputs[1], '15');
-		await userEvent.setup().click(within(dialog).getByRole('button', { name: /Сохранить/i, hidden: true }));
+		await userEvent
+			.setup()
+			.click(within(dialog).getByRole('button', { name: /Сохранить/i, hidden: true }));
 
 		await waitFor(() => {
 			expect(mockOnSave).toHaveBeenCalledTimes(1);
@@ -65,13 +79,17 @@ describe('SpeedSettings (Параметры отбора)', () => {
 		const settings = createMockSsvcSettings({ heads: spec.expectedRequestBody });
 		render(SpeedSettings, { props: { settings, onSave: mockOnSave } });
 
-		const editButtons = screen.getAllByRole('button').filter((btn) => !btn.textContent?.includes('Перезагрузить'));
+		const editButtons = screen
+			.getAllByRole('button')
+			.filter((btn) => !btn.textContent?.includes('Перезагрузить'));
 		await userEvent.setup().click(editButtons[0]);
 		await waitFor(() => {
 			expect(screen.getByRole('dialog', { hidden: true })).toBeInTheDocument();
 		});
 		const dialog = screen.getByRole('dialog', { hidden: true });
-		await userEvent.setup().click(within(dialog).getByRole('button', { name: /Сохранить/i, hidden: true }));
+		await userEvent
+			.setup()
+			.click(within(dialog).getByRole('button', { name: /Сохранить/i, hidden: true }));
 
 		await waitFor(() => {
 			expect(mockOnSave).toHaveBeenCalledWith(spec.field, spec.expectedRequestBody);
@@ -83,13 +101,17 @@ describe('SpeedSettings (Параметры отбора)', () => {
 		const settings = createMockSsvcSettings({ heads: spec.expectedRequestBody });
 		render(SpeedSettings, { props: { settings, onSave: mockOnSave } });
 
-		const editButtons = screen.getAllByRole('button').filter((btn) => !btn.textContent?.includes('Перезагрузить'));
+		const editButtons = screen
+			.getAllByRole('button')
+			.filter((btn) => !btn.textContent?.includes('Перезагрузить'));
 		await userEvent.setup().click(editButtons[0]);
 		await waitFor(() => {
 			expect(screen.getByRole('dialog', { hidden: true })).toBeInTheDocument();
 		});
 		const dialog = screen.getByRole('dialog', { hidden: true });
-		await userEvent.setup().click(within(dialog).getByRole('button', { name: /Сохранить/i, hidden: true }));
+		await userEvent
+			.setup()
+			.click(within(dialog).getByRole('button', { name: /Сохранить/i, hidden: true }));
 
 		await waitFor(() => {
 			expect(mockOnSave).toHaveBeenCalledTimes(1);
@@ -132,13 +154,17 @@ describe('SpeedSettings (Параметры отбора)', () => {
 		const settings = createMockSsvcSettings({ heads: spec.expectedRequestBody });
 		render(SpeedSettings, { props: { settings, onSave: mockOnSave } });
 
-		const editButtons = screen.getAllByRole('button').filter((btn) => !btn.textContent?.includes('Перезагрузить'));
+		const editButtons = screen
+			.getAllByRole('button')
+			.filter((btn) => !btn.textContent?.includes('Перезагрузить'));
 		await userEvent.setup().click(editButtons[0]);
 		await waitFor(() => {
 			expect(screen.getByRole('dialog', { hidden: true })).toBeInTheDocument();
 		});
 		const dialog = screen.getByRole('dialog', { hidden: true });
-		await userEvent.setup().click(within(dialog).getByRole('button', { name: /Отменить/i, hidden: true }));
+		await userEvent
+			.setup()
+			.click(within(dialog).getByRole('button', { name: /Отменить/i, hidden: true }));
 
 		expect(mockOnSave).not.toHaveBeenCalled();
 	});

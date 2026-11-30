@@ -21,12 +21,15 @@ describe('ProcessProtectionPanel (Защита от стопа)', () => {
 			props: { settings, onSave: mockOnSave, tp1Target: 78.4 }
 		});
 
+		// Метрики — плитки в сетке; якорь `data-metric` не зависит от классов.
 		const metric = (label: string) =>
-			screen.getByText(label).closest('.protection-metric') as HTMLElement;
+			container.querySelector(`[data-metric="${label}"]`) as HTMLElement;
 		expect(within(metric('Остановка отбора')).getByText('78,65 °C')).toBeInTheDocument();
 		expect(within(metric('Предекремент')).getByText('78,52 °C')).toBeInTheDocument();
 		// Если перепутать местами стоп и предекремент, тест выше упадёт.
-		expect(within(metric('Формула')).getByText('92 → 99 °C')).toBeInTheDocument();
+		// Фикстура задаёт formula_start_temp = 0: прошивка клампит его в 84 °C,
+		// поэтому в режиме «Формула» начало — 84, а не дефолт 92.
+		expect(within(metric('Формула')).getByText('84 → 99 °C')).toBeInTheDocument();
 	});
 
 	it('без телеметрии показывает пороги формулой в символах, без выдуманных чисел', () => {

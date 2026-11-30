@@ -1,115 +1,111 @@
 <script lang="ts">
+	/**
+	 * Шаг «Тело»: гистерезис, декремент, отложенный пуск, стоп по ТД2
+	 * и клапан отбора тела.
+	 *
+	 * Клапан — строки «подпись — значение»: расчётная скорость справочная,
+	 * показываем текстом, а не полем только для чтения (layout-guide §4.4).
+	 */
 	import type { SsvcSettings } from '$lib/types/ssvc';
-	import { getSamplingRate, handleInputChange, secondsToTimeString } from '$lib/components/StartWizard/wizardLogic';
+	import { getSamplingRate } from '$lib/components/StartWizard/wizardLogic';
 	import NumberInput from '$lib/components/NumberInput.svelte';
 	import TimeInput from '$lib/components/TimeInput.svelte';
+	import SettingRow from '$lib/components/SsvcSettings/SettingRow.svelte';
+	import SectionHeading from '$lib/components/ui/SectionHeading.svelte';
+	import { formatFlow } from '$lib/utils/formatters';
+	import { API_LIMITS, SPEED_OPEN, SPEED_PERIOD } from '$lib/utils/apiLimits';
 
 	let { settings = $bindable() } = $props<{
 		settings: SsvcSettings;
 	}>();
-
-
 </script>
 
-<div class="settings-block">
-	<h2 class="settings-title">Настройка отбора тела</h2>
-		<div class="settings-item">
-		<label class="input-label" for="tp2Correction">
-			Гистерезис, °С
-		</label>
-		<NumberInput
-			bind:value={settings.hyst}
-			max={50}
-			min={0}
-			step={0.01}
-		/>
+<div class="flex min-w-0 flex-col gap-5">
+	<SectionHeading level={3}>Настройка отбора тела</SectionHeading>
+
+	<div class="flex flex-col">
+		<SettingRow label="Гистерезис, °С" field="hyst">
+			<NumberInput
+				bind:value={settings.hyst}
+				min={API_LIMITS.hyst.min}
+				max={API_LIMITS.hyst.max}
+				step={API_LIMITS.hyst.step}
+				title="API 1.10: гистерезис 0…50 °C"
+			/>
+		</SettingRow>
+
+		<SettingRow label="Декремент" field="decrement">
+			<div id="decrement">
+				<NumberInput
+					bind:value={settings.decrement}
+					min={API_LIMITS.decrement.min}
+					max={API_LIMITS.decrement.max}
+					step={API_LIMITS.decrement.step}
+					unit="%"
+				/>
+			</div>
+		</SettingRow>
+
+		<SettingRow label="Отложенный пуск" field="start_delay">
+			<div id="start_delay">
+				<TimeInput
+					bind:value={settings.start_delay}
+					step={API_LIMITS.start_delay.step}
+					min={API_LIMITS.start_delay.min}
+					max={API_LIMITS.start_delay.max}
+				/>
+			</div>
+		</SettingRow>
+
+		<SettingRow label="Стоп по Т куба (датчик ТД2), °С" field="hearts_finish_temp">
+			<div id="hearts_finish_temp">
+				<NumberInput
+					bind:value={settings.hearts_finish_temp}
+					min={API_LIMITS.hearts_finish_temp.min}
+					max={API_LIMITS.hearts_finish_temp.max}
+					step={API_LIMITS.hearts_finish_temp.step}
+					unit="°С"
+				/>
+			</div>
+		</SettingRow>
 	</div>
 
-	<div class="settings-item">
-		<label class="input-label" for="decrement">
-			Декремент
-		</label>
-		<NumberInput
-			bind:value={settings.decrement}
-			max={100}
-			min={0}
-			unit="%"
-		/>
-	</div>
-
-	<div class="settings-item">
-		<label class="input-label" for="start_delay">
-			Отложенный пуск, с.
-		</label>
-		<TimeInput
-			bind:value={settings.start_delay}
-			step={1}
-			min={0}
-			max={18000}
-		/>
-	</div>
-
-	<div class="settings-item">
-		<label class="input-label" for="hearts_finish_temp">
-			Стоп при, °С
-		</label>
-		<NumberInput
-			bind:value={settings.hearts_finish_temp}
-			max={110}
-			min={0}
-			step={0.1}
-			unit="°С"
-		/>
-	</div>
-
-	<div class="valve-card">
-		<label class="valve-table-title" for="hearts">
+	<div class="flex flex-col gap-1">
+		<h4 class="text-base-content/50 text-xs font-semibold tracking-wide uppercase">
 			Настройки клапана тела
-		</label>
-		<div class="settings-item">
-			<table class="valve-table">
-				<thead>
-				<tr>
-					<th>Открытие</th>
-					<th>Период</th>
-					<th>Скорость</th>
-				</tr>
-				</thead>
-				<tbody>
-				<tr>
-					<td data-label="Открытие">
-						<NumberInput
-							step={0.1}
-							min={0}
-							bind:value={settings.hearts[0]}
-							unit="сек"
-						/>
-					</td>
-					<td data-label="Период">
-						<NumberInput
-							bind:value={settings.hearts[1]}
-							step={1}
-							min={1}
-							unit="сек"
-						/>
-					</td>
-					<td data-label="Скорость">
-						<input
-							type="text"
-							readonly
-							class="input-readonly"
-							value={getSamplingRate(settings.hearts[0], settings.hearts[1], settings).toFixed(1)}
-						/>
-					</td>
-				</tr>
-				</tbody>
-			</table>
+		</h4>
+		<div class="flex flex-col">
+			<SettingRow label="Открытие">
+				<NumberInput
+					step={SPEED_OPEN.step}
+					min={SPEED_OPEN.min}
+					max={SPEED_OPEN.max}
+					bind:value={settings.hearts[0]}
+					unit="сек"
+				/>
+			</SettingRow>
+
+			<SettingRow label="Период">
+				<NumberInput
+					bind:value={settings.hearts[1]}
+					step={SPEED_PERIOD.step}
+					min={SPEED_PERIOD.min}
+					max={SPEED_PERIOD.max}
+					unit="сек"
+				/>
+			</SettingRow>
+
+			<!-- Скорость рассчитывается из открытия и периода — только показываем. -->
+			<SettingRow label="Скорость">
+				<span class="text-sm font-semibold tabular-nums">
+					{getSamplingRate(settings.hearts[0], settings.hearts[1], settings)
+						.toFixed(1)
+						.replace('.', ',')} мл/ч
+				</span>
+			</SettingRow>
 		</div>
-		<div class="valve-info">
-			<p><strong>Пропускная способность клапана:</strong> {settings.valve_bw?.[1]} мл/час</p>
-		</div>
+		<p class="text-base-content/60 text-xs leading-snug">
+			Пропускная способность клапана: {formatFlow(settings.valve_bw?.[1] ?? 0)}
+		</p>
 	</div>
 </div>
-
-<style lang="scss">
-</style>

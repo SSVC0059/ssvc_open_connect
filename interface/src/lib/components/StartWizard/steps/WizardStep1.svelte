@@ -1,6 +1,18 @@
 <script lang="ts">
+	/**
+	 * Шаг «Основные»: сдвиг температуры, пауза на себя, формула и предекремент.
+	 *
+	 * Правки копятся в `settings`, на контроллер уходит только diff при запуске.
+	 * Справочные значения (сдвиг, пауза, поправка ТД2, целевая ТД1, фильтр)
+	 * показываем текстом: в мастере они не редактируются, а выключенный чекбокс
+	 * читался бы как «можно включить» (layout-guide §4.4).
+	 */
 	import type { OcApiFeature, SsvcSettings } from '$lib/types/ssvc';
 	import NumberInput from '$lib/components/NumberInput.svelte';
+	import SettingRow from '$lib/components/SsvcSettings/SettingRow.svelte';
+	import { API_LIMITS } from '$lib/utils/apiLimits';
+	import SectionHeading from '$lib/components/ui/SectionHeading.svelte';
+	import { formatTemp } from '$lib/utils/formatters';
 	import { getInfo, infoCacheVersion } from '$lib/api/ssvcApi';
 	import {
 		PREDEC_VALUES,
@@ -88,51 +100,58 @@
 	}
 </script>
 
-<div class="settings-block">
-	<h2 class="settings-title">Основные настройки</h2>
-	<div class="settings-group">
-		<div class="settings-item read-only">
-			<input
-				bind:checked={settings.hearts_temp_shift}
-				class="settings-checkbox"
+<div class="flex min-w-0 flex-col gap-4">
+	<SectionHeading level={3}>Основные настройки</SectionHeading>
+
+	<div class="flex flex-col">
+		<!--
+			`id` оставлены на значениях: раньше они висели на чекбоксах, и на них
+			могут ссылаться тесты. Справочное значение — текст, а не выключенный
+			чекбокс (layout-guide §4.4).
+		-->
+		<SettingRow label="Сдвиг температуры отбора" field="hearts_temp_shift">
+			<span
+				class="text-sm font-semibold"
 				id="heartsTempShift"
-				type="checkbox"
-			/>
-			<label class="input-label" for="heartsTempShift"> Сдвиг температуры отбора </label>
-		</div>
+				aria-label="Сдвиг температуры отбора"
+			>
+				{Boolean(settings.hearts_temp_shift) ? 'Включено' : 'Выключено'}
+			</span>
+		</SettingRow>
 
-		<div class="settings-item read-only">
-			<input
-				bind:checked={settings.hearts_pause}
-				class="settings-checkbox"
-				id="heartsPause"
-				type="checkbox"
-			/>
-			<label class="input-label" for="heartsPause"> Пауза на себя </label>
-		</div>
+		<SettingRow label="Пауза на себя" field="hearts_pause">
+			<span class="text-sm font-semibold" id="heartsPause" aria-label="Пауза на себя">
+				{Boolean(settings.hearts_pause) ? 'Включено' : 'Выключено'}
+			</span>
+		</SettingRow>
 
-		<div class="formula-block">
-			<div class="settings-item">
-				<div class="settings-item settings-item-wrapper">
-					<label class="input-label" for="formulaMode">Формула</label>
-					<select
-						bind:value={settings.formula}
-						class="settings-checkbox"
-						id="formulaMode"
+		<!--
+			Формула, её начало и подсказка режима — один блок: всё это относится
+			к выбору формулы. Поле начала рендерим только при включённой формуле:
+			скрытый через opacity контрол оставался в Tab-порядке.
+		-->
+		<div class="border-base-content/10 flex flex-col gap-1 border-b py-2 last:border-b-0">
+			<div class="flex min-h-8 items-center justify-between gap-3">
+				<label class="min-w-0 text-sm font-medium" for="formulaMode">Формула</label>
+				<select
+					bind:value={settings.formula}
+					class="select select-sm w-44 shrink-0"
+					id="formulaMode"
+				>
+					<option value={0}>Выкл</option>
+					<option value={1}>Вкл</option>
+					<option
+						value={2}
+						disabled={!formulaAuto92Available}
+						title={formulaAuto92Available ? undefined : capabilityTitle}
 					>
-						<option value={0}>Выкл</option>
-						<option value={1}>Вкл</option>
-						<option
-							value={2}
-							disabled={!formulaAuto92Available}
-							title={formulaAuto92Available ? undefined : capabilityTitle}
-						>
-							Авто 92+
-						</option>
-					</select>
-				</div>
+						Авто 92+
+					</option>
+				</select>
+			</div>
 
-				<div class="formula-input-wrapper" class:active={settings.formula > 0}>
+			{#if settings.formula > 0}
+				<div class="flex justify-end">
 					{#if settings.formula === 2}
 						<NumberInput
 							value={92}
@@ -141,34 +160,37 @@
 							max={100}
 							unit="°С"
 							placeholder="Начальная температура"
+							title="В режиме «Авто 92+» начало формулы всегда 92 °C"
 						/>
 					{:else}
 						<NumberInput
 							bind:value={settings.formula_start_temp}
-							min={84}
-							max={100}
+							min={API_LIMITS.formula_start_temp.min}
+							max={API_LIMITS.formula_start_temp.max}
+							step={API_LIMITS.formula_start_temp.step}
 							unit="°С"
 							placeholder="Начальная температура"
+							title="API 1.10: начало формулы 84…100 °C"
 						/>
 					{/if}
 				</div>
-			</div>
+			{/if}
+
 			<!-- Пояснение режима: без него «Авто 92+» выглядит как обычная формула. -->
-			<p class="formula-hint">{formulaModeHint(settings.formula)}</p>
+			<p class="text-base-content/60 text-xs leading-snug">{formulaModeHint(settings.formula)}</p>
 			{#if apiCheckState === 'failed'}
-				<p class="formula-hint">
-					Не удалось проверить возможности API — закройте и откройте мастер, чтобы
-					повторить.
+				<p class="text-base-content/60 text-xs leading-snug">
+					Не удалось проверить возможности API — закройте и откройте мастер, чтобы повторить.
 				</p>
 			{/if}
 		</div>
 
-		<div class="settings-item">
-			<label class="input-label" for="predecMode">Предекремент</label>
+		<SettingRow label="Предекремент" field="predec">
 			<select
 				bind:value={settings.predec}
-				class="settings-checkbox"
+				class="select select-sm w-44"
 				id="predecMode"
+				aria-label="Предекремент"
 				disabled={!predecAvailable}
 				title={predecAvailable ? undefined : capabilityTitle}
 			>
@@ -176,144 +198,78 @@
 					<option {value}>{predecLabel(value)}</option>
 				{/each}
 			</select>
-		</div>
+		</SettingRow>
 
 		<!-- Предупреждения не блокируют переход: пользователь может запустить процесс
 		     и осознанно, но не должен узнать о проблеме уже после запуска. -->
 		{#if auto92WithoutPredec || hysteresisTooSmall}
-			<div class="formula-warning" role="status">
+			<div class="flex flex-col gap-2 py-2" role="status">
 				{#if auto92WithoutPredec}
-					<p>
-						«Авто 92+» не сработает: режим включается после первого предекремента, а
-						предекремент выключен. Включите предекремент ({predecLabel(7)} или
-						{predecLabel(13)}) или выберите обычную формулу.
-					</p>
-					{#if predecAvailable}
-						<button type="button" class="formula-warning-action" onclick={enablePredec}>
-							Включить предекремент {predecLabel(7)}
-						</button>
-					{/if}
+					<div class="alert alert-warning alert-soft alert-horizontal items-start">
+						<div class="flex flex-col items-start gap-2">
+							<p class="text-sm leading-snug">
+								«Авто 92+» не сработает: режим включается после первого предекремента, а
+								предекремент выключен. Включите предекремент ({predecLabel(7)} или
+								{predecLabel(13)}) или выберите обычную формулу.
+							</p>
+							{#if predecAvailable}
+								<button type="button" class="btn btn-warning btn-xs" onclick={enablePredec}>
+									Включить предекремент {predecLabel(7)}
+								</button>
+							{/if}
+						</div>
+					</div>
 				{/if}
 				{#if hysteresisTooSmall && predecMinHyst !== null}
-					<p>
-						Предекремент {predecLabel(settings.predec)} при гистерезисе
-						{formatNumber(settings.hyst)} °C не сработает — контроллер отключит его. Нужен
-						гистерезис не меньше {formatNumber(predecMinHyst)} °C.
-					</p>
-					{#if predecAvailable}
-						<button type="button" class="formula-warning-action" onclick={raiseHysteresis}>
-							Поднять гистерезис до {formatNumber(predecMinHyst)} °C
-						</button>
-					{/if}
+					<div class="alert alert-warning alert-soft alert-horizontal items-start">
+						<div class="flex flex-col items-start gap-2">
+							<p class="text-sm leading-snug">
+								Предекремент {predecLabel(settings.predec)} при гистерезисе
+								{formatNumber(settings.hyst)} °C не сработает — контроллер отключит его. Нужен гистерезис
+								не меньше {formatNumber(predecMinHyst)} °C.
+							</p>
+							{#if predecAvailable}
+								<button type="button" class="btn btn-warning btn-xs" onclick={raiseHysteresis}>
+									Поднять гистерезис до {formatNumber(predecMinHyst)} °C
+								</button>
+							{/if}
+						</div>
+					</div>
 				{/if}
 			</div>
 		{/if}
 
-		<div class="settings-item">
-			<label class="input-label" for="tankPressure"> Давление в кубе </label>
-			<NumberInput
-				bind:value={settings.tank_mmhg}
-				min={1}
-				max={720}
-				unit="мм рт. ст."
-			/>
-		</div>
+		<SettingRow label="Давление в кубе" field="tank_mmhg">
+			<!-- `id` от прежней подписи: NumberInput не принимает id, поэтому
+			     держим его на обёртке контрола. -->
+			<div id="tankPressure">
+				<NumberInput
+					bind:value={settings.tank_mmhg}
+					min={API_LIMITS.tank_mmhg.min}
+					max={API_LIMITS.tank_mmhg.max}
+					step={API_LIMITS.tank_mmhg.step}
+					unit="мм рт. ст."
+					title="API 1.10: давление в кубе 0…50 мм рт. ст."
+				/>
+			</div>
+		</SettingRow>
 
-		<div class="settings-item read-only">
-			<label class="input-label" for="tp2Correction"> Поправка ТД2 </label>
-			<NumberInput
-				bind:value={settings.tp2_shift}
-				min={1}
-				max={100}
-				unit="°С"
-			/>
-		</div>
+		<SettingRow label="Поправка ТД2" field="tp2_shift">
+			<span class="text-sm font-semibold tabular-nums" id="tp2Correction">
+				{formatTemp(settings.tp2_shift)}
+			</span>
+		</SettingRow>
 
-		<div class="settings-item read-only">
-			<label class="input-label" for="tp1_control_temp"> Целевая температура в колонне </label>
-			<NumberInput
-				bind:value={settings.tp1_control_temp}
-				min={1}
-				max={100}
-				step={0.1}
-				unit="°С"
-			/>
-		</div>
+		<SettingRow label="Целевая температура в колонне" field="tp1_control_temp">
+			<span class="text-sm font-semibold tabular-nums" id="tp1_control_temp">
+				{formatTemp(settings.tp1_control_temp)}
+			</span>
+		</SettingRow>
 
-		<div class="settings-item read-only">
-			<input
-				bind:checked={settings.tp_filter}
-				class="settings-checkbox"
-				id="tpFilter"
-				type="checkbox"
-			/>
-			<label class="input-label" for="tpFilter"> Фильтр ТД2 </label>
-		</div>
+		<SettingRow label="Фильтр ТД2" field="tp_filter">
+			<span class="text-sm font-semibold" id="tpFilter" aria-label="Фильтр ТД2">
+				{Boolean(settings.tp_filter) ? 'Включено' : 'Выключено'}
+			</span>
+		</SettingRow>
 	</div>
 </div>
-
-<style lang="scss">
-	.settings-item-wrapper {
-		border-bottom: 0;
-	}
-
-	.formula-block {
-		display: flex;
-		flex-direction: column;
-		gap: 0.25rem;
-	}
-
-	.formula-hint {
-		margin: 0;
-		font-size: 0.8125rem;
-		line-height: 1.35;
-		opacity: 0.8;
-	}
-
-	.formula-warning {
-		margin: 0.25rem 0;
-		padding: 0.5rem 0.75rem;
-		border-left: 3px solid var(--yellow-500);
-		border-radius: 0.5rem;
-		background: var(--yellow-100);
-		color: var(--yellow-800);
-
-		p {
-			margin: 0;
-			font-size: 0.8125rem;
-			line-height: 1.35;
-		}
-
-		.formula-warning-action {
-			margin-top: 0.35rem;
-			padding: 0.25rem 0.6rem;
-			border: 1px solid var(--yellow-600);
-			border-radius: 0.375rem;
-			background: transparent;
-			color: inherit;
-			font-size: 0.8rem;
-			cursor: pointer;
-		}
-
-		.formula-warning-action:hover {
-			background: color-mix(in srgb, var(--yellow-500) 20%, transparent);
-		}
-
-		@media (prefers-color-scheme: dark) {
-			background: rgba(245, 158, 11, 0.16);
-			color: var(--text-color);
-		}
-	}
-
-	.formula-input-wrapper {
-		flex-shrink: 0;
-		text-align: left;
-		opacity: 0;
-		pointer-events: none;
-		transition: opacity 0.1s ease-in-out;
-	}
-	.formula-input-wrapper.active {
-		opacity: 1;
-		pointer-events: auto;
-	}
-</style>

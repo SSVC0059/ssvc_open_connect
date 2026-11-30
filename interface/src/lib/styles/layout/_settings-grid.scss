@@ -1,98 +1,10 @@
-// file: layout/_settings-grid.scss
-@use "$lib/styles/base/variables" as v;
-@use "$lib/styles/base/mixins" as m;
-
-/* ===== КОМПОНЕНТ НАСТРОЕК (СЕТКА) ===== */
-.settings-container {
-  @include m.glassmorphism;
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 1rem;
-  width: 100%;
-  padding: 1rem;
-  border-radius: var(--border-radius);
-}
-
-/* Внутренняя обёртка — без своей тени/рамки, только компоновка (issue #119) */
-.settings-panel {
-  background: transparent;
-  border-radius: var(--border-radius);
-  overflow: hidden;
-}
+// `.settings-section` — единственный сохранившийся класс того слоя.
+//
+// Его использует только аварийная форма профиля (`ProfileEditor` при
+// `?wizard=0`). Остальные `.settings-*` удалены вместе с миграцией на плоскую
+// разметку: их не осталось ни в одном компоненте.
 
 .settings-section {
-  padding: 1.5rem;
-  border-bottom: 2px solid var(--primary-200);
-
-  &:last-child {
-    border-bottom: none;
-  }
-}
-
-.settings-grid {
-
-  position: relative;
-  width: auto;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 1rem;
-
-  @media (min-width: v.$breakpoint-md) {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .settings-panel {
-
-    .settings-section {
-      padding: 1rem;
-      @include m.compact-points;
-
-      .settings-section-title {
-        font-size: 1.125rem;
-        font-weight: 600;
-        color: oklch(var(--bc));
-        margin-bottom: 1rem;
-      }
-
-    }
-  }
-}
-
-/* Скругление и отступ секций — для светлой и тёмной темы */
-.settings-container,
-.settings-panel,
-.settings-grid {
-  border-radius: 1rem;
-}
-
-/* Контур панелей — семантика DaisyUI (тема corporate/business переключается по prefers-color-scheme) */
-
-.settings-grid .settings-panel .settings-section {
-  border-radius: 1rem;
-  margin: 0.5rem;
-}
-
-/* Тёмная тема: фон контейнера настроек как у карточек */
-@media (prefers-color-scheme: dark) {
-  .settings-container {
-    background-color: var(--dark-surface-color);
-  }
-}
-
-/* ===== ЗАГОЛОВКИ И ОПИСАНИЯ НАСТРОЕК ===== */
-.settings-title,
-.valve-card .settings-title {
-  font-size: calc(1rem + 0.3vw);
-  font-weight: 600;
-  text-align: center;
-  color: oklch(var(--bc));
-  margin-bottom: 0.75rem;
-}
-
-.settings-description {
-  font-size: 0.875rem;
-  color: oklch(var(--bc) / 0.8);
-  margin: 0.25rem 0 0 0;
+	padding: var(--space-4);
+	border-radius: var(--app-radius-lg);
 }

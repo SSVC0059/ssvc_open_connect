@@ -1,4 +1,3 @@
-<!-- VK community messenger settings (OpenConnect) -->
 <script lang="ts">
 	import { user } from '$lib/stores/user';
 	import { getVkSettings, saveVkSettings, fetchVkConversationPeers } from '$lib/api/ssvcApi';
@@ -43,12 +42,7 @@
 		if (s.peer_id?.trim()) {
 			return s.peer_id.trim();
 		}
-		return (
-			s.live_peer_id?.trim() ||
-			s.alerts_peer_id?.trim() ||
-			s.summary_peer_id?.trim() ||
-			''
-		);
+		return s.live_peer_id?.trim() || s.alerts_peer_id?.trim() || s.summary_peer_id?.trim() || '';
 	}
 
 	const loadSettings = async () => {
@@ -116,16 +110,19 @@
 		peersLoading = true;
 		peerPickerOpen = true;
 		try {
-			const res = await fetchVkConversationPeers(access_token.trim(), api_version.trim() || '5.199');
+			const res = await fetchVkConversationPeers(
+				access_token.trim(),
+				api_version.trim() || '5.199'
+			);
 			if (res == null || !res.ok) {
 				peerChoices = [];
-				peersError = res?.error ?? 'Не удалось загрузить диалоги (проверьте токен и Wi‑Fi на устройстве)';
+				peersError =
+					res?.error ?? 'Не удалось загрузить диалоги (проверьте токен и Wi‑Fi на устройстве)';
 				return;
 			}
 			peerChoices = res.peers ?? [];
 			if (peerChoices.length === 0) {
-				peersError =
-					'Нет диалогов. Напишите сообществу VK от пользователя, затем обновите список.';
+				peersError = 'Нет диалогов. Напишите сообществу VK от пользователя, затем обновите список.';
 			}
 		} catch (e) {
 			peersError = e instanceof Error ? e.message : 'Ошибка загрузки';
@@ -212,7 +209,10 @@
 			if (!res.ok) {
 				throw new Error('Ошибка перезагрузки микроконтроллера (' + res.status + ')');
 			}
-			notifications.success('Изменение подсистемы VK применено, микроконтроллер перезагружается', 3000);
+			notifications.success(
+				'Изменение подсистемы VK применено, микроконтроллер перезагружается',
+				3000
+			);
 		} catch (err) {
 			notifications.error(err instanceof Error ? err.message : 'Ошибка включения подсистемы', 5000);
 		} finally {
@@ -239,276 +239,181 @@
 	}
 </script>
 
-<div class="settings-container" class:disabled>
-	<div class="settings-grid">
-		<div class="settings-panel">
-			<div class="settings-section">
-				<div class="settings-group">
-					<div class="settings-item">
-						<div class="input-label-container">
-							<span class="input-label">Состояние подсистемы VK</span>
-							<span class="settings-description">{disabled ? 'Отключена' : 'Активна'}</span>
-						</div>
-						<Toggle checked={!disabled} onchange={confirmToggle} />
-					</div>
-
-					{#if isLoading}
-						<div class="settings-item">
-							<div class="loading-container flex flex-col items-center gap-2">
-								<p class="loading-text">Загрузка настроек...</p>
-								<span
-									class="loading loading-spinner loading-lg text-primary"
-									aria-hidden="true"
-								></span>
-							</div>
-						</div>
-					{:else if error}
-						<div class="settings-item">
-							<div class="error-container">
-								<p class="error-text">Ошибка: {error}</p>
-							</div>
-						</div>
-					{:else}
-						<div class="settings-item settings-item--stacked">
-							<span class="input-label">Ключ доступа сообщества</span>
-							<div class="input-wrapper">
-								<input
-									type={showToken ? 'text' : 'password'}
-									bind:value={access_token}
-									disabled={disabled}
-									class="input-field"
-									placeholder="vk1.a...."
-								/>
-								<button
-									type="button"
-									onclick={toggleTokenVisibility}
-									disabled={disabled}
-									class="edit-button"
-									title={showToken ? 'Скрыть' : 'Показать'}
-								>
-									{#if showToken}
-										<Eye />
-									{:else}
-										<Eye_off />
-									{/if}
-								</button>
-							</div>
-							<p class="settings-description">
-								Управление сообществом → Настройки → Работа с API → ключ с правом «Сообщения»; для
-								стены — «Запись на стене».
-							</p>
-						</div>
-
-						<div class="settings-item settings-item--stacked">
-							<span class="input-label">Версия API</span>
-							<input
-								type="text"
-								bind:value={api_version}
-								disabled={disabled}
-								class="input-field"
-								placeholder="5.199"
-							/>
-						</div>
-
-						<div class="settings-item settings-item--stacked">
-							<span class="input-label">Peer ID (чат с сообществом)</span>
-							<div class="peer-row">
-								<input
-									type="text"
-									bind:value={peer_id}
-									disabled={disabled}
-									class="input-field"
-									placeholder="ID пользователя или беседы"
-								/>
-								<button
-									type="button"
-									class="btn btn-outline btn-sm"
-									disabled={disabled || peersLoading}
-									onclick={openPeerPicker}
-								>
-									Из диалогов VK
-								</button>
-							</div>
-							<p class="settings-description">
-								Один диалог для телеметрии, тревог и итога в ЛС. Сначала напишите сообществу от своего
-								аккаунта.
-							</p>
-						</div>
-
-						<div class="settings-item">
-							<div class="input-label-container">
-								<span class="input-label">Телеметрия (live, правка ≤1 раз / 20 с)</span>
-							</div>
-							<Toggle bind:checked={live_enabled} disabled={disabled} />
-						</div>
-
-						<div class="settings-item">
-							<div class="input-label-container">
-								<span class="input-label">Тревоги (новое сообщение ≤1 раз / 20 с)</span>
-								<span class="settings-description">Предыдущее тревожное сообщение удаляется</span>
-							</div>
-							<Toggle bind:checked={alerts_enabled} disabled={disabled} />
-						</div>
-
-						<div class="settings-item">
-							<div class="input-label-container">
-								<span class="input-label">Итог ректификации в ЛС</span>
-							</div>
-							<Toggle bind:checked={summary_enabled} disabled={disabled} />
-						</div>
-
-						<div class="settings-item">
-							<div class="input-label-container">
-								<span class="input-label">Пост на стене при завершении</span>
-							</div>
-							<Toggle bind:checked={wall_post_enabled} disabled={disabled} />
-						</div>
-
-						{#if wall_post_enabled}
-							<div class="settings-item settings-item--stacked">
-								<span class="input-label">ID сообщества (для стены)</span>
-								<input
-									type="text"
-									bind:value={group_id}
-									disabled={disabled}
-									class="input-field"
-									placeholder="123456789"
-								/>
-								<p class="settings-description">
-									Положительное число из ссылки на группу. Нужно для wall.post.
-								</p>
-							</div>
-						{/if}
-
-						<div class="settings-item">
-							<div class="modal-actions">
-								<button
-									onclick={saveSettings}
-									disabled={disabled || isSaving}
-									class="btn btn-primary"
-								>
-									{#if isSaving}
-										Сохранение...
-									{:else}
-										Сохранить настройки
-									{/if}
-								</button>
-							</div>
-						</div>
-					{/if}
-				</div>
-			</div>
+<div class="flex min-w-0 flex-col gap-4">
+	<div class="flex flex-wrap items-center justify-between gap-2">
+		<div class="min-w-0">
+			<p class="text-sm font-medium">Состояние подсистемы VK</p>
+			<p class="text-base-content/60 text-xs">{disabled ? 'Отключена' : 'Активна'}</p>
 		</div>
+		<Toggle checked={!disabled} onchange={confirmToggle} />
 	</div>
 
-		{#if peerPickerOpen}
-			<div class="peer-picker-backdrop" role="presentation" onclick={closePeerPicker}></div>
-			<div class="peer-picker-panel" role="dialog" aria-label="Выбор peer_id" tabindex="-1" bind:this={peerPanelRef.current}>
-				<h3 class="peer-picker-title">Диалоги сообщества VK</h3>
-				{#if peersLoading}
-					<p>Загрузка…</p>
-				{:else if peersError}
-					<p class="error-text">{peersError}</p>
-				{:else}
-					<ul class="peer-picker-list">
-						{#each peerChoices as p (p.peer_id)}
-							<li>
-								<button type="button" class="peer-picker-item" onclick={() => applyPeerChoice(p.peer_id)}>
-									<span class="peer-picker-id">{p.peer_id}</span>
-									{#if p.title}
-										<span class="peer-picker-title-text">{p.title}</span>
-									{/if}
-									{#if p.type}
-										<span class="peer-picker-type">{p.type}</span>
-									{/if}
-								</button>
-							</li>
-						{/each}
-					</ul>
-				{/if}
-				<button type="button" class="btn btn-ghost btn-sm mt-2" onclick={closePeerPicker}>Закрыть</button>
+	{#if isLoading}
+		<p class="text-base-content/60 py-3 text-sm">Загрузка настроек…</p>
+	{:else if error}
+		<p class="text-error text-sm">Ошибка: {error}</p>
+	{:else}
+		<div class="border-base-content/10 grid gap-4 border-t pt-4 sm:grid-cols-2">
+			<div class="grid min-w-0 gap-1.5">
+				<span class="text-sm font-medium">Ключ доступа сообщества</span>
+				<span class="flex min-w-0 items-center gap-1">
+					<input
+						type={showToken ? 'text' : 'password'}
+						bind:value={access_token}
+						{disabled}
+						class="input input-bordered input-sm w-full"
+						placeholder="vk1.a...."
+						aria-label="Ключ доступа сообщества"
+					/>
+					<button
+						type="button"
+						onclick={toggleTokenVisibility}
+						{disabled}
+						class="btn btn-ghost btn-sm btn-square"
+						title={showToken ? 'Скрыть' : 'Показать'}
+						aria-label={showToken ? 'Скрыть ключ доступа' : 'Показать ключ доступа'}
+					>
+						{#if showToken}
+							<Eye class="size-4" />
+						{:else}
+							<Eye_off class="size-4" />
+						{/if}
+					</button>
+				</span>
+				<span class="text-base-content/60 text-xs">
+					Управление сообществом → Настройки → Работа с API → ключ с правом «Сообщения»; для стены —
+					«Запись на стене».
+				</span>
 			</div>
+
+			<div class="grid min-w-0 gap-1.5">
+				<span class="text-sm font-medium">Версия API</span>
+				<input
+					type="text"
+					bind:value={api_version}
+					{disabled}
+					class="input input-bordered input-sm w-full"
+					placeholder="5.199"
+					aria-label="Версия API"
+				/>
+			</div>
+
+			<div class="grid min-w-0 gap-1.5 sm:col-span-2">
+				<span class="text-sm font-medium">Peer ID (чат с сообществом)</span>
+				<span class="flex flex-wrap items-center gap-2">
+					<input
+						type="text"
+						bind:value={peer_id}
+						{disabled}
+						class="input input-bordered input-sm min-w-48 flex-1"
+						placeholder="ID пользователя или беседы"
+						aria-label="Peer ID"
+					/>
+					<button
+						type="button"
+						class="btn btn-outline btn-sm"
+						disabled={disabled || peersLoading}
+						onclick={openPeerPicker}
+					>
+						{#if peersLoading}
+							<span class="loading loading-spinner loading-xs" aria-hidden="true"></span>
+						{/if}
+						Из диалогов VK
+					</button>
+				</span>
+				<span class="text-base-content/60 text-xs">
+					Один диалог для телеметрии, тревог и итога в ЛС. Сначала напишите сообществу от своего
+					аккаунта.
+				</span>
+			</div>
+		</div>
+
+		<div class="border-base-content/10 flex flex-col border-t pt-4">
+			<div class="flex items-center justify-between gap-3 py-2">
+				<p class="text-sm font-medium">Телеметрия (live, правка ≤1 раз / 20 с)</p>
+				<Toggle bind:checked={live_enabled} {disabled} />
+			</div>
+			<div class="border-base-content/10 flex items-center justify-between gap-3 border-t py-2">
+				<div class="min-w-0">
+					<p class="text-sm font-medium">Тревоги (новое сообщение ≤1 раз / 20 с)</p>
+					<p class="text-base-content/60 text-xs">Предыдущее тревожное сообщение удаляется</p>
+				</div>
+				<Toggle bind:checked={alerts_enabled} {disabled} />
+			</div>
+			<div class="border-base-content/10 flex items-center justify-between gap-3 border-t py-2">
+				<p class="text-sm font-medium">Итог ректификации в ЛС</p>
+				<Toggle bind:checked={summary_enabled} {disabled} />
+			</div>
+			<div class="border-base-content/10 flex items-center justify-between gap-3 border-t py-2">
+				<p class="text-sm font-medium">Пост на стене при завершении</p>
+				<Toggle bind:checked={wall_post_enabled} {disabled} />
+			</div>
+		</div>
+
+		{#if wall_post_enabled}
+			<label class="grid min-w-0 gap-1.5 border-base-content/10 border-t pt-4 sm:max-w-xs">
+				<span class="text-sm font-medium">ID сообщества (для стены)</span>
+				<input
+					type="text"
+					bind:value={group_id}
+					{disabled}
+					class="input input-bordered input-sm w-full"
+					placeholder="123456789"
+				/>
+				<span class="text-base-content/60 text-xs">
+					Положительное число из ссылки на группу. Нужно для wall.post.
+				</span>
+			</label>
 		{/if}
+
+		<div class="flex justify-end">
+			<button onclick={saveSettings} disabled={disabled || isSaving} class="btn btn-primary btn-sm">
+				{#if isSaving}
+					<span class="loading loading-spinner loading-xs" aria-hidden="true"></span>
+				{/if}
+				Сохранить
+			</button>
+		</div>
+	{/if}
+
+	{#if peerPickerOpen}
+		<div class="fixed inset-0 z-40 bg-black/45" role="presentation" onclick={closePeerPicker}></div>
+		<div
+			class="border-base-content/10 bg-base-100 fixed top-1/2 left-1/2 z-50 max-h-[70vh] w-[min(28rem,92vw)] -translate-x-1/2 -translate-y-1/2 overflow-auto rounded-xl border p-4 shadow-2xl"
+			role="dialog"
+			aria-label="Выбор peer_id"
+			tabindex="-1"
+			bind:this={peerPanelRef.current}
+		>
+			<h3 class="mb-3 text-base font-semibold">Диалоги сообщества VK</h3>
+			{#if peersLoading}
+				<p class="text-base-content/60 text-sm">Загрузка…</p>
+			{:else if peersError}
+				<p class="text-error text-sm">{peersError}</p>
+			{:else}
+				<ul class="m-0 list-none p-0">
+					{#each peerChoices as p (p.peer_id)}
+						<li>
+							<button
+								type="button"
+								class="border-base-content/10 flex w-full flex-wrap gap-x-3 gap-y-1 border-b px-1 py-2 text-left last:border-b-0"
+								onclick={() => applyPeerChoice(p.peer_id)}
+							>
+								<span class="font-mono text-sm font-semibold">{p.peer_id}</span>
+								{#if p.title}
+									<span class="text-sm">{p.title}</span>
+								{/if}
+								{#if p.type}
+									<span class="text-base-content/60 text-xs">{p.type}</span>
+								{/if}
+							</button>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+			<button type="button" class="btn btn-ghost btn-sm mt-2" onclick={closePeerPicker}
+				>Закрыть</button
+			>
+		</div>
+	{/if}
 </div>
-
-<style lang="scss">
-	@use '$lib/styles/base/variables' as v;
-
-	.settings-grid {
-		grid-template-columns: 1fr;
-
-		@media (min-width: v.$breakpoint-md) {
-			grid-template-columns: 1fr;
-		}
-	}
-
-	.peer-row {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.5rem;
-		align-items: center;
-
-		.input-field {
-			flex: 1 1 12rem;
-			min-width: 0;
-		}
-	}
-
-	.peer-picker-backdrop {
-		position: fixed;
-		inset: 0;
-		background: rgb(0 0 0 / 0.45);
-		z-index: 40;
-	}
-
-	.peer-picker-panel {
-		position: fixed;
-		z-index: 41;
-		left: 50%;
-		top: 50%;
-		transform: translate(-50%, -50%);
-		max-width: min(28rem, 92vw);
-		max-height: 70vh;
-		overflow: auto;
-		padding: 1rem 1.25rem;
-		border-radius: 0.5rem;
-		background: var(--color-base-100, #fff);
-		box-shadow: 0 8px 32px rgb(0 0 0 / 0.2);
-	}
-
-	.peer-picker-title {
-		font-size: 1rem;
-		font-weight: 600;
-		margin-bottom: 0.75rem;
-	}
-
-	.peer-picker-list {
-		list-style: none;
-		padding: 0;
-		margin: 0;
-	}
-
-	.peer-picker-item {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.35rem 0.75rem;
-		width: 100%;
-		text-align: left;
-		padding: 0.5rem 0.25rem;
-		border-bottom: 1px solid rgb(0 0 0 / 0.08);
-	}
-
-	.peer-picker-id {
-		font-family: ui-monospace, monospace;
-		font-weight: 600;
-	}
-
-	.peer-picker-type {
-		font-size: 0.75rem;
-		opacity: 0.7;
-	}
-
-	.peer-picker-title-text {
-		font-size: 0.875rem;
-	}
-</style>

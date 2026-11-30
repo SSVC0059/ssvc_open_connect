@@ -14,7 +14,7 @@
 	import { notifications } from '$lib/components/toasts/notifications';
 	import { fade } from 'svelte/transition';
 	import '../app.css';
-	import '../normalize.css'
+	import '../normalize.css';
 	import Menu from './menu.svelte';
 	import Statusbar from './statusbar.svelte';
 	import Login from './login.svelte';
@@ -141,7 +141,6 @@
 	};
 
 	let menuOpen = $state(false);
-
 </script>
 
 <svelte:head>
@@ -193,12 +192,12 @@
 <Toast />
 
 <style lang="scss">
-	@use "$lib/styles/base/mixins" as m;
+	@use '$lib/styles/base/variables' as v;
 
 	/* Мобильный drawer-overlay: без backdrop-blur — меньше артефактов при смене маршрута */
 	:global(.oc-drawer-overlay) {
-		@media (max-width: 1023px) {
-			background-color: oklch(var(--bc) / 0.28) !important;
+		@media (max-width: #{v.$breakpoint-lg - 1px}) {
+			background-color: color-mix(in oklab, var(--color-base-content) 28%, transparent) !important;
 			backdrop-filter: none !important;
 			-webkit-backdrop-filter: none !important;
 		}
@@ -285,15 +284,15 @@
 
 	:global(.value-text) {
 		font: inherit;
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
 		white-space: nowrap;
-		@include m.dark-theme-color;
 	}
 
 	:global(.value-unit) {
-		font-size: 0.875rem;
+		font-size: 0.8125rem;
 		white-space: nowrap;
-		opacity: 0.75;
-		@include m.dark-theme-color;
+		opacity: 0.65;
 	}
 
 	:global(.edit-button) {
@@ -302,50 +301,50 @@
 		cursor: pointer;
 		font: inherit;
 		flex-shrink: 0;
-		color: var(--blue-500);
-		padding: 0.25rem;
-		border-radius: calc(var(--border-radius) / 4);
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
+		padding: 0.3rem;
+		border-radius: calc(var(--border-radius) / 2);
 		transition: var(--transition);
-		@include m.dark-theme-color;
 	}
 	:global(.edit-button:hover) {
-		color: var(--blue-600);
+		color: var(--color-base-content);
+		background-color: color-mix(in oklab, var(--color-base-content) 8%, transparent);
+	}
+	:global(.edit-button:focus-visible) {
+		color: var(--color-base-content);
+		outline: 2px solid var(--color-primary);
+		outline-offset: 1px;
 	}
 
 	/* ===== Поля ввода и лейблы (shared) — семантика DaisyUI ===== */
 	:global(.input-label) {
-		color: oklch(var(--bc));
+		color: var(--color-base-content);
 		font-size: 0.95rem;
 		cursor: pointer;
 	}
 
-	:global(.input-field),
-	:global(.input-cell),
-	:global(.time-input) {
+	:global(.input-field) {
 		width: 100%;
 		padding: 0.5rem 0.75rem;
 		font-size: 0.875rem;
 		/* Светлая тема: делаем поля явно темнее фона карточек и с более контрастной рамкой */
-		border: 1px solid oklch(var(--bc, 0.25 0 260) / 0.25);
+		border: 1px solid color-mix(in oklab, var(--color-base-content) 25%, transparent);
 		border-radius: var(--border-radius);
 		outline: none;
 		transition: var(--transition);
-		background-color: oklch(var(--b3));
-		color: oklch(var(--bc));
+		background-color: var(--color-base-300);
+		color: var(--color-base-content);
 	}
-	@media (prefers-color-scheme: dark) {
-		:global(.input-field),
-		:global(.input-cell),
-		:global(.time-input) {
-			background-color: var(--dark-step-inactive-bg, #5a6575);
-			border-color: var(--dark-border-color, #4a5568);
-		}
+	:global([data-theme='business']) :global(.input-field) {
+		background-color: var(--dark-step-inactive-bg, #5a6575);
+		border-color: var(--dark-border-color, #4a5568);
 	}
-	:global(.input-field:focus),
-	:global(.input-cell:focus),
-	:global(.time-input:focus) {
-		border-color: oklch(var(--p));
-		box-shadow: 0 0 0 3px oklch(var(--p) / 0.2);
+	:global(.input-field:focus) {
+		border-color: var(--color-primary);
+		box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 20%, transparent);
 	}
 
 	:global(.input-wrapper) {
@@ -356,20 +355,5 @@
 	:global(.input-wrapper .btn) {
 		padding: 0.5rem;
 		font-size: 1.125rem;
-	}
-
-	:global(.modal-actions) {
-		display: flex;
-		justify-content: flex-end;
-		gap: 0.75rem;
-		margin-top: 1.5rem;
-	}
-
-	:global(.info-text) {
-		font-size: 0.8rem;
-		color: var(--red-300);
-		margin-top: 0.25rem;
-		text-align: center;
-		@include m.dark-theme-color;
 	}
 </style>

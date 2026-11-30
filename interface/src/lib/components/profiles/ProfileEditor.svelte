@@ -17,10 +17,15 @@
 		predecState
 	} from '$lib/actions/rectificationRules';
 	import type { OcApiFeature, Profile } from '$lib/types/ssvc';
+	import type { RectificationProfile } from '@ssvc/rectification';
 	import { stripNumericKeysAtRoot } from '$lib/utils/profileSanitize';
+	import { formatDuration, formatFlow, formatPercent, formatTemp, formatVolume } from '$lib/utils/formatters';
+	import { RESULT_LABELS } from '$lib/components/profiles/calculator/calculatorLabels';
 	import KpnPopover from '$lib/components/profiles/KpnPopover.svelte'; // Опционально для иконки
 	import { page } from '$app/state';
 	import ProfileOpenConnectRelayTab from './ProfileOpenConnectRelayTab.svelte';
+	import ProfileCalculator from './calculator/ProfileCalculator.svelte';
+	import { buildWizardPayload } from './calculator/calculatorSave';
 
 	let {
 		profileInfo,
@@ -34,22 +39,50 @@
 
 	const model = new DistillationCycleModel();
 
-	const KPN_HELP = {
-		title: 'Коэффициент паровой нагрузки (КПН)',
-		description: 'Отношение общего объема генерируемого пара к скорости его отбора. Отражает реальную разделительную способность колонны.',
-		footer: 'Чем выше число, тем больше флегмы возвращается в колонну и тем чище продукт.',
-		ranges: {
-			heads: 'Головы: 50.0 – 80.0 (макс. очистка)',
-			late_heads: 'Подголовники: ~50.0 – 60.0',
-			hearts: 'Тело: 2.0 – 5.0 (оптимальный баланс)',
-			tails: '< 1.0 (режим прямотока)'
-		}
-	};
-
 	// sourceProfile содержит все редактируемые поля формы
-	let sourceProfile = $state<Profile>(createDefaultProfile());
+	// createDefaultProfile() — дефолт модели (RectificationProfile): id/name/createdAt
+	// и analytics добавятся после загрузки/расчёта профиля.
+	let sourceProfile = $state<Profile>(createDefaultProfile() as unknown as Profile);
 	// profile является производным состоянием, которое автоматически пересчитывается
 	let profile = $derived(model.calculateProcess(sourceProfile));
+
+	/**
+	 * Мастер — основная форма редактора с 2026-11-23.
+	 *
+	 * Старая форма остаётся аварийным путём по `?wizard=0`: удалять её сразу
+	 * рискованно, пока «Реле OC» и часть сценариев сохранения живут в ней.
+	 */
+	const wizardEnabled = $derived(page.url.searchParams.get('wizard') !== '0');
+
+	/**
+	 * Черновик мастера → `sourceProfile`.
+	 *
+	 * Дальше работает прежнее сохранение: `profile = calculateProcess(sourceProfile)`
+	 * отдаёт вычисленные `heads_timer`/`start_delay`, вкладка «Реле OC» видит те же
+	 * значения, а `analytics` по-прежнему не попадает в payload (`handleSave`).
+	 */
+	function handleWizardDraft(draft: RectificationProfile): void {
+		sourceProfile = draft as Profile;
+	}
+
+	/**
+	 * Сохранение из мастера: черновик + вычисленные моделью `ssvcSettings`.
+	 *
+	 * `analytics` и устаревшие `virtual_bw_*` в профиль не пишутся; `id`,
+	 * `name`, `createdAt` и правила реле мастер не редактирует — их берём из
+	 * исходного профиля, чтобы сохранение их не потеряло.
+	 */
+	function handleWizardSave(draft: RectificationProfile): void {
+		const calculated = model.calculateProcess(draft);
+		onSave(
+			buildWizardPayload(calculated, {
+				id: profileInfo.id,
+				name: profileInfo.name,
+				createdAt: profileInfo.createdAt,
+				openConnectRelayRules: sourceProfile.openConnectRelayRules
+			})
+		);
+	}
 
 	let isLoading = $state(true);
 
@@ -124,7 +157,7 @@
 			if (rawProfile) {
 				// getProfileContent уже возвращает normalizeProfile(...)
 				// Старые профили хранят formula_start_temp = 0: прошивка зажала бы
-				// его в 84 °C. Показываем и сохраняем 92 °C, чтобы 0 не уходил
+				// его в 84 °C. Показываем и сохраняем 84 °C, чтобы 0 не уходил
 				// обратно в профиль.
 				rawProfile.ssvcSettings.formula_start_temp = normalizeFormulaStartTemp(
 					rawProfile.ssvcSettings.formula_start_temp
@@ -149,15 +182,9 @@
 		}
 	});
 
-	function formatTime(seconds: number): string {
-		if (isNaN(seconds) || seconds < 0) {
-			return '00:00:00';
-		}
-		const h = Math.floor(seconds / 3600).toString().padStart(2, '0');
-		const m = Math.floor((seconds % 3600) / 60).toString().padStart(2, '0');
-		const s = Math.floor(seconds % 60).toString().padStart(2, '0');
-		return `${h}:${m}:${s}`;
-	}
+	// Длительность — общий форматтер (Task 15): числа те же, что в просмотре
+	// профиля и документации; локальная копия `formatTime` удалена.
+	const formatTime = formatDuration;
 
 	// Функции для управления взаимоисключающими полями для Голов
 	function handleHeadsFlowInput(e: any) {
@@ -186,14 +213,25 @@
 		}
 		// Превью считает по нормализованному значению: в «Авто 92+» это 92 °C,
 		// в остальных режимах — кламп 84…100. Сохраняем ровно то же значение,
-		// иначе в профиль могло уйти 101 °C или пустая строка.
+		// иначе в профиль могло уйти 120 °C или пустая строка.
 		sourceProfile.ssvcSettings.formula_start_temp = formulaStartTempForMode(
 			sourceProfile.ssvcSettings.formula,
 			sourceProfile.ssvcSettings.formula_start_temp
 		);
 		// Снимок + JSON: убираем прокси; удаляем артефакты {0,1,...} от прошлых битых загрузок (spread массива в объект)
 		const cloned = JSON.parse(JSON.stringify(profile)) as Profile & Record<string, unknown>;
-		const payload = stripNumericKeysAtRoot(cloned) as Profile;
+		const payload = stripNumericKeysAtRoot(cloned) as Profile & Record<string, unknown>;
+		// Task 9: `analytics` — результат расчёта, а не поле профиля. Сохранять его
+		// нельзя: иначе в профиль попадут устаревшие таймеры/issues.
+		delete (payload as Record<string, unknown>).analytics;
+		// Устаревшие виртуальные пропускные способности калькулятора в профиль
+		// не пишем: их заменил `ssvcSettings.valve_bw[2]`.
+		delete (payload as Record<string, unknown>).virtual_bw_late;
+		delete (payload as Record<string, unknown>).virtual_bw_tails;
+		// Task 9/D3-A: `ssvcSettings.heads_timer` модель уже отдаёт без
+		// стабилизации, а `start_delay` — равным стабилизации (≤18000 гарантирует
+		// валидация stabilizationMin 0…300). Отдельно ничего не пересчитываем:
+		// в payload уже лежит вычисленный `ssvcSettings.start_delay`.
 		const finalProfile: Profile = {
 			...payload,
 			id: profileInfo.id,
@@ -201,6 +239,21 @@
 			...(profileInfo.createdAt ? { createdAt: profileInfo.createdAt } : {})
 		};
 		onSave(finalProfile);
+	}
+
+	/**
+	 * Кнопка нижней панели.
+	 *
+	 * В мастере она сохраняет тем же путём, что и шаг «Проверка» (иначе в
+	 * профиль попали бы устаревшие `virtual_bw_*`); без мастера работает
+	 * прежний `handleSave`.
+	 */
+	function handleSaveClick(): void {
+		if (wizardEnabled) {
+			handleWizardSave(sourceProfile as unknown as RectificationProfile);
+			return;
+		}
+		handleSave();
 	}
 
 	// В секцию <script>
@@ -225,16 +278,18 @@
 	<div class="loader">Загрузка профиля...</div>
 {:else}
 	<div class="editor-layout">
-		<div class="tabs tabs-boxed mb-2 flex-wrap gap-1">
-			<button
-				type="button"
-				class="tab"
-				class:tab-active={editorTab === 'process'}
-				onclick={() => (editorTab = 'process')}
-			>
-				Процесс и фракции
-			</button>
-			{#if showRelayTab}
+		<!-- Одна вкладка («Процесс и фракции») — лишняя строка: вкладки нужны,
+		     только когда есть «Реле OC». -->
+		{#if showRelayTab}
+			<div class="tabs tabs-boxed mb-2 flex-wrap gap-1">
+				<button
+					type="button"
+					class="tab"
+					class:tab-active={editorTab === 'process'}
+					onclick={() => (editorTab = 'process')}
+				>
+					Процесс и фракции
+				</button>
 				<button
 					type="button"
 					class="tab"
@@ -243,9 +298,17 @@
 				>
 					Реле OC
 				</button>
-			{/if}
-		</div>
+			</div>
+		{/if}
 		{#if editorTab === 'process'}
+			{#if wizardEnabled}
+				<ProfileCalculator
+					initialProfile={sourceProfile}
+					onDraftChange={handleWizardDraft}
+					onSave={handleWizardSave}
+					{onCancel}
+				/>
+			{:else}
 		<!-- ======================================================================= -->
 		<!-- ОБЩИЕ ПАРАМЕТРЫ                                                         -->
 		<!-- ======================================================================= -->
@@ -314,7 +377,7 @@
 							<div class="sub-settings-group">
 								<h5 class="sub-settings-title">Режим расчета (укажите одно)</h5>
 								<div class="input-group">
-									<span class="input-label">Количество переиспарений</span>
+									<span class="input-label">Циклы полного испарения АС</span>
 									<input class="input-field" type="number" placeholder="Авто (2)" bind:value={sourceProfile.heads.targetCycles} oninput={handleHeadsCyclesInput} step="0.1" />
 								</div>
 								<div class="input-group">
@@ -385,31 +448,39 @@
 					<!-- Правая колонка: Расчет -->
 					<div class="results-col">
 						<h4 class="col-title">Расчетные значения</h4>
-						<AnalyticsValue label="Объем голов" value={`${profile.analytics.fractions.headsMl.toFixed(0)} мл`} />
+						<AnalyticsValue label="Объём" value={formatVolume(profile.analytics.fractions.headsMl)} />
 						{#if profile.analytics.fractions.releaseMl > 0}
 							<AnalyticsValue
-									label="Объем сброса"
-									value={`${profile.analytics.fractions.releaseMl} мл`}
+									label="Объём сброса"
+									value={formatVolume(profile.analytics.fractions.releaseMl)}
 							/>
 						{/if}
-						<AnalyticsValue label="Скорость отбора" value={`${profile.analytics.flows.heads} мл/ч`} />
+						<AnalyticsValue label="Скорость отбора" value={formatFlow(profile.analytics.flows.heads)} />
 						<KpnPopover id="kpn-heads" rangeKey="heads" {profile} />
 						{#if sourceProfile.ssvcSettings.release_timer > 0 && profile.analytics.flows.heads_release > 0}
 							<AnalyticsValue
 									label="Скорость сброса"
-									value={`${profile.analytics.flows.heads_release} мл/ч`}
+									value={formatFlow(profile.analytics.flows.heads_release)}
 							/>
 						{/if}
 
 						{#if sourceProfile.ssvcSettings.heads_final > 0 && profile.analytics.flows.heads_final > 0}
 							<AnalyticsValue
 									label="Финальная скорость"
-									value={`${profile.analytics.flows.heads_final} мл/ч`}
+									value={formatFlow(profile.analytics.flows.heads_final)}
 							/>
 						{/if}
-						<AnalyticsValue label="Флегмовое число" value={profile.analytics.phlegmatic.heads} />
-						<AnalyticsValue label="Время этапа" value={formatTime(profile.analytics.timers.heads)} />
-						<AnalyticsValue label="Время переиспарения" value={formatTime(profile.analytics.oneCycleTime)} />
+						<!-- Task 9/D3: «Время этапа» здесь — ровно сохраняемый
+						     `ssvcSettings.heads_timer` (чистый отбор, без стабилизации).
+						     Стабилизация показана отдельной строкой в итоговой
+						     аналитике. Не вычитаем её из analytics.timers.heads: для
+						     невыполнимого плана analytics считает по плану, а в профиль
+						     сохраняются входные настройки — значения разошлись бы. -->
+						<AnalyticsValue
+								label="Время этапа"
+								value={formatTime(profile.ssvcSettings.heads_timer)}
+						/>
+						<AnalyticsValue label={RESULT_LABELS.oneCycleTime} value={formatTime(profile.analytics.oneCycleTime)} />
 						<AnalyticsValue label="Время" value={profile.ssvcSettings.heads[0]} />
 						<AnalyticsValue label="Период" value={profile.ssvcSettings.heads[1]} />
 					</div>
@@ -475,10 +546,9 @@
 						<!-- Правая колонка: Расчет -->
 						<div class="results-col">
 							<h4 class="col-title">Расчетные значения</h4>
-							<AnalyticsValue label="Объем" value={`${profile.analytics.fractions.lateHeadsMl.toFixed(0)} мл`} />
-							<AnalyticsValue label="Скорость" value={`${profile.analytics.flows.late_heads} мл/ч`} />
+							<AnalyticsValue label="Объём" value={formatVolume(profile.analytics.fractions.lateHeadsMl)} />
+							<AnalyticsValue label="Скорость" value={formatFlow(profile.analytics.flows.late_heads)} />
 							<KpnPopover id="kpn-late-heads" rangeKey="late_heads" {profile} />
-							<AnalyticsValue label="Флегмовое число" value={profile.analytics.phlegmatic.late_heads} />
 							<AnalyticsValue label="Время этапа" value={formatTime(profile.analytics.timers.late_heads)} />
 							<AnalyticsValue label="Время" value={profile.ssvcSettings.late_heads[0]} />
 							<AnalyticsValue label="Период" value={profile.ssvcSettings.late_heads[1]} />
@@ -505,7 +575,7 @@
 							<div class="sub-settings-group">
 								<h5 class="sub-settings-title">Завершение отбора</h5>
 								<div class="input-group">
-									<span class="input-label">Стоп по Т куба, °C</span>
+									<span class="input-label">Стоп по Т куба (датчик ТД2), °C</span>
 									<input class="input-field" type="number" step="0.1" placeholder="Напр. 90.0" bind:value={sourceProfile.ssvcSettings.hearts_finish_temp} />
 								</div>
 								<div class="input-group" class:input-disabled={sourceProfile.ssvcSettings.hearts_finish_temp > 0}>
@@ -532,7 +602,7 @@
 											Авто 92+
 										</option>
 									</select>
-									<div class="formula-inputs">
+									<div class="formula-inputs" class:disabled={sourceProfile.ssvcSettings.formula === 0}>
 										<div class="input-group">
 											<span class="input-label">Начало, °C</span>
 											{#if sourceProfile.ssvcSettings.formula === 2}
@@ -638,7 +708,7 @@
 					<div class="results-col">
 						<h4 class="col-title">Расчетные значения</h4>
 
-						<AnalyticsValue label="Объем" value={`${profile.analytics.fractions.heartsMl.toFixed(0)} мл`} />
+						<AnalyticsValue label="Объём" value={formatVolume(profile.analytics.fractions.heartsMl)} />
 
 						{#if sourceProfile.ssvcSettings.formula && sourceProfile.ssvcSettings.decrement > 0}
 							<AnalyticsValue
@@ -646,10 +716,9 @@
 									value={`${profile.analytics.flows.hearts} / ${profile.analytics.flows.hearts_final} / ${profile.analytics.flows.hearts_avg} мл/ч`}
 							/>
 						{:else}
-							<AnalyticsValue label="Скорость" value={`${profile.analytics.flows.hearts} мл/ч`} />
+							<AnalyticsValue label="Скорость" value={formatFlow(profile.analytics.flows.hearts)} />
 						{/if}
 						<KpnPopover id="kpn-hearts" rangeKey="hearts" {profile} />
-						<AnalyticsValue label="Флегмовое число" value={profile.analytics.phlegmatic.hearts} />
 						<AnalyticsValue label="Время этапа" value={formatTime(profile.analytics.timers.hearts)} />
 						<AnalyticsValue label="Открытие" value={`${profile.ssvcSettings.hearts[0]} сек`} />
 						<AnalyticsValue label="Период" value={`${profile.ssvcSettings.hearts[1]} сек`} />
@@ -717,10 +786,9 @@
 							<!-- Правая колонка: Расчет -->
 							<div class="results-col">
 								<h4 class="col-title">Расчетные значения</h4>
-								<AnalyticsValue label="Объем" value={`${profile.analytics.fractions.tailsMl.toFixed(0)} мл`} />
-								<AnalyticsValue label="Скорость" value={`${profile.analytics.flows.tails} мл/ч`} />
+								<AnalyticsValue label="Объём" value={formatVolume(profile.analytics.fractions.tailsMl)} />
+								<AnalyticsValue label="Скорость" value={formatFlow(profile.analytics.flows.tails)} />
 								<KpnPopover id="kpn-tails" rangeKey="tails" {profile} />
-								<AnalyticsValue label="Флегмовое число" value={profile.analytics.phlegmatic.tails} />
 								<AnalyticsValue label="Время этапа" value={formatTime(profile.analytics.timers.tails)} />
 								<AnalyticsValue label="Время" value={profile.ssvcSettings.tails[0]} />
 								<AnalyticsValue label="Период" value={profile.ssvcSettings.tails[1]} />
@@ -734,23 +802,42 @@
 		<div class="card final-analytics-card">
 			<h3 class="card-title">Итоговая аналитика процесса</h3>
 			<div class="final-analytics-grid">
-				<AnalyticsValue label="Общий АС" value={`${profile.analytics.totalAS.toFixed(0)} мл`} />
-				<AnalyticsValue label="T° кипения" value={`${profile.analytics.boilingTemp.toFixed(2)} °C`} />
-				<AnalyticsValue label="Время переиспарения" value={formatTime(profile.analytics.oneCycleTime)} />
-				<AnalyticsValue label="Остаток в кубе" value={`${(profile.analytics.residueMl / 1000).toFixed(2)} л`} />
-				<AnalyticsValue label="Остаточная крепость" value={`${profile.analytics.residualFortress} %`} />
-				<AnalyticsValue label="Общее время" value={formatTime(profile.analytics.timers.total_process)} isLarge={true} />
+				<AnalyticsValue label={RESULT_LABELS.totalAS} value={formatVolume(profile.analytics.totalAS, { unit: 'ml' })} />
+				<AnalyticsValue label={RESULT_LABELS.boilingTemp} value={formatTemp(profile.analytics.boilingTemp)} />
+				<AnalyticsValue label={RESULT_LABELS.oneCycleTime} value={formatTime(profile.analytics.oneCycleTime)} />
+				<AnalyticsValue label={RESULT_LABELS.residue} value={formatVolume(profile.analytics.residueMl)} />
+				<AnalyticsValue label={RESULT_LABELS.residualStrength} value={formatPercent(profile.analytics.residualFortress)} />
+				<!-- Task 9/D3: стабилизация — отдельный этап, не часть «Голов». -->
+				<AnalyticsValue label={RESULT_LABELS.stabilization} value={formatTime(profile.analytics.stabilizationSec)} />
+				<AnalyticsValue label={RESULT_LABELS.totalTime} value={formatTime(profile.analytics.timers.total_process)} isLarge={true} />
 			</div>
 		</div>
+			{/if}
 		{:else}
 			<ProfileOpenConnectRelayTab sourceProfile={sourceProfile} />
 		{/if}
 	</div>
 
-	<div class="actions-panel">
-		<button class="btn-secondary" onclick={onCancel}>Отмена</button>
-		<button type="button" class="btn-primary" onclick={handleSave} disabled={isFractionSumInvalid}>Сохранить профиль</button>
-	</div>
+	<!--
+		Нижняя панель редактора. В мастере «Процесс и фракции» действия уже стоят
+		в общей панели шагов (Назад / Сбросить / Отмена / Далее / Сохранить),
+		поэтому вторая строка с «Отменой» и «Сохранить» здесь не дублируется.
+	-->
+	{#if !wizardEnabled || editorTab !== 'process'}
+		<div
+			class="border-base-content/10 bg-base-100/90 sticky bottom-0 z-10 flex justify-end gap-3 rounded-xl border-t px-4 py-3 backdrop-blur"
+		>
+			<button type="button" class="btn btn-ghost" onclick={onCancel}>Отмена</button>
+			<button
+				type="button"
+				class="btn btn-primary"
+				onclick={handleSaveClick}
+				disabled={wizardEnabled ? !profile.analytics.feasible : isFractionSumInvalid}
+			>
+				Сохранить профиль
+			</button>
+		</div>
+	{/if}
 {/if}
 
 <style lang="scss">
@@ -763,10 +850,10 @@
 	}
 
 	.card {
-		background-color: oklch(var(--b2));
+		background-color: var(--color-base-200);
 		border-radius: var(--border-radius);
 		padding: 1rem;
-		border: 1px solid oklch(var(--bc) / 0.25);
+		border: 1px solid color-mix(in oklab, var(--color-base-content) 25%, transparent);
 	}
 
 	.card-header {
@@ -792,7 +879,7 @@
 
 	.card-title {
 		font-size: 1.125rem;
-		color: oklch(var(--bc));
+		color: var(--color-base-content);
 		margin: 0;
 	}
 
@@ -1020,11 +1107,12 @@
 			min-width: 4.5em; /* запас под дробную часть */
 			box-sizing: border-box;
 		}
-	}
 
-	.final-analytics-card {
-		border-color: var(--blue-300);
-		background-color: var(--primary-100);
+		&.disabled {
+			opacity: 0.3;
+			pointer-events: none;
+			filter: grayscale(1); /* Визуальный эффект отключения */
+		}
 	}
 
 	/* Пояснение режима формулы и предупреждения о несовместимых сочетаниях */
@@ -1054,64 +1142,19 @@
 		}
 	}
 
+	.final-analytics-card {
+		border-color: var(--blue-300);
+		background-color: var(--primary-100);
+	}
+
 	.final-analytics-grid {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
 		gap: 1rem;
 	}
 
-	.actions-panel {
-		display: flex;
-		justify-content: flex-end;
-		gap: 1rem;
-		padding: 1.5rem 1rem;
-		background-color: rgba(255, 255, 255, 0.8);
-		backdrop-filter: blur(4px);
-		border-top: 1px solid var(--primary-300);
-		border-radius: var(--border-radius);
-		position: sticky;
-		bottom: 0;
-		z-index: var(--z-dropdown);
-	}
-
-	.btn-primary,
-	.btn-secondary {
-		padding: 0.6rem 1.5rem;
-		border-radius: var(--border-radius);
-		font-weight: 600;
-		cursor: pointer;
-		border: 1px solid transparent;
-		font-size: 0.9rem;
-	}
-
-	.btn-primary {
-		background-color: var(--primary-500);
-		color: var(--white);
-		border-color: var(--primary-500);
-
-		&:hover {
-			background-color: var(--primary-600);
-		}
-
-		&:disabled {
-			background-color: var(--gray-400);
-			border-color: var(--gray-400);
-			cursor: not-allowed;
-		}
-	}
-
-	.btn-secondary {
-		background-color: oklch(var(--b2));
-		color: oklch(var(--bc));
-		border-color: oklch(var(--bc) / 0.3);
-
-		&:hover {
-			background-color: oklch(var(--b3));
-		}
-	}
-
 	/* Тёмная тема: карточки и панели редактора (DaisyUI --b2/--b3 в dark слишком тёмные — задаём контрастные фоны) */
-	@media (prefers-color-scheme: dark) {
+	:global([data-theme='business']) {
 		.card {
 			background-color: var(--dark-surface-color);
 			border-color: var(--dark-border-color);
@@ -1151,25 +1194,9 @@
 			color: var(--red-300);
 			border-color: var(--red-600);
 		}
-		.formula-warning {
-			background-color: rgba(245, 158, 11, 0.16);
-			color: var(--text-color);
-		}
 		.final-analytics-card {
 			background-color: var(--secondary-bg);
 			border-color: var(--dark-border-color);
-		}
-		.actions-panel {
-			background-color: rgba(45, 55, 72, 0.95);
-			border-top-color: var(--dark-border-color);
-		}
-		.btn-secondary {
-			background-color: var(--secondary-bg);
-			color: var(--text-color);
-			border-color: var(--dark-border-color);
-		}
-		.btn-secondary:hover {
-			background-color: var(--hover-bg);
 		}
 	}
 </style>

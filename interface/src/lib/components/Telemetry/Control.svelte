@@ -11,15 +11,13 @@
 	import { modals } from 'svelte-modals';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import StartWizard from '$lib/components/StartWizard/StartWizard.svelte';
-	import ChangeStageModal from '$lib/components/Telemetry/ChangeStageModal.svelte'
-	import { sendCommand } from '$lib/api/ssvcApi'
+	import ChangeStageModal from '$lib/components/Telemetry/ChangeStageModal.svelte';
+	import { sendCommand } from '$lib/api/ssvcApi';
 	import ProfileSelector from '$lib/components/profiles/ProfileSelector.svelte';
 
 	const { status } = $props<{
 		status: RectStatus | undefined;
 	}>();
-
-	let showWizard = $state(false);
 
 	function confirmModalStop() {
 		modals.open(ConfirmDialog, {
@@ -97,21 +95,17 @@
 			},
 			onCancel: () => {
 				modals.close();
-				console.log('Настройки этапа отменены');
-				// Можно добавить дополнительные действия при отмене
 			}
 		});
 	}
 
 	async function sendRequest(command: string) {
-
-		const response: SendCommandResponse = await sendCommand(command)
+		const response: SendCommandResponse = await sendCommand(command);
 
 		if (!response.success) {
 			throw new Error(`HTTP error! status: ${response.message}`);
 		} else {
 			await new Promise((resolve) => setTimeout(resolve, 1000)); // 1 секунда
-
 		}
 
 		return response; // Предполагается, что ответ в формате JSON
@@ -125,194 +119,96 @@
 		resumeShow: status?.status === 'paused',
 		isWaiting: status?.stage === 'waiting'
 	});
-
-
 </script>
 
-<button class="emergency-stop"
-				onclick={() => sendRequest('stop')}
->
-	<Allert/>
-	<span>АВАРИЙНАЯ ОСТАНОВКА</span>
-</button>
+<div class="flex min-w-0 flex-col gap-3">
+	<div class="min-w-0">
+		<ProfileSelector />
+	</div>
 
-<div class="profile-selector-container">
-	<ProfileSelector />
-</div>
-
-<!-- Power Controls -->
-<div class="power-controls">
-
-	<button class="control-btn power-btn"
-					disabled={stopDisabled}
-					onclick={() => confirmModalStop()}
+	<!-- Аварийная остановка: единственное действие без подтверждения -->
+	<button
+		type="button"
+		class="btn btn-block gap-2 font-semibold stop-all"
+		onclick={() => sendRequest('stop')}
 	>
-		<div class="icon">
-			<Stop data-feather="play"/>
-		</div>
-		<span class="btn-label">Прервать</span>
+		<Allert class="size-4 shrink-0" />
+		<span>Аварийная остановка</span>
 	</button>
+
+	<!-- Плановое управление процессом -->
+	<div class="grid grid-cols-3 gap-1.5">
+		<button
+			type="button"
+			class="btn btn-sm h-auto flex-col gap-1 py-2"
+			disabled={stopDisabled}
+			onclick={() => confirmModalStop()}
+		>
+			<Stop class="size-5 shrink-0" />
+			<span class="text-xs leading-tight">Прервать</span>
+		</button>
+
+		<button
+			type="button"
+			class="btn btn-primary btn-sm h-auto flex-col gap-1 py-2"
+			onclick={() =>
+				isWaiting ? confirmModalStart() : resumeShow ? confirmModalResume() : confirmModalPause()}
+		>
+			{#if isWaiting || resumeShow}
+				<Play class="size-5 shrink-0" />
+			{:else}
+				<Pause class="size-5 shrink-0" />
+			{/if}
+			<span class="text-xs leading-tight">
+				{isWaiting ? 'Старт' : resumeShow ? 'Продолжить' : 'Пауза'}
+			</span>
+		</button>
+
+		<button
+			type="button"
+			class="btn btn-sm h-auto flex-col gap-1 py-2"
+			disabled={stopDisabled}
+			onclick={() => confirmModalNext()}
+		>
+			<Next class="size-5 shrink-0" />
+			<span class="text-xs leading-tight">Далее</span>
+		</button>
+	</div>
 
 	<button
-		class="control-btn start-btn"
-		onclick={() => isWaiting ? confirmModalStart() : (resumeShow ? confirmModalResume() : confirmModalPause())}
-		hidden={!isWaiting ? false : !resumeShow && !isWaiting}
+		type="button"
+		class="btn btn-block stage-settings"
+		onclick={changeStageModal}
+		disabled={isWaiting}
 	>
-		<div class="icon">
-			{#if isWaiting}
-				<Play data-feather="play"/>
-			{:else if resumeShow}
-				<Play data-feather="play"/>
-			{:else}
-				<Pause data-feather="play"/>
-			{/if}
-		</div>
-		<span class="btn-label">
-        {isWaiting ? 'Старт' : (resumeShow ? 'Продолжить' : 'Пауза')}
-    </span>
-	</button>
-
-	<button class="control-btn pause-btn"
-					onclick={() => confirmModalNext()}
-					disabled={stopDisabled}
-	>
-		<div class="icon">
-			<Next data-feather="play"/>
-		</div>
-		<span class="btn-label">Далее</span>
+		Настройки этапа
 	</button>
 </div>
 
-<button class="control-btn change-btn"
-				onclick={changeStageModal}
-				disabled={isWaiting}
->
-	<span>Настройки этапа</span>
-</button>
+<style>
+	/*
+	 * Глобальный `.btn` в +layout.svelte задаёт `background: none; border: none`,
+	 * поэтому DaisyUI-модификаторы вроде `btn-error` и `btn-outline` здесь не
+	 * дают фона. Локальные классы (скоупленные Svelte-классом специфичнее
+	 * `.btn`) возвращают двум кнопкам их вид: аварийная — красная, «Настройки
+	 * этапа» — контурная.
+	 */
+	.stop-all {
+		background-color: var(--red-600, #dc2626);
+		color: var(--white, #fff);
+	}
 
+	.stop-all:hover:not(:disabled) {
+		background-color: var(--red-700, #b91c1c);
+	}
 
-<StartWizard isOpen={showWizard}/>
+	.stage-settings {
+		border: 1px solid color-mix(in oklab, var(--color-base-content) 25%, transparent);
+		background-color: transparent;
+		color: var(--color-base-content);
+	}
 
-<style lang="scss">
-
-  @mixin transition-all {
-    transition: var(--transition);
-  }
-
-  .profile-selector-container {
-	margin-bottom: 1rem;
-  }
-
-  .emergency-stop {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 2rem;
-
-    background-color: var(--red-600);
-    color: var(--white);
-    font-weight: 700;
-    padding: 1rem 1rem;
-    border-radius: 0.75rem;
-
-    transform: scale(1);
-    @include transition-all;
-
-    &:hover {
-      background-color: var(--red-700);
-      transform: scale(1.05);
-    }
-
-  }
-
-  .change-btn {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 2rem;
-
-    background-color: var(--primary-700);
-    color: var(--white);
-    font-weight: 700;
-    padding: 1rem 1rem;
-    border-radius: 0.75rem;
-
-    &:hover {
-      background-color: var(--primary-800);
-
-    }
-  }
-
-  .power-controls {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
-    gap: 0.5rem;
-
-    .control-btn {
-      padding: 0.8rem 0.5rem; /* увеличил вертикальные отступы */
-      border-radius: 0.5rem;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 0.5rem; /* добавил отступ между иконкой и текстом */
-      min-height: 80px; /* минимальная высота для красоты */
-      @include transition-all;
-
-      .icon {
-        height: 24px; /* фиксированная высота для иконки */
-        width: 24px; /* фиксированная ширина для иконки */
-        display: flex;
-        align-items: center;
-        justify-content: center;
-
-        :global(svg) {
-          height: 100%;
-          width: 100%;
-        }
-      }
-
-      .btn-label {
-        font-size: 1.2rem; /* немного уменьшил размер шрифта */
-        text-align: center;
-        line-height: 1.2;
-      }
-
-      &.power-btn {
-        background-color: var(--blue-500);
-        color: var(--white);
-
-        &:hover {
-          background-color: var(--blue-600);
-        }
-      }
-
-      &.start-btn {
-        background-color: var(--green-500);
-        color: var(--white);
-
-        &:hover {
-          background-color: var(--green-600);
-        }
-      }
-
-      &.pause-btn {
-        background-color: var(--yellow-500);
-        color: var(--white);
-
-        &:hover {
-          background-color: var(--yellow-600);
-        }
-      }
-    }
-  }
-
-  /* Специфичность .power-controls .control-btn[disabled] перебивает .control-btn.power-btn color */
-  .power-controls .control-btn[disabled] {
-    cursor: not-allowed;
-    opacity: 0.4;
-    filter: grayscale(0.3);
-    border: 2px dashed var(--gray-400);
-    color: var(--gray-500);
-  }
+	.stage-settings:hover:not(:disabled) {
+		background-color: color-mix(in oklab, var(--color-base-content) 8%, transparent);
+	}
 </style>

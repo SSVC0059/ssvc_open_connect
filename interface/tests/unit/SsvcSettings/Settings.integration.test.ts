@@ -25,12 +25,33 @@ vi.mock('$app/stores', () => ({
 			return () => {};
 		}
 	},
-	navigating: { subscribe: (fn: (v: unknown) => void) => { fn(null); return () => {}; } },
-	updated: { subscribe: (fn: (v: unknown) => void) => { fn(false); return () => {}; } }
+	navigating: {
+		subscribe: (fn: (v: unknown) => void) => {
+			fn(null);
+			return () => {};
+		}
+	},
+	updated: {
+		subscribe: (fn: (v: unknown) => void) => {
+			fn(false);
+			return () => {};
+		}
+	}
 }));
 
 vi.mock('$app/navigation', () => ({
 	goto: vi.fn()
+}));
+
+// Общая оболочка вкладок (`TabbedPage`) читает текущий адрес из `$app/state` —
+// современный API Kit; без мока подтягивается настоящий китовский рантайм.
+vi.mock('$app/state', () => ({
+	page: {
+		get url() {
+			return new URL(pageUrlRef.href);
+		},
+		data: {}
+	}
 }));
 
 vi.mock('$app/environment', () => ({
@@ -39,39 +60,64 @@ vi.mock('$app/environment', () => ({
 
 vi.mock('$lib/api/ssvcApi', () => ({
 	fetchSettings: vi.fn(),
-	fetchTelemetry: vi.fn().mockResolvedValue({ telemetry: { tp1_target: null } }),
+	fetchTelemetry: vi.fn(),
 	updateSetting: vi.fn(),
 	getInfo: vi.fn(),
 	infoCacheVersion: writable(0)
 }));
 
 vi.mock('$lib/api/Profiles', () => ({
-	getActiveProfile: vi.fn().mockResolvedValue({ id: '1' }),
-	saveCurrentSettingsToProfile: vi.fn().mockResolvedValue(true)
+	getActiveProfile: vi.fn(),
+	saveCurrentSettingsToProfile: vi.fn()
 }));
 
 vi.mock('$lib/components/toasts/notifications', () => ({
-	notifications: { success: vi.fn(), error: vi.fn(), warning: vi.fn() }
+	notifications: { success: vi.fn(), warning: vi.fn(), error: vi.fn() }
 }));
 
 import Settings from '../../../src/routes/oc/ssvc/Settings.svelte';
-import { fetchSettings, updateSetting } from '$lib/api/ssvcApi';
-import { saveCurrentSettingsToProfile } from '$lib/api/Profiles';
+import { fetchSettings, fetchTelemetry, updateSetting } from '$lib/api/ssvcApi';
+import { getActiveProfile, saveCurrentSettingsToProfile } from '$lib/api/Profiles';
 import { notifications } from '$lib/components/toasts/notifications';
 
 describe('Settings — Параметры отбора (updateSetting)', () => {
 	const headsSpec = SPEED_SETTINGS_EXPECTED_REQUESTS.heads;
 
+	/**
+	 * Вкладка «Общие» разложена по разделам: открываем «Параметры отбора» и
+	 * возвращаем кнопку правки гистерезиса. В jsdom присутствуют оба дерева
+	 * (md+ и мобильное), поэтому берём первый — десктопный — экземпляр.
+	 */
+	async function openHysteresisEditor(): Promise<Element> {
+		await waitFor(() => {
+			expect(screen.getAllByText('Защита от стопа').length).toBeGreaterThan(0);
+		});
+		await userEvent
+			.setup()
+			.click(screen.getAllByRole('button', { name: /^Гистерезис и таймеры/ })[0]);
+		await waitFor(() => {
+			expect(screen.getAllByText('Гистерезис при отборе тела').length).toBeGreaterThan(0);
+		});
+		const row = screen.getAllByText('Гистерезис при отборе тела')[0].closest('[data-setting]');
+		const editButton = row?.querySelector('button');
+		expect(editButton).toBeTruthy();
+		return editButton!;
+	}
+
 	beforeEach(() => {
 		pageUrlRef.href = 'http://test/oc/ssvc?tab=speed';
 		vi.mocked(updateSetting).mockReset();
 		vi.mocked(updateSetting).mockResolvedValue(true);
-		vi.mocked(saveCurrentSettingsToProfile).mockReset();
-		vi.mocked(saveCurrentSettingsToProfile).mockResolvedValue(true);
 		vi.mocked(fetchSettings).mockReset();
 		vi.mocked(fetchSettings).mockResolvedValue(
 			createMockSsvcSettings({ heads: headsSpec.expectedRequestBody })
 		);
+		vi.mocked(fetchTelemetry).mockReset();
+		vi.mocked(fetchTelemetry).mockResolvedValue(null);
+		vi.mocked(getActiveProfile).mockReset();
+		vi.mocked(getActiveProfile).mockResolvedValue({ id: 'p1' } as never);
+		vi.mocked(saveCurrentSettingsToProfile).mockReset();
+		vi.mocked(saveCurrentSettingsToProfile).mockResolvedValue(true);
 		vi.mocked(notifications.error).mockClear();
 		vi.mocked(notifications.warning).mockClear();
 	});
@@ -83,8 +129,10 @@ describe('Settings — Параметры отбора (updateSetting)', () => {
 			expect(screen.getAllByText(headsSpec.sectionTitle).length).toBeGreaterThan(0);
 		});
 
-		// На md+ и max-md оба дерева могут присутствовать в jsdom; берём первый видимый экземпляр
-		const section = screen.getAllByText(headsSpec.sectionTitle)[0].closest('.settings-section');
+		// На md+ и max-md оба дерева могут присутствовать в jsdom; берём первый экземпляр
+		const section = screen
+			.getAllByText(headsSpec.sectionTitle)[0]
+			.closest('[data-setting="heads"]');
 		const editButton = section?.querySelector('button.edit-button');
 		expect(editButton).toBeTruthy();
 		await userEvent.setup().click(editButton!);
@@ -94,16 +142,15 @@ describe('Settings — Параметры отбора (updateSetting)', () => {
 		});
 
 		const dialog = screen.getByRole('dialog', { hidden: true });
-		await userEvent.setup().click(within(dialog).getByRole('button', { name: /Сохранить/i, hidden: true }));
+		await userEvent
+			.setup()
+			.click(within(dialog).getByRole('button', { name: /Сохранить/i, hidden: true }));
 
 		await waitFor(() => {
 			expect(updateSetting).toHaveBeenCalledTimes(1);
 		});
 
 		expect(updateSetting).toHaveBeenCalledWith(headsSpec.field, headsSpec.expectedRequestBody);
-		await waitFor(() => {
-			expect(saveCurrentSettingsToProfile).toHaveBeenCalledWith('1');
-		});
 	});
 
 	it('при нажатии «Перезагрузить настройки» вызывается fetchSettings снова', async () => {
@@ -123,10 +170,27 @@ describe('Settings — Параметры отбора (updateSetting)', () => {
 		pageUrlRef.href = 'http://test/oc/ssvc';
 		const { container } = render(Settings);
 		await waitFor(() => {
-			expect(screen.getByRole('heading', { level: 1, name: /Настройки SSVC/i })).toBeInTheDocument();
+			expect(
+				screen.getByRole('heading', { level: 1, name: /Настройки SSVC/i })
+			).toBeInTheDocument();
 		});
 		expect(container.querySelector('#oc-ssvc-section-general')).toBeTruthy();
 		expect(container.querySelector('#oc-ssvc-section-speed')).toBeTruthy();
+	});
+
+	it('не показывает вкладку «Параллельный отбор», если параллельных полей нет', async () => {
+		vi.mocked(fetchSettings).mockResolvedValue(
+			createMockSsvcSettings({
+				parallel: [],
+				parallel_v1: [],
+				parallel_v3: []
+			} as never)
+		);
+		render(Settings);
+		await waitFor(() => {
+			expect(screen.getAllByText('Защита от стопа').length).toBeGreaterThan(0);
+		});
+		expect(screen.queryByText('Параллельный отбор')).not.toBeInTheDocument();
 	});
 
 	it('при ошибке updateSetting (false) показывается notifications.error', async () => {
@@ -134,19 +198,61 @@ describe('Settings — Параметры отбора (updateSetting)', () => {
 		pageUrlRef.href = 'http://test/oc/ssvc?tab=general';
 		render(Settings);
 
-		await waitFor(() => {
-			expect(screen.getAllByText('Гистерезис при отборе тела').length).toBeGreaterThan(0);
-		});
-		const hystItem = screen.getAllByText('Гистерезис при отборе тела')[0].closest('.settings-item');
-		await userEvent.setup().click(hystItem!.querySelector('button.edit-button')!);
+		const editButton = await openHysteresisEditor();
+		await userEvent.setup().click(editButton);
 		await waitFor(() => {
 			expect(screen.getByRole('dialog', { hidden: true })).toBeInTheDocument();
 		});
 		const dialog = screen.getByRole('dialog', { hidden: true });
-		await userEvent.setup().click(within(dialog).getByRole('button', { name: /Сохранить/i, hidden: true }));
+		await userEvent
+			.setup()
+			.click(within(dialog).getByRole('button', { name: /Сохранить/i, hidden: true }));
 
 		await waitFor(() => {
 			expect(notifications.error).toHaveBeenCalledWith('Ошибка сохранения настроек', 5000);
+		});
+	});
+
+	it('после updateSetting сохраняет настройки в активный профиль (persistActiveProfile)', async () => {
+		pageUrlRef.href = 'http://test/oc/ssvc?tab=general';
+		render(Settings);
+
+		const editButton = await openHysteresisEditor();
+		await userEvent.setup().click(editButton);
+		await waitFor(() => {
+			expect(screen.getByRole('dialog', { hidden: true })).toBeInTheDocument();
+		});
+		const dialog = screen.getByRole('dialog', { hidden: true });
+		await userEvent
+			.setup()
+			.click(within(dialog).getByRole('button', { name: /Сохранить/i, hidden: true }));
+
+		await waitFor(() => {
+			expect(saveCurrentSettingsToProfile).toHaveBeenCalledWith('p1');
+		});
+		expect(notifications.warning).not.toHaveBeenCalled();
+	});
+
+	it('если профиль не сохранён, показывает предупреждение о перезагрузке', async () => {
+		vi.mocked(saveCurrentSettingsToProfile).mockResolvedValue(false);
+		pageUrlRef.href = 'http://test/oc/ssvc?tab=general';
+		render(Settings);
+
+		const editButton = await openHysteresisEditor();
+		await userEvent.setup().click(editButton);
+		await waitFor(() => {
+			expect(screen.getByRole('dialog', { hidden: true })).toBeInTheDocument();
+		});
+		const dialog = screen.getByRole('dialog', { hidden: true });
+		await userEvent
+			.setup()
+			.click(within(dialog).getByRole('button', { name: /Сохранить/i, hidden: true }));
+
+		await waitFor(() => {
+			expect(notifications.warning).toHaveBeenCalledWith(
+				expect.stringContaining('не сохранена в активный профиль'),
+				7000
+			);
 		});
 	});
 });

@@ -156,21 +156,24 @@ export type SsvcSettings = {
 	relay_autostart: number; // Автозапуск реле (0 или 1)
 	autoresume: number; // Автоматическое возобновление (0 или 1)
 	auto_mode: number; // Автоматический режим (0 или 1)
-	heads_timer: number; // Таймер для Heads (в секундах)
+	heads_timer: number; // Таймер отбора голов, с; БЕЗ стабилизации (она — в start_delay)
 	late_heads_timer: number; // Время отбора подголовников, с. Актуально в firmware 2.3.*
 	hearts_timer: number; // Таймер для Hearts (в секундах)
 	tails_temp: number; // Температура хвостов (Tail)
-	start_delay: number; // Задержка старта (в секундах)
-	hearts_finish_temp: number; // Температура окончания Hearts
+	start_delay: number; // Задержка старта, с = stabilizationSec (0…18000 гарантирует STABILIZATION_RANGE), D3
+	hearts_finish_temp: number; // Температура куба (датчик ТД2), °C: завершение отбора тела
 	parallel_v3: [number, number, number][]; // Параметры Parallel V3, массив массивов из трех значений
 	parallel_v1: SsvcTuple; // Параметры Parallel V1
 	parallel: SsvcTuple; // Параметры Parallel V3 - подголовники
 	hearts_temp_shift: boolean; // Смещение температуры для Hearts
 	hearts_pause: boolean; // Пауза для Hearts
-	formula: number; // Формула (0=выкл, 1=вкл, 2=авто 92+)
-	formula_start_temp: number; // Начальная температура для формулы
+	/** Формула: 0 — выкл, 1 — линейное снижение до 99 °C, 2 — «Авто 92+». */
+	formula: number;
+	/** Начальная температура формулы, °C: 84…100; 92 — дефолт новых профилей. */
+	formula_start_temp: number;
 	tank_mmhg: number;
-	predec: number; // Предекремент (0=выкл, 7=0.07, 13=0.13)
+	/** Предекремент: 0 — выкл, 7 — 0,07 °C, 13 — 0,13 °C (нужен гистерезис 0,12/0,18). */
+	predec: number;
 	extended_heads: number; // Сброс и снижение (0=выкл, 1=вкл)
 	tp2_shift: number; // Смещение TP2
 	tp_filter: boolean; // Температурный фильтр
@@ -432,6 +435,16 @@ export type Xkc25VerifyStatusResponse = {
 	message?: string;
 };
 
+/** Ответ POST /rest/commands (200): команда принята в очередь. */
+export type CommandAcceptedResponse = {
+	status: 'accepted';
+	command: string;
+	/** id записи журнала попыток для GET /rest/commands/{id}; 0 — новой записи нет. */
+	commandId: number;
+	/** Неблокирующие предупреждения XKC-25 (только для start). */
+	warnings?: string[];
+};
+
 export type SendCommandResponse = {
 	success: boolean;
 	message: string;
@@ -508,9 +521,27 @@ interface FractionSettings {
 	percent: number; // % от АС
 	enabled: boolean; // Включен ли отбор
 	targetFlowMlh: number; // Желаемая скорость отбора (мл/ч)
-	targetCycles?: number; // Целевое количество циклов переиспарения (только для голов)
-	decrementPercent?: number;
+	targetCycles?: number; // Целевое число циклов полного испарения АС (только для голов)
+	/**
+	 * Целевое ФЧ тела для режима «Авто» (targetFlowMlh = 0), по умолчанию 3.5.
+	 * Используется только у `hearts`; R=0 («весь пар») больше не подставляется.
+	 */
+	targetRefluxRatio?: number;
+	/** Крепость продукта фракции, % об. (хвосты; Task 6/D4). */
+	strengthPct?: number;
 }
+
+/** Проблема расчёта модели (`analytics.issues` в @ssvc/rectification). */
+export type CalcIssue = {
+	/** Стабильный код: VOLUME_INVALID, STRENGTH_RANGE, … */
+	code: string;
+	/** error блокирует план, warning только предупреждает. */
+	severity: 'error' | 'warning';
+	/** Путь к полю профиля/результата, если известен. */
+	field?: string;
+	/** Человекочитаемое описание. */
+	message: string;
+};
 
 export type Profile = {
 	id: string;
@@ -552,9 +583,17 @@ export type Profile = {
 };
 
 export type Analytics = {
+	/** Проблемы расчёта модели; у профилей без пересчёта может отсутствовать. */
+	issues?: CalcIssue[];
+	/** true — рассчитанные пары можно отдавать устройству. */
+	feasible?: boolean;
+	/** Длительность стабилизации, с. Отдельный этап: входит в отображаемый timers.heads, но не в heads_timer. */
+	stabilizationSec?: number;
 	totalAS: number;
 	boilingTemp: number;
 	oneCycleTime: number;
+	/** D6: alias `oneCycleTime` — время полного испарения АС, с (оба всегда равны). */
+	fullEvaporationTime?: number;
 	flows: {
 		heads: number;
 		heads_release: number;
@@ -585,7 +624,8 @@ export type Analytics = {
 		hearts: number;
 		tails: number;
 	};
-	phlegmatic: {
+	/** КПН — то же значение, что `refluxRatio` (A2/T2). */
+	kpn: {
 		heads: number;
 		late_heads: number;
 		hearts: number;
@@ -596,6 +636,7 @@ export type Analytics = {
 	/**
 	 * Оценка работы формулы/авто 92+. `assumption: 'linear'` — явно
 	 * зафиксированное приближение: точная кривая контроллера неизвестна.
+	 * Для `formula = 0` поля нет.
 	 */
 	formula?: {
 		start: number;

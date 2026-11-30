@@ -1,29 +1,8 @@
-// Актуальный список подключаемых файлов — см. docs/develop/frontend/styling.md и docs/develop/frontend/frontend.md
+// Точка входа глобальных стилей. Подключается в `routes/+layout.svelte`.
+//
+// Здесь только то, что действительно общее. Оформление экрана живёт в самом
+// экране: Tailwind-утилиты и scoped `<style>` (docs/develop/frontend/layout-guide.md).
 
-// 1. BASE
-@use "$lib/styles/base/variables";
-@use "$lib/styles/base/mixins" as m;
-
-// 2. LAYOUT
-@use "$lib/styles/layout/container";      // .container
-@use "$lib/styles/layout/settings-grid";  // .settings-container, .settings-panel, .settings-section
-
-// 3. THEMES
-@use "$lib/styles/themes/dark-theme";     // пустой блок после миграции на DaisyUI; переменные в app.css
-@use "$lib/styles/themes/responsive";
-
-// 4. BASE (animations)
-@use "$lib/styles/base/animations";
-
-// 5. COMPONENTS (global: избегаем Unused CSS selector при импорте в дочерних компонентах)
-@use "$lib/styles/components/setting-containers";
-@use "$lib/styles/components/system-tabs-mobile";
-@use "$lib/styles/components/settings-stack-card";
-@use "$lib/styles/components/valve-table";
-@use "$lib/styles/views/wizard";
-
-// --- Подключаются только в компонентах через @use (не здесь): profile-manager ---
-
-// --- Удалены (стили в +layout.svelte и компонентах): _buttons, _inputs, _modals ---
-
-// --- Намеренно не подключаются (стили заданы в компонентах): _sensors-view, _sensor-card, _toggles. Подробнее: docs/develop/frontend/styling.md ---
+@use '$lib/styles/base/variables';
+@use '$lib/styles/layout/settings-grid'; // .settings-section — аварийная форма профиля
+@use '$lib/styles/themes/responsive';
