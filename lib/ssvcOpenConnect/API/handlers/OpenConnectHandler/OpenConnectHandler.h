@@ -41,6 +41,13 @@ class OpenConnectHandler
          * одним ответом. Только администратор — см. пояснение в .cpp.
          */
         static void getSnapshot(AsyncWebServerRequest* request);
+        /**
+         * Калибровка барометра SSVC по BMP581: смещение = BMP581 − SSVC.
+         *
+         * Оба датчика должны стоять в одной среде (воздух), давление должно быть
+         * стабильным. Поправка сохраняется в конфиг оборудования.
+         */
+        static void postPressureCalibrate(AsyncWebServerRequest* request);
         static void getXkc25Status(AsyncWebServerRequest* request);
         static void postXkc25Calibrate(AsyncWebServerRequest* request, JsonVariant& json);
         /** Результат асинхронной проверки возврата (шаг verify_return). */

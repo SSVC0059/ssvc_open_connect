@@ -98,3 +98,49 @@ TEST_CASE("RectificationParseUtils - EventToDescription") {
     CHECK(eventToDescription(Event::DS_ERROR).find("датчик") != std::string::npos);
     CHECK(eventToDescription(Event::REMOTE_STOP).find("остановки") != std::string::npos);
 }
+
+TEST_CASE("RectificationParseUtils - ComputeVacuumMmhg sign") {
+    float vacuum = 0.0f;
+
+    // Разрежение: в кубе давление НИЖЕ атмосферного, результат положительный.
+    // Прежняя формула (куб − атмосфера) давала здесь -0.9 и зажималась в 0,
+    // из-за чего в SSVC уходил tank_mmhg_act=0.0.
+    REQUIRE(computeVacuumMmhg(758.6f, 757.7f, vacuum));
+    CHECK(vacuum == doctest::Approx(0.9f).epsilon(0.001));
+
+    // Атмосферное давление в кубе: разрежения нет.
+    REQUIRE(computeVacuumMmhg(758.6f, 758.6f, vacuum));
+    CHECK(vacuum == doctest::Approx(0.0f).epsilon(0.001));
+}
+
+TEST_CASE("RectificationParseUtils - ComputeVacuumMmhg calibration offset") {
+    float vacuum = 0.0f;
+
+    // Поправка барометра входит в атмосферное давление до вычитания:
+    // 757.7 (SSVC) + 0.9 (поправка) - 750.0 (куб) = 8.6
+    REQUIRE(computeVacuumMmhg(757.7f + 0.9f, 750.0f, vacuum));
+    CHECK(vacuum == doctest::Approx(8.6f).epsilon(0.001));
+}
+
+TEST_CASE("RectificationParseUtils - ComputeVacuumMmhg invalid inputs") {
+    float vacuum = 123.0f;
+
+    // Нет показаний датчика в кубе или барометра — измерение не состоялось.
+    CHECK_FALSE(computeVacuumMmhg(758.6f, 0.0f, vacuum));
+    CHECK(vacuum == doctest::Approx(0.0f));
+    CHECK_FALSE(computeVacuumMmhg(0.0f, 750.0f, vacuum));
+    CHECK_FALSE(computeVacuumMmhg(-1.0f, 750.0f, vacuum));
+    CHECK_FALSE(computeVacuumMmhg(758.6f, -1.0f, vacuum));
+}
+
+TEST_CASE("RectificationParseUtils - ComputeVacuumMmhg clamps to protocol range") {
+    float vacuum = 0.0f;
+
+    // Избыточное давление в кубе протоколом не предусмотрено — нижняя граница 0, а не минус.
+    REQUIRE(computeVacuumMmhg(750.0f, 760.0f, vacuum));
+    CHECK(vacuum == doctest::Approx(0.0f));
+
+    // Верхняя граница поля tank_mmhg_act — 50 мм рт. ст.
+    REQUIRE(computeVacuumMmhg(758.0f, 700.0f, vacuum));
+    CHECK(vacuum == doctest::Approx(50.0f));
+}

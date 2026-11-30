@@ -254,6 +254,38 @@ export async function putHardwareConfig(
 	return response.data;
 }
 
+/** Ответ калибровки барометра SSVC по BMP581. */
+export type PressureCalibrationResult = {
+	status: 'ok' | 'error';
+	/** Показание BMP581 на момент калибровки, мм рт. ст. */
+	bmp581?: number;
+	/** Показание барометра SSVC на момент калибровки, мм рт. ст. */
+	ssvc?: number;
+	/** Сохранённая поправка: `BMP581 − SSVC`. */
+	pressureOffsetMmhg?: number;
+	reason?: string;
+	message?: string;
+	limit?: number;
+};
+
+/**
+ * Калибрует барометр SSVC по BMP581: оба прибора стоят в одной среде, поправка
+ * считается на контроллере и сохраняется в конфиг оборудования.
+ *
+ * Тело не отправляется намеренно: значения читаются с самих приборов, иначе
+ * клиент мог бы записать произвольную поправку.
+ */
+export async function calibrateSsvcPressure(): Promise<PressureCalibrationResult> {
+	const response = await apiFetch<PressureCalibrationResult>(
+		'/rest/oc/pressure/calibrate',
+		'POST'
+	);
+	if (!response.success) {
+		throw new Error(response.error || 'Не удалось выполнить калибровку');
+	}
+	return response.data;
+}
+
 /**
  * Живое состояние датчиков XKC-25: сырой уровень пина, признак заполнения,
  * статус калибровки и результат предстартовой проверки.

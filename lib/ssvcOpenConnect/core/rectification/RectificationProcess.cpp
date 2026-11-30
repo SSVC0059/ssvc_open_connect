@@ -1,10 +1,15 @@
 #include "RectificationProcess.h"
 
 #include "components/sensors/SensorManager/SensorManager.h"
+#include "core/StatefulServices/OpenConnectHardwareSettingsService/OpenConnectHardwareConfig.h"
+#include "core/StatefulServices/OpenConnectHardwareSettingsService/OpenConnectHardwareSettingsService.h"
 
 // Только ради события `stage`: заголовок сокета тянет ESPAsyncWebServer, поэтому
 // в RectificationProcess.h он не включён (см. forward declaration там).
 #include <EventSocket.h>
+
+#include <algorithm>
+#include <cmath>
 
 
 /**
@@ -34,9 +39,7 @@ RectificationProcess::RectificationProcess()
     metric(), _ssvcConnector(nullptr),
     _ssvcSettings(nullptr),
     _ssvcMqttSettingsService(nullptr),
-    eventReceived(false),
-    initial_pressure(0.0f),
-    initial_pressure_set(false)
+    eventReceived(false)
 {
   memset(startTime, 0, sizeof(startTime));
   memset(endTime, 0, sizeof(endTime));
@@ -101,23 +104,131 @@ void RectificationProcess::begin(SsvcConnector& connector,
   );
 }
 
+void RectificationProcess::setPressureState(const float vacuumMmhg, const bool valid,
+                                            const float tankMmhgAct, const bool tankMmhgActSent) {
+    // Короткая критическая секция вместо `mutex` ректификации: `writeTelemetryTo`
+    // вызывается из задачи телеметрии, а она может ждать `mutex` в getStatus().
+    // Два мьютекса в разном порядке — путь к взаимной блокировке.
+    portENTER_CRITICAL(&_pressureMux);
+    _pressure.vacuumMmhg = vacuumMmhg;
+    _pressure.valid = valid;
+    if (tankMmhgActSent) {
+        _pressure.tankMmhgAct = tankMmhgAct;
+        _pressure.tankMmhgActSent = true;
+    }
+    portEXIT_CRITICAL(&_pressureMux);
+}
+
+void RectificationProcess::resetPressureState() {
+    portENTER_CRITICAL(&_pressureMux);
+    _pressure = PressureState{};
+    portEXIT_CRITICAL(&_pressureMux);
+}
+
 [[noreturn]] void RectificationProcess::pressureSenderTask(void* pvParameters) {
-    const auto* self = static_cast<RectificationProcess*>(pvParameters);
+    auto* self = static_cast<RectificationProcess*>(pvParameters);
     constexpr TickType_t xDelay = pdMS_TO_TICKS(5000); // 5 секунд
+
+    /** Порог, мм рт. ст.: мельче — шум датчика, отправлять на SSVC нечего. */
+    constexpr float kSendThresholdMmhg = 0.3f;
 
     while (true) {
         vTaskDelay(xDelay);
 
-        if (self->currentProcessStatus == ProcessState::RUNNING) {
-            ESP_LOGD(TAG, "Rectification running, checking pressure sensor.");
-            const float relative_pressure = self->metric.common.relative_pressure;
-            if (relative_pressure != 0.0f) { // Only send if there's a meaningful relative pressure
-                ESP_LOGD(TAG, "Sending relative pressure to SSVC: %.2f", relative_pressure);
-                SsvcSettings::Builder builder;
-                builder.setTankPressureActual(relative_pressure);
-            } else {
-                ESP_LOGV(TAG, "Relative pressure is 0. Not sending.");
+        // Поправку барометра читаем без удержания mutex ректификации: у
+        // StatefulService своя блокировка, а два мьютекса в разном порядке —
+        // путь к взаимной блокировке с обработчиком REST.
+        float offsetMmhg = 0.0f;
+        OpenConnectHardwareSettingsService::instance().read(
+            [&offsetMmhg](OpenConnectHardwareConfig& cfg) {
+                offsetMmhg = cfg.pressureOffsetMmhg;
+            });
+
+        // Снимок состояния под mutex: кадр разбирает задача update(), поля
+        // читаются из другой задачи и без блокировки были бы гонкой. Признак
+        // «уже отправляли» и последнее отправленное значение сбрасываются в
+        // update() при новом процессе — читаем их здесь же, под той же защитой.
+        float ssvcMmhg = 0.0f;
+        bool running = false;
+        bool sentBefore = false;
+        float lastSentMmhg = 0.0f;
+        if (xSemaphoreTake(mutex, pdMS_TO_TICKS(200)) != pdTRUE) {
+            continue; // кадр занят — попробуем на следующем такте
+        }
+        ssvcMmhg = self->metric.common.mmhg;
+        running = self->currentProcessStatus == ProcessState::RUNNING;
+        sentBefore = self->_lastSentTankMmhgActSet;
+        lastSentMmhg = self->_lastSentTankMmhgAct;
+        xSemaphoreGive(mutex);
+
+        // Датчик давления в зоне куба (сейчас это BMP581). Если его нет или
+        // кадр невалиден, разрежение измерить нечем.
+        float tankMmhg = 0.0f;
+        const auto byZone = SensorManager::getInstance()
+                                .getAllSensorsGroupedByZone(MeasuredValueType::PRESSURE);
+        const auto it = byZone.find(SensorZone::TANK);
+        if (it != byZone.end()) {
+            for (const AbstractSensor* sensor : it->second) {
+                if (sensor != nullptr && sensor->isDataValid() && sensor->getData() > 0.0f) {
+                    tankMmhg = sensor->getData();
+                    break;
+                }
             }
+        }
+
+        // Разрежение = атмосферное − давление в кубе. Атмосферное берём у
+        // барометра SSVC с калибровочной поправкой: именно это значение SSVC
+        // считает опорным при пересчёте температуры кипения. Формула вынесена
+        // в чистую функцию — она покрыта нативным тестом.
+        float vacuumMmhg = 0.0f;
+        const bool measurable =
+            RectificationParseUtils::computeVacuumMmhg(ssvcMmhg + offsetMmhg, tankMmhg, vacuumMmhg);
+
+        // Публикуем измеренное значение для UI и MCP. Публикуем всегда, а
+        // отправляем только пока идёт процесс: разрежение нужно видеть и в
+        // дежурном режиме, а `tank_mmhg_act` в это время отправлять нечего.
+        self->setPressureState(vacuumMmhg, measurable);
+
+        if (!measurable || !running) {
+            continue;
+        }
+
+        // `tank_mmhg_act` перекрывает статическую настройку `tank_mmhg` до
+        // перезагрузки SSVC. Пока разрежения нет и мы его ещё не отправляли,
+        // ничего не шлём: иначе `tank_mmhg_act=0` обнулил бы заданное в профиле
+        // разрежение на весь сеанс.
+        const bool quiet = vacuumMmhg < kSendThresholdMmhg && !sentBefore;
+        if (quiet) {
+            ESP_LOGV(TAG, "Разрежение %.2f мм рт. ст. — ниже порога, отправка не нужна",
+                     vacuumMmhg);
+            continue;
+        }
+        if (sentBefore && std::fabs(vacuumMmhg - lastSentMmhg) < kSendThresholdMmhg) {
+            continue; // значение не изменилось заметно
+        }
+
+        ESP_LOGD(TAG,
+                 "Отправка разрежения в SSVC: %.1f мм рт. ст. (атм %.2f + поправка %.2f, куб %.2f)",
+                 vacuumMmhg, ssvcMmhg, offsetMmhg, tankMmhg);
+        SsvcSettings::Builder builder;
+
+        // Запоминаем отправленное под `mutex` ректификации: признак сбрасывает
+        // `update()` при старте нового процесса. Саму команду ставим в очередь
+        // уже после — очередь асинхронная и может ждать до 1 с.
+        bool claimed = false;
+        if (xSemaphoreTake(mutex, pdMS_TO_TICKS(200)) == pdTRUE) {
+            // Процесс могли завершить, пока считали разрежение.
+            claimed = self->currentProcessStatus == ProcessState::RUNNING;
+            if (claimed) {
+                self->_lastSentTankMmhgAct = vacuumMmhg;
+                self->_lastSentTankMmhgActSet = true;
+            }
+            xSemaphoreGive(mutex);
+        }
+        if (claimed) {
+            // Диагностика для UI: показываем именно то, что ушло в SSVC.
+            self->setPressureState(vacuumMmhg, true, vacuumMmhg, true);
+            builder.setTankPressureActual(vacuumMmhg);
         }
     }
 }
@@ -426,7 +537,12 @@ void RectificationProcess::update(void* pvParameters)
             self->rectificationStageStates = {};
 
             self->previousStage = RectificationStage::EMPTY;
-            self->initial_pressure_set = false; // Сбрасываем флаг при новом процессе
+            // Новый процесс — отправленное значение прошлого процесса к нему
+            // не относится. Само разрежение остаётся: оно измеряется по
+            // датчикам непрерывно и от номера процесса не зависит.
+            self->_lastSentTankMmhgActSet = false;
+            self->_lastSentTankMmhgAct = 0.0f;
+            self->resetPressureState();
           }
           else
           {
@@ -562,36 +678,24 @@ void RectificationProcess::update(void* pvParameters)
         self->metric.common.tts =
           telemetry["common"]["tts"] | 0;
 
-        // Получаем актуальное давление из SensorManager
-        float current_pressure = 0.0f;
-        auto sensors_by_zone = SensorManager::getInstance().getAllSensorsGroupedByZone(MeasuredValueType::PRESSURE);
-        auto it = sensors_by_zone.find(SensorZone::TANK);
-        if (it != sensors_by_zone.end() && !it->second.empty()) {
-            // Предполагаем, что в зоне TANK есть только один датчик давления
-            current_pressure = it->second[0]->getData();
-        }
+        // Разрежение в кубе считает pressureSenderTask: там же читается
+        // калибровочная поправка барометра. Здесь только сбрасываем признак
+        // достоверности, пока задача не принесла первое измерение.
+        //
+        // Раньше здесь бралась база `initial_pressure` — снимок давления в момент
+        // старта процесса, — и разрежение считалось как `current - initial`.
+        // В кубе давление ниже атмосферного, поэтому результат был отрицательным
+        // и зажимался в 0 при отправке: SSVC получал `tank_mmhg_act=0.0` и до
+        // перезагрузки игнорировал заданное в профиле разрежение.
 
-        // Расчет относительного давления
-        if (self->currentProcessStatus == ProcessState::RUNNING) {
-            if (!self->initial_pressure_set && current_pressure > 0) {
-                self->initial_pressure = current_pressure;
-                self->initial_pressure_set = true;
-                self->metric.common.relative_pressure = 0;
-            } else if (self->initial_pressure_set) {
-                self->metric.common.relative_pressure = current_pressure - self->initial_pressure;
-            }
-        } else {
-            self->initial_pressure_set = false;
-            self->metric.common.relative_pressure = 0;
-        }
-
-        // Выводим значения полей common в лог
+        // Выводим значения полей common в лог. Разрежения здесь нет: оно живёт
+        // в `_pressure` (PressureState), а не в `metric` — см. комментарий у
+        // структуры.
         ESP_LOGV("Telemetry",
-                 "Metric Common - mmhg: %.2f, tp1: %.2f, tp2: %.2f, relay: %d, "
-                 "signal: %d, relative_pressure: %.2f",
+                 "Metric Common - mmhg: %.2f, tp1: %.2f, tp2: %.2f, relay: %d, signal: %d",
                  self->metric.common.mmhg, self->metric.common.tp1,
                  self->metric.common.tp2, self->metric.common.relay,
-                 self->metric.common.signal, self->metric.common.relative_pressure);
+                 self->metric.common.signal);
 
         if (telemetry["tp1_target"].is<float>())
         {
@@ -971,8 +1075,23 @@ void RectificationProcess::writeTelemetryTo(const JsonVariant telemetry)
     }
     common["heatingOn"] = isHeatingOn();
     common["overclockingOn"] = isOverclockingOn();
-    if (initial_pressure_set) {
-        common["relative_pressure"] = metric.common.relative_pressure;
+    {
+        // Снимок под критической секцией: задачу давления не ждём, `metric` тут
+        // не при чём — `update()` очищает его на каждом кадре SSVC.
+        PressureState pressure;
+        portENTER_CRITICAL(&_pressureMux);
+        pressure = _pressure;
+        portEXIT_CRITICAL(&_pressureMux);
+
+        // Разрежение отдаём только когда оно измерено: ноль без датчика в кубе
+        // читался бы как «разрежения нет», а это разные вещи.
+        if (pressure.valid) {
+            common["relative_pressure"] = pressure.vacuumMmhg;
+        }
+        // Диагностика: что именно мы отправили в SSVC как tank_mmhg_act.
+        if (pressure.tankMmhgActSent) {
+            common["tank_mmhg_act"] = pressure.tankMmhgAct;
+        }
     }
 
 

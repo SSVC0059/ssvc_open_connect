@@ -119,6 +119,16 @@ bool fileLooksValid(FS* fs, JsonDocument& doc, const char** reason = nullptr) {
     if (!OpenConnectHardwareConfig::isValidI2c7Bit(lcd)) {
         return fail("lcd1602I2cAddress out of 7-bit range");
     }
+    // Калибровочная поправка барометра появилась позже schemaVersion 1:
+    // отсутствие поля — норма (поправка 0), а не повреждение файла.
+    if (!o["pressureOffsetMmhg"].isNull()) {
+        if (!o["pressureOffsetMmhg"].is<float>() && !o["pressureOffsetMmhg"].is<int>()) {
+            return fail("pressureOffsetMmhg is not a number");
+        }
+        if (!OpenConnectHardwareConfig::isValidPressureOffset(o["pressureOffsetMmhg"].as<float>())) {
+            return fail("pressureOffsetMmhg out of range");
+        }
+    }
     // XKC-25 fields are optional: a config written before the sensors existed has none of them.
     if (!o["xkc25Sensors"].isNull()) {
         if (!o["xkc25Sensors"].is<JsonArray>()) {

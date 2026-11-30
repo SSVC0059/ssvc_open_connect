@@ -600,7 +600,10 @@
 
 	/**
 	 * Давление на схеме куба: датчик BMP581 (тип "pressure") из /rest/sensor.
-	 * `telemetry.tank_mmhg` SSVC не присылает (в телеметрии есть только common.mmhg).
+	 *
+	 * Это абсолютное давление в кубе. Разрежение относительно атмосферы
+	 * OpenConnect считает сам (`common.relative_pressure`) и показывает в
+	 * шапке — на схеме под кубом остаётся показание самого датчика.
 	 */
 	const tankPressure = $derived.by((): SensorDetails | null => {
 		for (const sensorMap of Object.values(temperatureResponse ?? {})) {

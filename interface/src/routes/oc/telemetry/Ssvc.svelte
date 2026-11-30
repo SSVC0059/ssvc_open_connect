@@ -13,6 +13,7 @@
 	import type { SsvcOpenConnectMessage, Xkc25StatusResponse } from '$lib/types/ssvc.ts';
 	import {
 		fetchAlarmThresholds,
+		fetchHardwareConfig,
 		fetchSensorsTemperatureByZone,
 		fetchTelemetry,
 		fetchXkc25Status
@@ -43,6 +44,11 @@
 	let temperatureResponse = $state<TemperatureResponse | null>();
 	let alarmThresholds = $state<AlarmThresholdsState | null>();
 	let xkc25Status = $state<Xkc25StatusResponse | null>(null);
+	/**
+	 * Калибровочная поправка барометра SSVC, мм рт. ст. Приходит только из
+	 * конфига оборудования: в телеметрии SSVC этой величины нет.
+	 */
+	let cfgPressureOffset = $state<number | null>(null);
 
 	let telemetry = $derived(data?.telemetry);
 	let status = $derived(data?.status);
@@ -66,36 +72,52 @@
 	const tankTemp = $derived(toNumber(telemetry?.common?.tp2));
 
 	/**
-	 * Давление от SSVC (`common.mmhg`) — то, что контроллер считает давлением
-	 * в кубе. Приходит строкой, поэтому приводим к числу и не показываем,
-	 * если значение не разобралось.
+	 * Атмосферное давление по барометру SSVC (`common.mmhg`) с калибровочной
+	 * поправкой из настроек оборудования.
+	 *
+	 * `common.mmhg` — это НЕ давление в кубе, а показание барометра на плате
+	 * SSVC0059, по которому SSVC пересчитывает `tp1_sap`/`tp2_sap` к нормальному
+	 * атмосферному давлению. Давление в кубе — отдельная величина
+	 * (`relative_pressure` / `tank_mmhg_act`), относительная к атмосферному.
+	 *
+	 * Приходит строкой, поэтому приводим к числу и не показываем, если значение
+	 * не разобралось.
 	 */
-	const ssvcPressure = $derived.by((): number | null => {
+	const ssvcPressureRaw = $derived.by((): number | null => {
 		const raw = telemetry?.common?.mmhg;
 		const value = typeof raw === 'number' ? raw : Number(raw);
-		return Number.isFinite(value) ? value : null;
+		return Number.isFinite(value) && value > 0 ? value : null;
 	});
+
+	const pressureOffset = $derived(cfgPressureOffset ?? 0);
+
+	/** Атмосферное давление SSVC, приведённое к BMP581 калибровкой. */
+	const ssvcPressure = $derived(
+		ssvcPressureRaw === null ? null : ssvcPressureRaw + pressureOffset
+	);
 
 	/**
-	 * Разрежение в кубе относительно атмосферы (`tank_mmhg`).
+	 * Разрежение в кубе (`common.relative_pressure`), которое OpenConnect сам
+	 * измеряет через BMP581 и отправляет в SSVC как `tank_mmhg_act`.
 	 *
-	 * Это ОТДЕЛЬНАЯ величина, а не дубль `common.mmhg`: SSVC передаёт её как
-	 * «давление в кубе относительно атмосферного». Раньше на экране стояли
-	 * два почти одинаковых числа под названиями «Давление» и «Атмосфера»,
-	 * и понять, какое из них что, было невозможно.
+	 * В API 1.10 такого поля нет: SSVC его не присылает. Значение считается
+	 * прошивкой как «атмосферное (SSVC + поправка) − давление в кубе» и
+	 * появляется здесь только когда разрежение реально измерено.
 	 */
 	const tankVacuum = $derived.by((): number | null => {
-		const raw = telemetry?.tank_mmhg;
-		const value = typeof raw === 'number' ? raw : Number(raw);
-		if (!Number.isFinite(value) || value <= 0) return null;
-		// Если прошивка присылает в tank_mmhg то же абсолютное давление, что и
-		// в common.mmhg, это не разрежение — отдельной строкой не показываем.
-		if (ssvcPressure !== null && Math.abs(value - ssvcPressure) < 0.01) return null;
-		return value;
+		const value = toNumber(telemetry?.common?.relative_pressure);
+		return value === null ? null : value;
 	});
 
-	// Атмосферное давление измеряет BMP581 — единственный датчик типа "pressure"
-	// в /rest/sensor.
+	/** Что именно прошивка отправила в SSVC как `tank_mmhg_act` (диагностика). */
+	const tankMmhgActSent = $derived.by((): number | null => {
+		const value = toNumber(telemetry?.common?.tank_mmhg_act);
+		return value === null ? null : value;
+	});
+
+	// Датчик давления (BMP581) из /rest/sensor. По зоне он закреплён за кубом,
+	// поэтому в интерфейсе подписан как давление в кубе, а не как атмосферное:
+	// «атмосферное» на этом экране — показание барометра самого SSVC.
 	const pressureSensor = $derived.by(() => {
 		if (!temperatureResponse) return null;
 		for (const sensorMap of Object.values(temperatureResponse)) {
@@ -188,6 +210,15 @@
 			add('preempt_cnt', 'Упреждающие снижения', t.preempt_cnt);
 		}
 		if (t.common.cfg_chgd) add('tts', 'Сохранение настроек через', `${t.common.tts ?? 0} с`);
+		// Диагностика передачи разрежения: что именно ушло в SSVC как
+		// `tank_mmhg_act`. Без этой строки проверить отправку было нельзя.
+		if (tankMmhgActSent !== null) {
+			add(
+				'tank_mmhg_act',
+				'Отправлено в SSVC',
+				`${tankMmhgActSent.toFixed(1).replace('.', ',')} мм рт. ст.`
+			);
+		}
 
 		return rows;
 	});
@@ -214,6 +245,21 @@
 	const reloadSensors = async () => {
 		try {
 			temperatureResponse = await fetchSensorsTemperatureByZone();
+		} catch (err) {
+			if (err instanceof Error) {
+			}
+		}
+	};
+
+	/**
+	 * Поправка барометра меняется только калибровкой в настройках, но читается
+	 * вместе с датчиками: страница открывается в другой вкладке и должна видеть
+	 * актуальное значение без перезагрузки.
+	 */
+	const reloadPressureOffset = async () => {
+		try {
+			const cfg = await fetchHardwareConfig();
+			cfgPressureOffset = cfg?.pressureOffsetMmhg ?? 0;
 		} catch (err) {
 			if (err instanceof Error) {
 			}
@@ -309,6 +355,7 @@
 	$effect(() => {
 		loadTelemetry();
 		reloadSensors();
+		reloadPressureOffset();
 		loadAlarmThresholds();
 		reloadXkc25Status();
 
@@ -317,10 +364,13 @@
 			reloadSensors();
 			reloadXkc25Status();
 		}, TEMPERATURE_REQUEST_INTERVAL);
+		// Поправку читаем реже датчиков: она меняется только калибровкой.
+		const pressureOffsetInt = setInterval(() => reloadPressureOffset(), 30000);
 
 		return () => {
 			clearInterval(telemetryInt);
 			clearInterval(thermal_sensors);
+			clearInterval(pressureOffsetInt);
 		};
 	});
 </script>
@@ -365,12 +415,20 @@
 			</div>
 			{#if ssvcPressure !== null}
 				<!--
-					`common.mmhg` — давление, которое SSVC считает давлением в
-					кубе. Подпись «Давление» рядом с «Атмосферой» читалась как
-					два атмосферных значения, поэтому называем прямо.
+					`common.mmhg` — показание барометра на плате SSVC0059, то есть
+					атмосферное давление, а не давление в кубе. SSVC использует его
+					для пересчёта `tp1_sap`/`tp2_sap`. Значение показано уже с
+					калибровочной поправкой по BMP581.
 				-->
 				<div class="flex items-baseline gap-1.5">
-					<dt class="text-base-content/60 text-xs uppercase">В кубе</dt>
+					<dt
+						class="text-base-content/60 text-xs uppercase"
+						title={pressureOffset !== 0
+							? `Барометр SSVC: ${ssvcPressureRaw?.toFixed(2).replace('.', ',')} + поправка ${pressureOffset.toFixed(3).replace('.', ',')} мм рт. ст.`
+							: 'Показание барометра SSVC без поправки'}
+					>
+						Атмосфера (SSVC)
+					</dt>
 					<dd class="text-sm font-semibold tabular-nums">
 						{ssvcPressure.toFixed(2).replace('.', ',')} мм рт. ст.
 					</dd>
@@ -378,18 +436,18 @@
 			{/if}
 			{#if tankVacuum !== null}
 				<div class="flex items-baseline gap-1.5">
-					<dt class="text-base-content/60 text-xs uppercase">Разрежение</dt>
+					<dt class="text-base-content/60 text-xs uppercase">Разрежение в кубе</dt>
 					<dd class="text-sm font-semibold tabular-nums">
 						{tankVacuum.toFixed(2).replace('.', ',')} мм рт. ст.
 					</dd>
 				</div>
 			{/if}
 			{#if pressureSensor}
-				<!-- Атмосферное давление измеряет BMP581: прежде оно жило отдельной
-				     строкой в блоке датчиков, теперь — рядом с остальными ключевыми
-				     показаниями. -->
+				<!-- BMP581 закреплён за зоной куба: показываем его как давление в
+				     кубе, а не как «атмосферу». Атмосферное давление на этом
+				     экране — показание барометра SSVC. -->
 				<div class="flex items-baseline gap-1.5">
-					<dt class="text-base-content/60 text-xs uppercase">Атмосфера</dt>
+					<dt class="text-base-content/60 text-xs uppercase">Куб (BMP581)</dt>
 					<dd class="text-sm font-semibold tabular-nums">
 						{pressureSensor.v.toFixed(3).replace('.', ',')}
 						{pressureSensor.u}

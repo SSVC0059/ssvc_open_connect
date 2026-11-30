@@ -59,6 +59,23 @@ struct OpenConnectHardwareConfig {
     bool pressureSensorEnabled = true;
     uint8_t bmp581I2cAddress = 0x47;
 
+    /**
+     * Калибровочная поправка барометра SSVC0059, мм рт. ст.
+     *
+     * Измеряется кнопкой «Калибровать по BMP581», когда оба датчика стоят в
+     * одной среде: `offset = BMP581 − SSVC`. Применяется к `common.mmhg` при
+     * отображении атмосферного давления и при расчёте разрежения в кубе.
+     * Ноль — поправка не задана, показывается сырое значение SSVC.
+     */
+    float pressureOffsetMmhg = 0.0f;
+
+    /** Допустимый диапазон поправки: больше — заведомо ошибка калибровки. */
+    static constexpr float kPressureOffsetLimitMmhg = 30.0f;
+
+    static bool isValidPressureOffset(float offset) {
+        return offset >= -kPressureOffsetLimitMmhg && offset <= kPressureOffsetLimitMmhg;
+    }
+
     bool userRelayPcfEnabled = false;
     /** Ordered list of PCF8574 7-bit addresses (one expander per entry). Max 8 chips (=64 lines). */
     std::vector<uint8_t> relayPcf8574Addresses = {0x24};

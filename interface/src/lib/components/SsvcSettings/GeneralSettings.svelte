@@ -299,7 +299,11 @@
 				</span>
 			</SettingRow>
 
-			<SettingRow label="Поправка давления в кубе" field="tank_mmhg">
+			<SettingRow
+				label="Разрежение в кубе"
+				field="tank_mmhg"
+				hint="На сколько давление в кубе ниже атмосферного. OpenConnect перекрывает это значение измеренным BMP581, пока идёт процесс"
+			>
 				<EditNumbersModal
 					formatValue={formatRuNumber}
 					onSave={(newValues) => {
@@ -307,7 +311,7 @@
 					}}
 					values={[
 						{
-							name: 'Поправка давления в кубе',
+							name: 'Разрежение в кубе',
 							value: settings.tank_mmhg,
 							unit: 'мм рт. ст.',
 							min: 0,

@@ -110,6 +110,36 @@ inline std::string eventToDescription(RectificationTypes::Event event) {
   }
 }
 
+/**
+ * Разрежение в кубе по абсолютным давлениям, мм рт. ст.
+ *
+ * `common.mmhg` от SSVC — показание барометра на его плате, то есть
+ * АТМОСФЕРНОЕ давление. В кубе давление ниже атмосферного, поэтому
+ * разрежение — это разность «атмосферное − куб», а не наоборот.
+ *
+ * Прежняя формула считала `куб − атмосферное`: результат всегда был
+ * отрицательным, при отправке зажимался в 0, и SSVC получал
+ * `tank_mmhg_act=0.0` — то есть терял заданное в профиле разрежение до
+ * перезагрузки (по протоколу `tank_mmhg_act` перекрывает `tank_mmhg`).
+ *
+ * @param atmosphereMmhg атмосферное давление с калибровочной поправкой; ≤ 0 — неизвестно
+ * @param tankMmhg       абсолютное давление в кубе; ≤ 0 — датчик не дал данных
+ * @param outMmhg        результат, зажатый в [0, 50] по пределам протокола
+ * @return true, если разрежение измерено (оба входа валидны)
+ */
+inline bool computeVacuumMmhg(const float atmosphereMmhg, const float tankMmhg, float& outMmhg) {
+  constexpr float kMinMmhg = 0.0f;
+  constexpr float kMaxMmhg = 50.0f;
+  if (!(atmosphereMmhg > kMinMmhg) || !(tankMmhg > kMinMmhg)) {
+    outMmhg = 0.0f;
+    return false;
+  }
+  const float vacuum = atmosphereMmhg - tankMmhg;
+  // Избыточное давление в кубе протоколом не предусмотрено: для SSVC это 0.
+  outMmhg = vacuum < kMinMmhg ? kMinMmhg : (vacuum > kMaxMmhg ? kMaxMmhg : vacuum);
+  return true;
+}
+
 }  // namespace RectificationParseUtils
 
 #endif  // RECTIFICATION_PARSE_UTILS_H

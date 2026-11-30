@@ -207,6 +207,16 @@ void HandlerRegistrator::registerTelegramBotHandler() const
                   },
                   AuthenticationPredicates::IS_AUTHENTICATED));
 
+    // Калибровка барометра SSVC по BMP581: оба прибора должны стоять в одной
+    // среде. POST без тела — значения читаются с самих приборов; принимать их
+    // от клиента значило бы позволить записать произвольную поправку.
+    _server.on("/rest/oc/pressure/calibrate", HTTP_POST,
+              _securityManager->wrapRequest(
+                  [](AsyncWebServerRequest* request) {
+                      OpenConnectHandler::postPressureCalibrate(request);
+                  },
+                  AuthenticationPredicates::IS_AUTHENTICATED));
+
     _server.on("/rest/oc/xkc25/status", HTTP_GET,
               _securityManager->wrapRequest(
                   [](AsyncWebServerRequest* request) {
