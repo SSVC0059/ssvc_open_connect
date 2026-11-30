@@ -21,7 +21,6 @@
 
 	let isEditing = $state(false);
 	let draftTime = $state({ h: 0, m: 0, s: 0 });
-	// Вычисляемые свойства
 	let showSeconds = $state(true);
 	let hourStep = $state(1);
 	let minuteStep = $state(1);
@@ -33,7 +32,6 @@
 		minuteStep = Math.floor((step % 3600) / 60) || (step >= 60 ? 1 : 0);
 	});
 
-	// Парсинг времени
 	const parseTime = (totalSeconds: number) => {
 		return {
 			h: Math.floor(totalSeconds / 3600),
@@ -42,17 +40,14 @@
 		};
 	};
 
-	// Валидация введенных значений
 	const isInvalid = $derived({
 		h: draftTime.h < 0,
 		m: draftTime.m < 0 || draftTime.m > 59,
 		s: draftTime.s < 0 || draftTime.s > 59
 	});
 
-	// Форматирование времени с ведущими нулями
 	const formatTime = (value: number) => value.toString().padStart(2, '0');
 
-	// Проверка на кратность и максимальное значение
 	const validateTime = (time: { h: number; m: number; s: number }) => {
 		const totalSeconds = time.h * 3600 + time.m * 60 + time.s;
 		return {
@@ -66,7 +61,6 @@
 		isInvalid.h || isInvalid.m || isInvalid.s || validation.exceedsMax || validation.notMultiple
 	);
 
-	// Обработчик изменения полей с учетом кратности
 	function handleTimeChange(field: 'h' | 'm' | 's', value: number) {
 		draftTime[field] = value;
 		const total = draftTime.h * 3600 + draftTime.m * 60 + draftTime.s;
@@ -77,7 +71,6 @@
 		}
 	}
 
-	// Форматирование шага для сообщения
 	const formatStepMessage = () => {
 		if (step >= 3600) {
 			const hours = Math.floor(step / 3600);
@@ -102,67 +95,69 @@
 
 {#if isEditing}
 	<Portal>
-		<div class="modal-overlay fade-in"></div>
-		<div
-			role="dialog"
-			class="modal-dialog"
-			transition:fly={{ y: 50 }}
-			use:focusTrap
-		>
-			<div class="modal-content">
-				<h2 class="modal-title">Изменение времени</h2>
-				<div class="modal-divider"></div>
-				<div class="modal-body">
-					<div class="time-input-container">
-						<div class="time-inputs">
-							<div class="time-input-group">
-								<label class="time-input-label">
-									Часы
-									<input
-										type="number"
-										bind:value={draftTime.h}
-										step={hourStep}
-										class="time-input {isInvalid.h || validation.exceedsMax ? 'input-error' : ''}"
-										min="0"
-									/>
-								</label>
-							</div>
-							<div class="time-input-group">
-								<label class="time-input-label">
-									Минуты
-									<input
-										type="number"
-										bind:value={draftTime.m}
-										step={minuteStep}
-										class="time-input {isInvalid.m || validation.exceedsMax ? 'input-error' : ''}"
-										min="0"
-										max="59"
-									/>
-								</label>
-							</div>
-							<div class="time-input-group">
-								<label class="time-input-label">
-									Секунды
-									<input
-										type="number"
-										bind:value={draftTime.s}
-										{step}
-										class="time-input {isInvalid.s ? 'input-error' : ''}"
-										min="0"
-										max="59"
-									/>
-								</label>
-							</div>
-						</div>
-						<div class="validation-message {validation.notMultiple ? 'validation-error' : 'validation-info'}">
-							Значение должно быть кратно {formatStepMessage()}
-						</div>
-					</div>
+		<div class="fixed inset-0 z-50 flex items-center justify-center p-4">
+			<button
+				type="button"
+				class="absolute inset-0 bg-black/40 backdrop-blur-sm"
+				aria-label="Закрыть окно изменения времени"
+				onclick={() => (isEditing = false)}
+			></button>
+
+			<div
+				role="dialog"
+				aria-modal="true"
+				aria-labelledby="edit-time-title"
+				class="border-base-content/10 bg-base-100 relative z-10 flex w-full max-w-md flex-col gap-3 rounded-2xl border p-4 shadow-2xl"
+				transition:fly={{ y: 50, duration: 200 }}
+				use:focusTrap
+			>
+				<h2 id="edit-time-title" class="text-lg font-semibold">Изменение времени</h2>
+
+				<div class="flex items-end justify-center gap-2">
+					<label class="grid gap-1 text-center">
+						<span class="text-xs font-medium">Часы</span>
+						<input
+							type="number"
+							bind:value={draftTime.h}
+							step={hourStep}
+							min="0"
+							class="input input-bordered input-sm w-20 text-center"
+							class:input-error={isInvalid.h || validation.exceedsMax}
+						/>
+					</label>
+					<label class="grid gap-1 text-center">
+						<span class="text-xs font-medium">Минуты</span>
+						<input
+							type="number"
+							bind:value={draftTime.m}
+							step={minuteStep}
+							min="0"
+							max="59"
+							class="input input-bordered input-sm w-20 text-center"
+							class:input-error={isInvalid.m || validation.exceedsMax}
+						/>
+					</label>
+					<label class="grid gap-1 text-center">
+						<span class="text-xs font-medium">Секунды</span>
+						<input
+							type="number"
+							bind:value={draftTime.s}
+							{step}
+							min="0"
+							max="59"
+							class="input input-bordered input-sm w-20 text-center"
+							class:input-error={isInvalid.s}
+						/>
+					</label>
 				</div>
-				<div class="modal-divider"></div>
-				<div class="modal-actions">
+
+				<p class="text-xs {validation.notMultiple ? 'text-error' : 'text-base-content/60'}">
+					Значение должно быть кратно {formatStepMessage()}
+				</p>
+
+				<div class="border-base-content/10 flex justify-end gap-2 border-t pt-3">
 					<button
-						class="btn btn-primary"
+						class="btn btn-primary btn-sm"
 						onclick={() => {
 							if (!hasErrors) {
 								onSave(draftTime.h * 3600 + draftTime.m * 60 + draftTime.s);
@@ -171,16 +166,16 @@
 						}}
 						disabled={hasErrors}
 					>
-						<Check class="btn-icon" />
+						<Check class="size-4" />
 						<span>Сохранить</span>
 					</button>
 					<button
-						class="btn btn-warning"
+						class="btn btn-ghost btn-sm"
 						onclick={() => {
 							isEditing = false;
 						}}
 					>
-						<Cancel class="btn-icon" />
+						<Cancel class="size-4" />
 						<span>Отменить</span>
 					</button>
 				</div>
@@ -197,165 +192,12 @@
 	</span>
 	<button
 		class="edit-button"
+		aria-label="Изменить время"
 		onclick={() => {
 			draftTime = parseTime(seconds);
 			isEditing = true;
 		}}
 	>
-		<Pencil />
+		<Pencil class="size-4" />
 	</button>
 </div>
-
-<style lang="scss">
-	@use "$lib/styles/base/mixins" as m;
-
-	/* ===== ОСНОВНЫЕ СТИЛИ МОДАЛЬНЫХ ОКОН ===== */
-	:global(.modal-overlay) {
-		position: fixed;
-		inset: 0;
-		z-index: var(--z-modal-backdrop);
-		background: color-mix(in srgb, var(--black) 50%, transparent);
-		backdrop-filter: blur(4px);
-
-		&.fade-in {
-			animation: fadeIn 0.2s ease-out;
-		}
-	}
-
-	:global(.modal-dialog) {
-		position: fixed;
-		inset: 0;
-		z-index: var(--z-modal);
-		display: grid;
-		place-items: center;
-		pointer-events: none;
-	}
-
-	:global(.modal-content) {
-		background: var(--white);
-		border-radius: var(--border-radius);
-		box-shadow: var(--glass-shadow);
-		pointer-events: auto;
-		display: flex;
-		flex-direction: column;
-		justify-content: space-between;
-		padding: 1rem;
-		max-height: 100vh;
-		min-width: fit-content;
-		max-width: min(28rem, 90vw);
-		border: var(--glass-border);
-		background: var(--glass-background);
-		backdrop-filter: blur(8px);
-	}
-
-	:global(.modal-title) {
-		color: inherit;
-		text-align: center;
-		font-size: 1.5rem;
-		font-weight: 700;
-		line-height: 2rem;
-		margin: 0;
-	}
-
-	:global(.modal-divider) {
-		height: 1px;
-		background-color: currentColor;
-		opacity: 0.2;
-		margin: 0.5rem 0;
-		border: none;
-	}
-
-	:global(.modal-body) {
-		overflow-y: auto;
-		padding: 1rem;
-		display: flex;
-		flex-direction: column;
-		gap: 1rem;
-
-		scrollbar-width: thin;
-		scrollbar-color: var(--primary-300) transparent;
-
-		&::-webkit-scrollbar {
-			width: 4px;
-		}
-
-		&::-webkit-scrollbar-track {
-			background: transparent;
-		}
-
-		&::-webkit-scrollbar-thumb {
-			background: var(--primary-300);
-			border-radius: 2px;
-		}
-	}
-
-	:global(.modal-actions) {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: flex-end;
-		gap: 0.5rem;
-	}
-
-	/* Стили редактора времени (миграция из _time-editor.scss) */
-	.time-input-container {
-		display: flex;
-		flex-direction: column;
-		gap: 1rem;
-		align-items: center;
-	}
-
-	.time-inputs {
-		display: flex;
-		gap: 0.5rem;
-		align-items: flex-end;
-	}
-
-	.time-input-group {
-		display: flex;
-		flex-direction: column;
-		gap: 0.5rem;
-	}
-
-	.time-input-label {
-		font-weight: 500;
-		text-align: center;
-		display: flex;
-		flex-direction: column;
-		gap: 0.25rem;
-		margin: 0;
-	}
-
-	.time-input {
-		width: 5rem;
-		padding: 0.25rem 0.5rem;
-		border: 1px solid var(--primary-300);
-		border-radius: calc(var(--border-radius) / 2);
-		background: var(--white);
-		transition: var(--transition);
-		font: inherit;
-		text-align: center;
-	}
-
-	.time-input:focus {
-		border-color: var(--blue-500);
-		box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue-500) 25%, transparent);
-	}
-
-	.time-input.input-error {
-		background: var(--red-300);
-		border-color: var(--red-500);
-	}
-
-	.validation-message {
-		font-size: 0.875rem;
-		margin: 0;
-	}
-
-	.validation-message.validation-info {
-		color: var(--primary-500);
-	}
-
-	.validation-message.validation-error {
-		color: var(--red-500);
-	}
-</style>

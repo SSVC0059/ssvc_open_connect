@@ -11,11 +11,7 @@
 	}: {
 		show: boolean;
 		currentValue: number;
-		onSave: (thresholds: {
-			min: number;
-			dangerous: number;
-			critical: number;
-		}) => void;
+		onSave: (thresholds: { min: number; dangerous: number; critical: number }) => void;
 		onClose: () => void;
 	} = $props();
 
@@ -75,163 +71,74 @@
 
 {#if show}
 	<Portal>
-		<div class="modal-overlay fade-in" onclick={onClose} onkeydown={() => {}} role="button" tabindex="0"></div>
+		<div class="fixed inset-0 z-50 flex items-center justify-center p-4">
+			<button
+				type="button"
+				class="absolute inset-0 bg-black/40 backdrop-blur-sm"
+				aria-label="Закрыть авторасчёт порогов"
+				onclick={onClose}
+			></button>
 
-		<div role="dialog" class="modal-dialog" transition:fly={{ y: 50 }} use:focusTrap>
-			<div class="modal-content">
-				<h2 class="modal-title">Авторасчет порогов</h2>
-				<div class="modal-divider"></div>
-				<div class="modal-body">
-					<p class="info-text info-text--centered info-text--mb">
-						Текущее значение <strong>{currentValue.toFixed(2)} ммРс</strong> будет установлено как
-						минимальный порог.
-					</p>
+			<div
+				role="dialog"
+				aria-modal="true"
+				aria-labelledby="threshold-calculator-title"
+				class="border-base-content/10 bg-base-100 relative z-10 flex w-full max-w-md flex-col gap-3 rounded-2xl border p-4 shadow-2xl"
+				transition:fly={{ y: 50, duration: 200 }}
+				use:focusTrap
+			>
+				<h2 id="threshold-calculator-title" class="text-lg font-semibold">Авторасчёт порогов</h2>
+				<p class="text-base-content/60 text-sm">
+					Текущее значение
+					<strong class="text-base-content">{currentValue.toFixed(2)} ммРс</strong> будет установлено
+					как минимальный порог.
+				</p>
 
-					<div class="input-group">
-						<label class="input-label" for="dangerous-offset">Отклонение "Предупреждение"</label>
-						<div class="input-wrapper">
-							<input
-								id="dangerous-offset"
-								type="number"
-								bind:value={dangerousOffset}
-								class="input-field"
-							/>
-						</div>
-					</div>
+				<div class="grid gap-3">
+					<label class="grid gap-1">
+						<span class="text-sm font-medium">Отклонение «Предупреждение»</span>
+						<input
+							id="dangerous-offset"
+							type="number"
+							bind:value={dangerousOffset}
+							class="input input-bordered input-sm w-full"
+						/>
+					</label>
 
-					<div class="input-group">
-						<label class="input-label" for="critical-offset">Отклонение "Критический"</label>
-						<div class="input-wrapper">
-							<input
-								id="critical-offset"
-								type="number"
-								bind:value={criticalOffset}
-								class="input-field"
-							/>
-						</div>
-					</div>
+					<label class="grid gap-1">
+						<span class="text-sm font-medium">Отклонение «Критический»</span>
+						<input
+							id="critical-offset"
+							type="number"
+							bind:value={criticalOffset}
+							class="input input-bordered input-sm w-full"
+						/>
+					</label>
 
-					<div class="input-group">
-						<label class="input-label" for="offset-unit">Единица измерения</label>
-						<select id="offset-unit" bind:value={offsetUnit} class="input-field">
+					<label class="grid gap-1">
+						<span class="text-sm font-medium">Единица измерения</span>
+						<select
+							id="offset-unit"
+							bind:value={offsetUnit}
+							class="select select-bordered select-sm w-full"
+						>
 							{#each Object.keys(units) as unit}
 								<option value={unit}>{unit}</option>
 							{/each}
 						</select>
-					</div>
-
-					<div class="calculated-thresholds info-text info-text--centered info-text--mt">
-						<p>Предупреждение: <strong>{thresholds.dangerous.toFixed(2)} ммРс</strong></p>
-						<p>Критический: <strong>{thresholds.critical.toFixed(2)} ммРс</strong></p>
-					</div>
+					</label>
 				</div>
-				<div class="modal-divider"></div>
-				<div class="modal-actions">
-					<button class="btn btn-primary" onclick={handleSave}>Сохранить</button>
-					<button class="btn btn-back" onclick={onClose}>Отмена</button>
+
+				<div class="border-base-content/10 grid gap-1 border-t pt-3 text-sm">
+					<p>Предупреждение: <strong>{thresholds.dangerous.toFixed(2)} ммРс</strong></p>
+					<p>Критический: <strong>{thresholds.critical.toFixed(2)} ммРс</strong></p>
+				</div>
+
+				<div class="flex justify-end gap-2">
+					<button class="btn btn-ghost btn-sm" onclick={onClose}>Отмена</button>
+					<button class="btn btn-primary btn-sm" onclick={handleSave}>Сохранить</button>
 				</div>
 			</div>
 		</div>
 	</Portal>
 {/if}
-
-<style lang="scss">
-	@use "$lib/styles/base/mixins" as m;
-
-	/* ===== ОСНОВНЫЕ СТИЛИ МОДАЛЬНЫХ ОКОН ===== */
-	:global(.modal-overlay) {
-		position: fixed;
-		inset: 0;
-		z-index: var(--z-modal-backdrop);
-		background: color-mix(in srgb, var(--black) 50%, transparent);
-		backdrop-filter: blur(4px);
-
-		&.fade-in {
-			animation: fadeIn 0.2s ease-out;
-		}
-	}
-
-	:global(.modal-dialog) {
-		position: fixed;
-		inset: 0;
-		z-index: var(--z-modal);
-		display: grid;
-		place-items: center;
-		pointer-events: none;
-	}
-
-	:global(.modal-content) {
-		background: var(--white);
-		border-radius: var(--border-radius);
-		box-shadow: var(--glass-shadow);
-		pointer-events: auto;
-		display: flex;
-		flex-direction: column;
-		justify-content: space-between;
-		padding: 1rem;
-		max-height: 100vh;
-		min-width: fit-content;
-		max-width: min(28rem, 90vw);
-		border: var(--glass-border);
-		background: var(--glass-background);
-		backdrop-filter: blur(8px);
-	}
-
-	:global(.modal-title) {
-		color: inherit;
-		text-align: center;
-		font-size: 1.5rem;
-		font-weight: 700;
-		line-height: 2rem;
-		margin: 0;
-	}
-
-	:global(.modal-divider) {
-		height: 1px;
-		background-color: currentColor;
-		opacity: 0.2;
-		margin: 0.5rem 0;
-		border: none;
-	}
-
-	:global(.modal-body) {
-		overflow-y: auto;
-		padding: 1rem;
-		display: flex;
-		flex-direction: column;
-		gap: 1rem;
-
-		scrollbar-width: thin;
-		scrollbar-color: var(--primary-300) transparent;
-
-		&::-webkit-scrollbar {
-			width: 4px;
-		}
-
-		&::-webkit-scrollbar-track {
-			background: transparent;
-		}
-
-		&::-webkit-scrollbar-thumb {
-			background: var(--primary-300);
-			border-radius: 2px;
-		}
-	}
-
-	:global(.modal-actions) {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: flex-end;
-		gap: 0.5rem;
-	}
-
-	.info-text--centered {
-		text-align: center;
-	}
-	.info-text--mb {
-		margin-bottom: 1rem;
-	}
-	.info-text--mt {
-		margin-top: 1rem;
-	}
-</style>

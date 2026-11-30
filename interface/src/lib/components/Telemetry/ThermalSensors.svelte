@@ -1,238 +1,171 @@
 <script lang="ts">
-    // Импорты типов из Sensors.ts
-    import type {TemperatureResponse, SensorReading, AlarmThresholdsState, ThresholdSettings} from '$lib/types/Sensors';
-    // Импорты вспомогательных функций
-    import { getZoneComponent, getZoneDescription } from '$lib/components/OCSettings/OSSettingsHelper';
+	/**
+	 * Датчики температуры и давления — строки «наименование слева, значение справа».
+	 *
+	 * Каждый датчик занимает одну строку: иконка зоны и подпись слева, показание
+	 * справа. Раньше это были чипы в потоке: длинная подпись («Трубка связи с
+	 * атмосферой») не помещалась рядом с показанием и переносила его на новую
+	 * строку — строки «рвались» и разъезжались по высоте.
+	 *
+	 * Подпись обрезается с многоточием только если места действительно нет
+	 * (полный текст — в `title`), показание не переносится и не сжимается.
+	 * Поэтому на широком экране всё в одну строку, на узком подпись усечена,
+	 * а значение по-прежнему справа.
+	 */
+	import type {
+		AlarmThresholdsState,
+		SensorReading,
+		TemperatureResponse,
+		ThresholdSettings
+	} from '$lib/types/Sensors';
+	import {
+		getZoneComponent,
+		getZoneDescription
+	} from '$lib/components/OCSettings/OSSettingsHelper';
 
-    // 💡 Входящие свойства компонента
-    const { temperatureResponse, alarmThresholds } = $props<{
-        temperatureResponse: TemperatureResponse | null;
-        alarmThresholds?: AlarmThresholdsState | null;
-    }>();
+	const { temperatureResponse, alarmThresholds } = $props<{
+		temperatureResponse: TemperatureResponse | null;
+		alarmThresholds?: AlarmThresholdsState | null;
+	}>();
 
-    type ExtendedSensorReading = {
-        address: string;
-        v: number;
-        u: string;
-        type: string;
-    };
+	type ZoneEntries = Array<[string, SensorReading[]]>;
 
-    type ZoneEntries = Array<[string, SensorReading[]]>;
+	function getZoneEntries(response: TemperatureResponse | null): ZoneEntries {
+		if (!response) return [];
 
-    // 💡 Вспомогательная функция для получения ключей объекта зон,
-    function getZoneEntries(response: TemperatureResponse | null): ZoneEntries {
-        if (!response) return [];
+		// Object.entries(response) дает нам [имя_зоны, SensorMap]
+		return Object.entries(response).map(([zoneName, sensorMap]) => {
+			// Преобразуем карту адресов в массив объектов SensorReading
+			const sensorsArray: SensorReading[] = Object.entries(sensorMap).map(([address, details]) => ({
+				address: address,
+				data: {
+					v: details.v,
+					u: details.u,
+					type: details.type
+				}
+			}));
 
-        // Object.entries(response) дает нам [имя_зоны, SensorMap]
-        return Object.entries(response).map(([zoneName, sensorMap]) => {
-            // Преобразуем карту адресов в массив объектов SensorReading
-            const sensorsArray: SensorReading[] = Object.entries(sensorMap).map(([address, details]) => ({
-                address: address,
-                data: {
-                    v: details.v,
-                    u: details.u,
-                    type: details.type
-                }
-            }));
+			return [zoneName, sensorsArray];
+		});
+	}
 
-            return [zoneName, sensorsArray];
-        });
-    }
+	/**
+	 * Подпись зоны.
+	 *
+	 * `getZoneDescription` для незнакомого ключа отдаёт «не известная» — это не
+	 * название, а признак того, что зона в UI не описана. Сам ключ полезнее: по
+	 * нему видно, что пришло от прошивки (например, `deflegmator`).
+	 */
+	function zoneLabel(zone: string): string {
+		const description = getZoneDescription(zone);
+		return description === 'не известная' ? zone : description;
+	}
 
-    // 💡 Получаем сгруппированные данные для цикла (Derived State)
-    const zoneEntries = $derived(getZoneEntries(temperatureResponse));
+	const zoneEntries = $derived(getZoneEntries(temperatureResponse));
 
-    // 💡 Преобразуем thresholds в Map для быстрого доступа по адресу датчика
-    const sensorThresholdsMap = $derived((): Map<string, ThresholdSettings> => {
-        if (!alarmThresholds) return new Map<string, ThresholdSettings>();
-        // TypeScript теперь знает, что entries в thresholds — это пары [string, ThresholdSettings]
-        return new Map(Object.entries(alarmThresholds.thresholds));
-    });
+	const sensorThresholdsMap = $derived((): Map<string, ThresholdSettings> => {
+		if (!alarmThresholds) return new Map<string, ThresholdSettings>();
+		return new Map(Object.entries(alarmThresholds.thresholds));
+	});
 
-    // 💡 Функция для определения класса статуса
-    function getStatusClass(temp: number, thresholds: ThresholdSettings | undefined): string {
-        // Проверяем, существует ли порог и включен ли он
-        if (!thresholds || !thresholds.enabled) return '';
+	/**
+	 * Состояние датчика по порогам: класс темы и метка для экранного диктора.
+	 *
+	 * Возвращает объект, а не строку класса, — так подпись («критично») и цвет
+	 * задаются в одном месте, и состояние не теряется без цвета.
+	 */
+	function getTempState(
+		temp: number,
+		thresholds: ThresholdSettings | undefined
+	): { className: string; label: string } {
+		if (!thresholds || !thresholds.enabled) return { className: '', label: '' };
+		if (temp >= thresholds.critical) return { className: 'text-error', label: 'критично' };
+		if (temp >= thresholds.dangerous) return { className: 'text-warning', label: 'выше нормы' };
+		if (temp <= thresholds.min) return { className: 'text-info', label: 'ниже нормы' };
+		return { className: '', label: '' };
+	}
 
-        // Проверка критического порога
-        if (temp >= thresholds.critical) return 'status-critical';
-        // Проверка опасного порога
-        if (temp >= thresholds.dangerous) return 'status-dangerous';
-        // Проверка минимального порога
-        if (temp <= thresholds.min) return 'status-min';
+	/** 28.5 → «28,5»: в интерфейсе русская десятичная запись. */
+	function formatValue(value: number, digits: number): string {
+		return value.toFixed(digits).replace('.', ',');
+	}
 
-        return ''; // Норма
-    }
+	/** Подсказка строки: полный адрес, пороги или пояснение для датчика уровня. */
+	function rowHint(sensor: SensorReading, thresholds: ThresholdSettings | undefined): string {
+		if (sensor.data.type === 'level') {
+			return `${sensor.address}\nдатчик уровня: 1 — жидкость есть, 0 — сухо`;
+		}
+		if (thresholds?.enabled) {
+			const u = sensor.data.u;
+			return `${sensor.address}\nмин ${thresholds.min}${u} · опас ${thresholds.dangerous}${u} · крит ${thresholds.critical}${u}`;
+		}
+		return sensor.address;
+	}
 </script>
 
-<h2 class="title">Датчики</h2>
 {#if temperatureResponse}
-    <div class="sensor-grid">
+	<dl class="m-0 flex min-w-0 flex-col">
+		{#each zoneEntries as [zone, sensors] (zone)}
+			{#each sensors as sensor, index (sensor.address)}
+				{@const thresholds = sensorThresholdsMap().get(sensor.address)}
+				{@const state = getTempState(sensor.data.v, thresholds)}
+				<!--
+					Датчик уровня (XKC-25) отдаёт 0/1, а не температуру: подпись
+					«1,0» без пояснения читается как показание температуры.
+				-->
+				{@const isLevel = sensor.data.type === 'level'}
+				{@const label = zone === 'unknown' ? 'Без зоны' : zoneLabel(zone)}
+				<div
+					class="border-base-content/10 flex min-w-0 items-baseline gap-2 border-b py-1.5 last:border-b-0"
+					title={rowHint(sensor, thresholds)}
+				>
+					<!-- Иконка зоны слева от подписи. -->
+					{#if getZoneComponent(zone)}
+						{@const ZoneComp = getZoneComponent(zone)}
+						<ZoneComp class="text-base-content/40 size-3.5 shrink-0 self-center" />
+					{:else}
+						<span class="size-3.5 shrink-0" aria-hidden="true"></span>
+					{/if}
 
-        {#each zoneEntries as [zone, sensors]}
-            <h4 class="section-title flex">
-                {#if getZoneComponent(zone)}
-                    {@const ZoneComp = getZoneComponent(zone)}
-                    <ZoneComp class="zone-icon" />
-                {/if}
-                <span>{getZoneDescription(zone)}</span>
-            </h4>
-            <div class="readings-list">
-                {#each sensors as sensor (sensor.address)}
-                    {@const thresholds = sensorThresholdsMap().get(sensor.address)}
+					<!--
+						Подпись слева: у каждой строки своё название. У зоны с
+						несколькими датчиками к названию добавляется хвост адреса,
+						иначе строки неразличимы. Хвост не сжимается (`shrink-0`),
+						сжимается и обрезается только текст названия.
+					-->
+					<span
+						class="text-base-content/70 flex min-w-0 flex-1 items-baseline gap-1.5 text-sm leading-snug"
+					>
+						<span class="min-w-0 truncate">
+							{label}{#if sensors.length > 1 && index > 0}
+								{index + 1}{/if}
+						</span>
+						{#if sensors.length > 1}
+							<span class="text-base-content/40 shrink-0 font-mono text-[0.65rem]">
+								…{sensor.address.slice(-4)}
+							</span>
+						{/if}
+					</span>
 
-                    {@const statusClass = getStatusClass(sensor.data.v, thresholds)}
+					<span class="shrink-0 text-sm font-semibold tabular-nums">
+						{#if isLevel}
+							<span class={Number(sensor.data.v) >= 1 ? 'text-error' : 'text-base-content/50'}>
+								{Number(sensor.data.v) >= 1 ? 'заполнено' : 'пусто'}
+							</span>
+						{:else}
+							<span class={state.className}>
+								{formatValue(sensor.data.v, 1)}{sensor.data.u}
+							</span>
+						{/if}
+					</span>
 
-                    <div class="reading-item">
-                        <span class="reading-label">{sensor.address.slice(-4)}</span>
-
-                        <span class="reading-value {statusClass}">
-                            {sensor.data.v.toFixed(2)}{sensor.data.u}
-                        </span>
-
-                        {#if thresholds && thresholds.enabled}
-                            {@const minClass = sensor.data.v <= thresholds.min ? 'threshold-active-min' : ''}
-                            {@const dangerousClass = sensor.data.v >= thresholds.dangerous && sensor.data.v < thresholds.critical ? 'threshold-active-dangerous' : ''}
-                            {@const criticalClass = sensor.data.v >= thresholds.critical ? 'threshold-active-critical' : ''}
-
-                            <div class="threshold-metadata">
-                                Мин: <span class="{minClass}">{thresholds.min}{sensor.data.u}</span> |
-                                Опас: <span class="{dangerousClass}">{thresholds.dangerous}{sensor.data.u}</span> |
-                                Крит: <span class="{criticalClass}">{thresholds.critical}{sensor.data.u}</span>
-                            </div>
-                        {/if}
-                    </div>
-                {/each}
-            </div>
-        {:else}
-            <p class="no-data">Нет данных датчиков или зон для отображения.</p>
-        {/each}
-    </div>
+					{#if state.label}
+						<span class="sr-only">{state.label}</span>
+					{/if}
+				</div>
+			{/each}
+		{/each}
+	</dl>
+{:else}
+	<p class="text-base-content/60 text-sm">Нет данных датчиков.</p>
 {/if}
-
-<style lang="scss">
-  @use "$lib/styles/base/mixins" as *;
-
-  .title {
-    font-size: 1.25rem;
-    text-align: center;
-    color: var(--glass-primary-800);
-    margin-bottom: 0.75rem;
-    @include dark-theme-color;
-  }
-
-  /* В ThermalSensors.svelte */
-  .sensor-grid {
-      @include parameter-container;
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
-
-      flex: 1;            // Растягиваемся на всё место от .sensor-readings
-      overflow-y: auto;   // ВКЛЮЧАЕМ СКРОЛЛ
-      padding-right: 6px; // Отступ для полосы прокрутки
-
-      /* Стилизация скроллбара (чтобы не был уродливым) */
-      &::-webkit-scrollbar {
-          width: 4px;
-      }
-      &::-webkit-scrollbar-thumb {
-          background: var(--primary-500);
-          border-radius: 10px;
-      }
-  }
-
-  .no-data {
-    text-align: center;
-    color: var(--glass-secondary-600);
-    margin: 1rem 0;
-  }
-
-  .readings-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
-    padding: 0.5rem 1rem;
-    .reading-item {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      padding: 0.25rem 0;
-      border-bottom: 1px dashed var(--glass-secondary-300);
-
-    .reading-label {
-      font-size: 0.9rem;
-      color: var(--glass-secondary-700);
-    }
-
-      .reading-value {
-        font-size: 1.1rem;
-        font-weight: 500;
-        transition: color 0.3s, background-color 0.3s;
-      }
-
-      .threshold-metadata {
-        font-size: 0.75rem;
-        color: var(--glass-secondary-500);
-        flex-basis: 100%; // Занимает всю ширину под температурой
-        text-align: right;
-        margin-top: -0.25rem;
-
-      span {
-        font-weight: 400;
-        padding: 0 2px;
-        border-radius: 2px;
-      }
-      }
-
-      // ИСПРАВЛЕНИЕ: Удалено !important
-      .threshold-active-min {
-        color: var(--blue-400);
-        font-weight: 600;
-      }
-
-      .threshold-active-dangerous {
-        color: var(--orange-500);
-        font-weight: 700;
-        background-color: var(--orange-500-light);
-      }
-
-      .threshold-active-critical {
-        color: var(--red-600);
-        font-weight: 800;
-        background-color: var(--red-600-light);
-      }
-    }
-  }
-
-  // 💡 Стилизация для индикации порогов
-  .status-min {
-    color: var(--blue-400);
-    font-weight: 600;
-  }
-
-  .status-dangerous {
-    color: var(--orange-500);
-    font-weight: 700;
-    background-color: var(--orange-500-light);
-    padding: 0 4px;
-    border-radius: 4px;
-  }
-
-  .status-critical {
-    color: var(--red-600);
-    font-weight: 800;
-    animation: pulse-red 1s infinite alternate;
-    padding: 0 4px;
-    border-radius: 4px;
-    background-color: var(--red-600-light);
-  }
-
-
-  @keyframes pulse-red {
-    from { box-shadow: 0 0 5px var(--red-600);
-    }
-    to { box-shadow: 0 0 8px var(--red-600), 0 0 12px var(--red-600-dark); }
-  }
-</style>

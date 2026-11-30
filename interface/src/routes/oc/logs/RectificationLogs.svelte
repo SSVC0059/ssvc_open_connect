@@ -1,4 +1,12 @@
 <script lang="ts">
+	/**
+	 * Журналы ректификации: список CSV на контроллере и их скачивание.
+	 *
+	 * Раскладка плоская, как на телеметрии и в настройках SSVC: без стеклянных
+	 * карточек, секции разделены заголовком капсом и тонкой линией. Прокрутка
+	 * одна — у страницы: у списка файлов нет собственного `overflow`, иначе на
+	 * экране появлялись две полосы прокрутки (layout-guide §6.5).
+	 */
 	import {
 		fetchLogStatus,
 		refreshLogList,
@@ -9,11 +17,21 @@
 		LOG_IDLE_TIMEOUT_MS
 	} from '$lib/api/ssvcApi';
 	import type { SsvcLogStatus, OcApiFeature } from '$lib/types/ssvc';
+	import AlertTriangle from '~icons/tabler/alert-triangle';
 	import Download from '~icons/tabler/download';
+	import FileText from '~icons/tabler/file-text';
+	import Reload from '~icons/tabler/reload';
 
 	// Локальное состояние операции отделено от backend-снапшота: устаревший
 	// «receiving» с контроллера не должен перекрывать уже показанную ошибку.
-	type LocalLogState = 'idle' | 'starting' | 'waiting' | 'downloading' | 'done' | 'error' | 'cancelled';
+	type LocalLogState =
+		| 'idle'
+		| 'starting'
+		| 'waiting'
+		| 'downloading'
+		| 'done'
+		| 'error'
+		| 'cancelled';
 
 	let logStatus = $state<SsvcLogStatus | null>(null);
 	let logError = $state('');
@@ -25,12 +43,34 @@
 	/** Автозагрузка списка выполняется один раз при входе на страницу. */
 	let autoLoadDone = false;
 
+	/**
+	 * Список файлов хранится отдельно от снимка передачи: ответ 202 по файлу
+	 * содержит только `total/received`, без `files`. Если рисовать список из
+	 * `logStatus`, он пропадал на время скачивания — вместе со строкой,
+	 * которую пользователь выбрал.
+	 */
+	let logFiles = $state<string[]>([]);
+	/** Контроллер уже присылал список (в том числе пустой): отличие от «ещё не запрашивали». */
+	let listLoaded = $state(false);
+
 	// Список и передача файла — разные операции, поэтому индикаторы прогресса не общие:
 	// «идёт получение списка» и «скачивается файл 72.CSV» должны читаться по-разному.
 	let listLoading = $state(false);
 	let activeFile = $state<string | null>(null);
-	/** Передачу можно прервать: в этот момент кнопка меняется на «Отменить». */
-	const transferInProgress = $derived(localState === 'starting' || localState === 'waiting');
+	/**
+	 * Передачу можно прервать: кнопка меняется на «Отменить». Сохранение файла
+	 * (`downloading`) входит сюда же — это последний шаг той же операции.
+	 */
+	const transferActive = $derived(
+		localState === 'starting' || localState === 'waiting' || localState === 'downloading'
+	);
+
+	const progressTotal = $derived(logStatus?.total ?? 0);
+	const progressReceived = $derived(logStatus?.received ?? 0);
+	/** Процент приёма; 0, пока контроллер не сообщил размер файла. */
+	const progressPercent = $derived(
+		progressTotal > 0 ? Math.min(100, Math.round((progressReceived / progressTotal) * 100)) : 0
+	);
 
 	// Журналы (GET_LOG) доступны с UART API 1.10 и только в дежурном режиме.
 	// Решение принимает возможность get_log: сравнение версии как числа
@@ -51,7 +91,7 @@
 	};
 
 	const logErrorText = (code?: string | null): string =>
-		code ? LOG_ERROR_MESSAGES[code] ?? code : '';
+		code ? (LOG_ERROR_MESSAGES[code] ?? code) : '';
 
 	let logRequestId = 0;
 	let logAbort: AbortController | null = null;
@@ -71,6 +111,13 @@
 		anchor.download = fileName;
 		anchor.click();
 		setTimeout(() => URL.revokeObjectURL(url), 60_000);
+	};
+
+	/** Список пришёл вместе со статусом: запоминаем файлы, не теряя пустой список. */
+	const applyFiles = (status?: SsvcLogStatus | null) => {
+		if (!status?.files) return;
+		logFiles = status.files;
+		listLoaded = true;
 	};
 
 	const loadLogs = async () => {
@@ -97,6 +144,7 @@
 			}
 
 			logStatus = result.data;
+			applyFiles(result.data);
 			if (result.data.status === 'error') {
 				logError = logErrorText(result.data.error) || 'Ошибка получения списка журналов';
 				localState = 'error';
@@ -126,6 +174,7 @@
 				}
 
 				logStatus = status.data;
+				applyFiles(status.data);
 				if (status.data.status === 'error') {
 					logError = logErrorText(status.data.error) || 'Ошибка получения списка журналов';
 					localState = 'error';
@@ -289,222 +338,158 @@
 	});
 </script>
 
-<div class="logs-page">
-	<div class="glassmorphism panel logs-panel">
-		<div class="logs-header">
-			<h3 class="section-title settings-section-title">Журналы ректификации</h3>
-			<div class="logs-actions">
-				{#if transferInProgress}
-					<button class="btn btn-sm btn-outline" type="button" onclick={cancelLog}>Отменить</button>
-				{:else}
-					<button
-						class="btn btn-sm btn-primary"
-						type="button"
-						onclick={loadLogs}
-						disabled={!logsSupported || listLoading}
-					>
-						{#if listLoading}
-							<span class="loading loading-spinner loading-xs" aria-hidden="true"></span>
-						{/if}
-						Обновить
-					</button>
-				{/if}
-			</div>
-		</div>
+<div class="flex min-w-0 max-w-3xl flex-col gap-5">
+	<!--
+		Заголовок страницы уже показан в статусбаре (`page.data.title`), поэтому
+		здесь он только для структуры документа — визуальная строка дублировала
+		бы его (layout-guide §6.7).
+	-->
+	<h1 class="sr-only">Журналы ректификации</h1>
 
-		{#if !logsSupported}
-			<p class="log-hint">Для журналов требуется версия API SSVC {logsMinApi} или новее.</p>
+	<!-- Строка состояния: число файлов и действия одной линией -->
+	<div
+		class="border-base-content/10 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b pb-3"
+	>
+		{#if logFiles.length > 0}
+			<dl class="m-0 flex flex-wrap items-baseline gap-x-4 gap-y-1">
+				<div class="flex items-baseline gap-1.5">
+					<dt class="text-base-content/60 text-xs uppercase">Доступно журналов</dt>
+					<dd class="text-sm font-semibold tabular-nums">{logFiles.length}</dd>
+				</div>
+			</dl>
 		{/if}
 
-		{#if listLoading}
-			<div class="logs-status" role="status" aria-live="polite">
-				<span class="loading loading-spinner loading-md text-primary" aria-hidden="true"></span>
-				<span>Получение списка журналов…</span>
-			</div>
-		{:else if localState === 'waiting' || localState === 'downloading'}
-			<div class="logs-status" role="status" aria-live="polite">
-				<span class="loading loading-spinner loading-md text-primary" aria-hidden="true"></span>
-				<span>
-					{#if activeFile}
-						Загрузка журнала {activeFile}
+		<div class="flex shrink-0 items-center gap-2">
+			{#if transferActive}
+				<button class="btn btn-ghost btn-sm" type="button" onclick={cancelLog}>Отменить</button>
+			{:else}
+				<button
+					class="btn btn-primary btn-sm"
+					type="button"
+					onclick={loadLogs}
+					disabled={!logsSupported || listLoading}
+				>
+					{#if listLoading}
+						<span class="loading loading-spinner loading-xs" aria-hidden="true"></span>
 					{:else}
-						Получение списка журналов…
+						<Reload class="size-4 shrink-0" aria-hidden="true" />
 					{/if}
-					{#if (logStatus?.total ?? 0) > 0}
-						: {logStatus?.received ?? 0} / {logStatus?.total ?? 0}
+					Обновить
+				</button>
+			{/if}
+		</div>
+	</div>
+
+	{#if !logsSupported}
+		<div class="alert alert-warning alert-soft" role="alert">
+			<AlertTriangle class="size-4 shrink-0" aria-hidden="true" />
+			<span class="text-sm">Для журналов требуется версия API SSVC {logsMinApi} или новее.</span>
+		</div>
+	{/if}
+
+	<!-- Ход операции: список, приём файла, сохранение, итог или ошибка -->
+	{#if listLoading}
+		<p
+			class="text-base-content/60 flex items-center gap-2 text-sm"
+			role="status"
+			aria-live="polite"
+		>
+			<span class="loading loading-spinner loading-xs" aria-hidden="true"></span>
+			Получение списка журналов…
+		</p>
+	{:else if transferActive}
+		<div class="flex min-w-0 flex-col gap-1.5" role="status" aria-live="polite">
+			<div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+				<span class="text-sm">
+					{#if localState === 'starting'}
+						Запуск передачи
+						{#if activeFile}<span class="font-semibold tabular-nums">{activeFile}</span>{/if}…
+					{:else if localState === 'waiting'}
+						Загрузка журнала <span class="font-semibold tabular-nums">{activeFile}</span>…
+					{:else}
+						Сохранение файла <span class="font-semibold tabular-nums">{activeFile}</span>…
 					{/if}
 				</span>
+				{#if progressTotal > 0}
+					<!-- Нулевой размер не создаёт строку «0 / 0» (5.4). -->
+					<span class="text-base-content/60 text-xs tabular-nums">
+						{progressReceived} / {progressTotal} · {progressPercent} %
+					</span>
+				{/if}
 			</div>
-			{#if activeFile && (logStatus?.total ?? 0) > 0}
+			{#if progressTotal > 0}
 				<progress
 					class="progress progress-primary w-full"
-					value={logStatus?.received ?? 0}
-					max={logStatus?.total ?? 0}
+					value={progressReceived}
+					max={progressTotal}
+					aria-label="Прогресс передачи журнала"
 				></progress>
 			{/if}
-		{:else if localState === 'done'}
-			<p class="log-hint">Журнал сохранён.</p>
-		{:else if localState === 'cancelled'}
-			<p class="log-hint">Загрузка отменена.</p>
-		{:else if localState === 'error' || logError || logStatus?.status === 'error'}
-			<p class="log-error"
-				>{logError || logErrorText(logStatus?.error) || 'Ошибка передачи журнала'}</p
+		</div>
+	{:else if localState === 'done'}
+		<p class="text-success text-sm">Журнал сохранён.</p>
+	{:else if localState === 'cancelled'}
+		<p class="text-base-content/60 text-sm">Загрузка отменена.</p>
+	{:else if localState === 'error' || logError || logStatus?.status === 'error'}
+		<div class="alert alert-error alert-soft" role="alert">
+			<AlertTriangle class="size-4 shrink-0" aria-hidden="true" />
+			<span class="text-sm"
+				>{logError || logErrorText(logStatus?.error) || 'Ошибка передачи журнала'}</span
 			>
-		{:else if logStatus?.files}
-			<div class="logs-list-head">
-				<span class="logs-count">Доступно журналов: {logStatus.files.length}</span>
-				<span class="log-hint">Нажмите на файл, чтобы скачать его</span>
+		</div>
+	{/if}
+
+	<!--
+		Список файлов: строки-кнопки, прокручивается страница, а не список
+		(§6.5). Ширину ограничивает корневой контейнер страницы: растянутая на
+		Full HD строка оставляла между именем файла и «Скачать» полосу в тысячу
+		пикселей (§5.1), а обрезка только списка разъезжалась с кнопкой
+		«Обновить» в строке состояния.
+	-->
+	{#if logFiles.length > 0}
+		<section class="flex min-w-0 flex-col gap-1.5">
+			<div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+				<h2 class="text-base-content/50 text-xs font-semibold tracking-wide uppercase">
+					Доступные журналы
+				</h2>
+				<span class="text-base-content/60 text-xs">Нажмите на файл, чтобы скачать</span>
 			</div>
-			{#if logStatus.files.length === 0}
-				<p class="log-hint">На контроллере нет сохранённых журналов.</p>
-			{:else}
-				<ul class="logs-grid">
-					{#each logStatus.files as file (file)}
-						<li>
-							<button
-								class="log-file"
-								class:log-file-active={activeFile === file}
-								type="button"
-								title="Скачать {file}"
-								onclick={() => requestLog(file)}
-							>
-								{#if activeFile === file}
+
+			<ul class="m-0 flex list-none flex-col p-0">
+				{#each logFiles as file (file)}
+					<li class="border-base-content/10 border-b last:border-b-0">
+						<button
+							type="button"
+							class="hover:bg-base-content/5 flex w-full items-center justify-between
+							       gap-3 rounded-lg px-1 py-2 text-left transition
+							       disabled:cursor-not-allowed disabled:opacity-50"
+							class:text-primary={activeFile === file}
+							disabled={transferActive && activeFile !== file}
+							aria-label={activeFile === file && transferActive
+								? `Идёт передача журнала ${file}`
+								: `Скачать журнал ${file}`}
+							onclick={() => requestLog(file)}
+						>
+							<span class="flex min-w-0 items-center gap-2">
+								<FileText class="text-base-content/40 size-4 shrink-0" aria-hidden="true" />
+								<span class="truncate text-sm font-semibold tabular-nums">{file}</span>
+							</span>
+							<span class="text-base-content/60 flex shrink-0 items-center gap-1.5 text-xs">
+								{#if activeFile === file && transferActive}
 									<span class="loading loading-spinner loading-xs" aria-hidden="true"></span>
 								{:else}
-									<Download class="h-4 w-4 shrink-0 opacity-70" aria-hidden="true" />
+									<Download class="size-4 shrink-0" aria-hidden="true" />
+									<span>Скачать</span>
 								{/if}
-								<span class="log-file-name">{file}</span>
-							</button>
-						</li>
-					{/each}
-				</ul>
-			{/if}
-		{:else}
-			<p class="log-hint">Список журналов пока не получен.</p>
-		{/if}
-	</div>
+							</span>
+						</button>
+					</li>
+				{/each}
+			</ul>
+		</section>
+	{:else if logsSupported && !listLoading && !transferActive && !logError && localState !== 'error'}
+		<p class="text-base-content/60 text-sm">
+			{listLoaded ? 'На контроллере нет сохранённых журналов.' : 'Список журналов пока не получен.'}
+		</p>
+	{/if}
 </div>
-
-<style lang="scss">
-	@use '$lib/styles/base/variables' as v;
-	@use '$lib/styles/base/mixins' as *;
-
-	.logs-page {
-		padding: 1rem;
-
-		.glassmorphism {
-			@include glassmorphism;
-			padding: 1rem;
-			box-sizing: border-box;
-		}
-	}
-
-	.logs-panel {
-		.logs-header {
-			display: flex;
-			align-items: center;
-			justify-content: space-between;
-			gap: 1rem;
-			flex-wrap: wrap;
-		}
-
-		.logs-actions {
-			display: inline-flex;
-			align-items: center;
-			gap: 0.5rem;
-		}
-
-		.log-hint {
-			font-size: 0.85rem;
-			opacity: 0.75;
-			margin: 0.25rem 0;
-		}
-
-		.log-error {
-			color: var(--error-color, #c62828);
-			font-weight: 600;
-		}
-
-		.logs-status {
-			display: flex;
-			align-items: center;
-			gap: 0.6rem;
-			margin: 0.5rem 0;
-			font-size: 0.92rem;
-		}
-
-		.logs-list-head {
-			display: flex;
-			align-items: baseline;
-			justify-content: space-between;
-			gap: 0.75rem;
-			flex-wrap: wrap;
-			margin-top: 0.5rem;
-		}
-
-		.logs-count {
-			font-weight: 600;
-			font-size: 0.92rem;
-		}
-
-		/**
-		 * Файлов может быть много (десятки), поэтому список — сетка с переносом,
-		 * а не одна строка: колонки подстраиваются под ширину экрана, а длинный
-		 * список прокручивается внутри панели и не растягивает страницу.
-		 */
-		.logs-grid {
-			display: grid;
-			grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
-			gap: 0.5rem;
-			list-style: none;
-			margin: 0.5rem 0 0;
-			padding: 0;
-			max-height: 22rem;
-			overflow-y: auto;
-		}
-
-		.log-file {
-			display: flex;
-			align-items: center;
-			gap: 0.5rem;
-			width: 100%;
-			padding: 0.45rem 0.6rem;
-			border: 1px solid var(--border-color, var(--color-base-300));
-			border-radius: 0.5rem;
-			background: transparent;
-			color: inherit;
-			text-align: left;
-			cursor: pointer;
-			transition:
-				border-color 0.15s ease,
-				background-color 0.15s ease;
-		}
-
-		/* Токены daisyUI 5: короткие имена (--p, --b3) в теме не определены. */
-		.log-file:hover:not(:disabled) {
-			border-color: color-mix(in srgb, var(--color-primary) 60%, transparent);
-			background: color-mix(in srgb, var(--color-primary) 8%, transparent);
-		}
-
-		.log-file:focus-visible {
-			outline: 2px solid var(--color-primary);
-			outline-offset: 2px;
-		}
-
-		.log-file-active {
-			border-color: var(--color-primary);
-			background: color-mix(in srgb, var(--color-primary) 12%, transparent);
-		}
-
-		.log-file:disabled {
-			opacity: 0.5;
-			cursor: not-allowed;
-		}
-
-		.log-file-name {
-			font-weight: 600;
-			font-size: 0.9rem;
-			font-variant-numeric: tabular-nums;
-		}
-	}
-</style>

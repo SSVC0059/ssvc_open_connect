@@ -26,7 +26,9 @@ export function deepMerge(target: any, source: any): any {
  * Если фракция отключена, её параметры обнуляются для корректного расчета.
  */
 export function normalizeProfile(savedData: Partial<Profile>): Profile {
-	const base = createDefaultProfile();
+	// createDefaultProfile() типизирован как RectificationProfile (без id/name/createdAt
+	// и analytics): это дефолт модели, а не сохранённый профиль интерфейса.
+	const base = createDefaultProfile() as unknown as Profile;
 	const incoming = sanitizeIncomingProfileData(savedData as unknown);
 
 	const merged: Profile = {
@@ -84,10 +86,12 @@ function mergeWithDefaults(data: any, defaults: any) {
 
 	const result = { ...defaults, ...data };
 
-	// Дополнительная проверка на "пустые" значения (0 или пустые строки),
-	// если вы хотите заменять нули на дефолты:
+	// 0 — допустимое значение пользователя: `formula_start_temp = 0` значит
+	// «не задано» для прошивки (она клампит к 84 °C), нулевые проценты и
+	// `targetFlowMlh = 0` (автоскорость) тоже осмысленны. Поэтому дефолт
+	// подставляем только для отсутствующих значений, а не для нулей.
 	for (const key in defaults) {
-		if (result[key] === 0 || result[key] === undefined || result[key] === null) {
+		if (result[key] === undefined || result[key] === null) {
 			result[key] = defaults[key];
 		}
 	}

@@ -6,6 +6,10 @@
 	import NumberInput from '$lib/components/NumberInput.svelte';
 	import TimeInput from '$lib/components/TimeInput.svelte';
 
+	interface Props {
+		isOpen: boolean;
+	}
+
 	let { isOpen }: Props = $props();
 
 	let data = $state<SsvcOpenConnectMessage | null>();
@@ -19,10 +23,6 @@
 	let period = $state(0);
 	let decrement = $state(0);
 	let countdown_seconds = $state(0);
-
-	interface Props {
-		isOpen: boolean;
-	}
 
 	$effect(() => {
 		loadTelemetry();
@@ -51,7 +51,7 @@
 	function parseTimeString(timeString: string): { h: number; m: number; s: number } {
 		if (!timeString) return { h: 0, m: 0, s: 0 };
 
-		const parts = timeString.split(':').map(part => parseInt(part, 10));
+		const parts = timeString.split(':').map((part) => parseInt(part, 10));
 
 		if (parts.length === 3) {
 			return { h: parts[0], m: parts[1], s: parts[2] };
@@ -84,14 +84,23 @@
 		if (telemetry.hysteresis !== undefined && hysteresis !== telemetry.hysteresis) {
 			tasks.push(updateSetting('s_hyst', hysteresis));
 		}
-		if ((telemetry.open !== undefined && telemetry.period !== undefined) && (open !== telemetry.open || period !== telemetry.period)) {
+		if (
+			telemetry.open !== undefined &&
+			telemetry.period !== undefined &&
+			(open !== telemetry.open || period !== telemetry.period)
+		) {
 			tasks.push(updateSetting('s_speed', [open, period]));
 		}
 		if (telemetry.decrement !== undefined && decrement !== telemetry.decrement) {
 			tasks.push(updateSetting('s_decrement', decrement));
 		}
-		const original_countdown_seconds = telemetry.countdown ? timeToSeconds(parseTimeString(telemetry.countdown)) : undefined;
-		if (original_countdown_seconds !== undefined && countdown_seconds !== original_countdown_seconds) {
+		const original_countdown_seconds = telemetry.countdown
+			? timeToSeconds(parseTimeString(telemetry.countdown))
+			: undefined;
+		if (
+			original_countdown_seconds !== undefined &&
+			countdown_seconds !== original_countdown_seconds
+		) {
 			tasks.push(updateSetting('s_timer', countdown_seconds));
 		}
 
@@ -100,145 +109,86 @@
 		}
 		close();
 	}
-
 </script>
 
 {#if isOpen}
-	<div
-		role="dialog"
-		class="wizard-overlay-override"
-	>
-		<div class="wizard"	>
-			<!-- Заголовок -->
-			<div class="modal-header">
-				<h2 class="modal-title">Корректировка оперативных параметров</h2>
-			</div>
+	<!-- Модалка на DaisyUI (layout-guide §4.5): свой SCSS `.wizard` убран. -->
+	<div class="fixed inset-0 z-50 flex items-center justify-center p-4">
+		<button
+			type="button"
+			class="absolute inset-0 bg-black/40 backdrop-blur-sm"
+			aria-label="Закрыть"
+			onclick={close}
+		></button>
 
-			<div class="divider m-0"></div>
-			<div class="wizard-content">
+		<div
+			class="border-base-content/10 bg-base-100 relative z-10 flex max-h-[calc(100dvh-2rem)] w-full
+			       max-w-lg flex-col gap-3 rounded-2xl border p-4 shadow-2xl"
+		>
+			<h2 class="text-lg font-semibold">Корректировка оперативных параметров</h2>
+
+			<div class="flex min-h-0 flex-col gap-1 overflow-y-auto">
 				{#if telemetry}
 					{#if telemetry.tp1_target !== undefined}
-						<div class="settings-item">
-							<label class="input-label" for="tp1_target">Температура отбора</label>
-							<NumberInput
-								bind:value={tp1_target}
-								min={1}
-								max={100}
-								step={0.1}
-								unit="°С"
-							/>
-						</div>
+						<label class="flex items-center justify-between gap-3 py-1">
+							<span class="text-sm">Температура отбора</span>
+							<NumberInput bind:value={tp1_target} min={1} max={100} step={0.1} unit="°С" />
+						</label>
 					{/if}
 
 					{#if telemetry.tp2_target !== undefined}
-						<div class="settings-item">
-							<label class="input-label" for="tp1_control_temp">Целевая Температура ТД2</label>
-							<NumberInput
-								bind:value={tp2_target}
-								min={1}
-								max={100}
-								step={0.1}
-								unit="°С"
-							/>
-						</div>
+						<label class="flex items-center justify-between gap-3 py-1">
+							<span class="text-sm">Целевая температура ТД2</span>
+							<NumberInput bind:value={tp2_target} min={1} max={100} step={0.1} unit="°С" />
+						</label>
 					{/if}
 
-					{#if telemetry.hysteresis !==0}
-						<div class="settings-item">
-							<label class="input-label" for="tp1_control_temp">Гистерезис</label>
-							<NumberInput
-								bind:value={hysteresis}
-								min={1}
-								max={100}
-								step={0.1}
-								unit="°С"
-							/>
-						</div>
+					{#if telemetry.hysteresis !== 0}
+						<label class="flex items-center justify-between gap-3 py-1">
+							<span class="text-sm">Гистерезис</span>
+							<NumberInput bind:value={hysteresis} min={1} max={100} step={0.1} unit="°С" />
+						</label>
 					{/if}
 
 					{#if telemetry.open !== undefined && telemetry.period !== undefined}
-						<label class="valve-table-title" for="heads">
-							Скорость отбора
-						</label>
-
-						<div class="settings-item">
-							<table class="valve-table">
-								<thead>
-								<tr>
-									<th>Время включения</th>
-									<th>Период</th>
-								</tr>
-								</thead>
-								<tbody>
-								<tr>
-									<td data-label="Время включения">
-										<NumberInput
-											step={0.1}
-											min={0}
-											max={99.9}
-											bind:value={open}
-											unit="сек"
-										/>
-									</td>
-									<td data-label="Период">
-										<NumberInput
-											step={1}
-											min={0}
-											bind:value={period}
-											unit="сек"
-										/>
-									</td>
-								</tr>
-								</tbody>
-							</table>
+						<div class="border-base-content/10 flex flex-col gap-1 border-t pt-2">
+							<span class="text-base-content/60 text-xs font-semibold tracking-wide uppercase">
+								Скорость отбора
+							</span>
+							<div class="flex flex-wrap items-center justify-between gap-3 py-1">
+								<span class="text-sm">Время включения</span>
+								<NumberInput step={0.1} min={0} max={99.9} bind:value={open} unit="сек" />
+							</div>
+							<div class="flex flex-wrap items-center justify-between gap-3 py-1">
+								<span class="text-sm">Период</span>
+								<NumberInput step={1} min={0} bind:value={period} unit="сек" />
+							</div>
 						</div>
 					{/if}
 
 					{#if telemetry.decrement !== undefined}
-						<div class="settings-item">
-							<label class="input-label" for="tp1_control_temp">Декремент</label>
-							<NumberInput
-								bind:value={decrement}
-								min={1}
-								max={100}
-								step={0.1}
-								unit="°С"
-							/>
-						</div>
+						<label class="flex items-center justify-between gap-3 py-1">
+							<span class="text-sm">Декремент</span>
+							<NumberInput bind:value={decrement} min={1} max={100} step={0.1} unit="°С" />
+						</label>
 					{/if}
 
 					{#if telemetry.countdown !== undefined}
-						<div class="settings-item">
-							<label class="input-label" for="headsTimer">
-								Таймер
-							</label>
-							<TimeInput
-								bind:value={countdown_seconds}
-								step={300}
-								min={0}
-								max={86399}
-							/>
-						</div>
+						<label class="flex items-center justify-between gap-3 py-1">
+							<span class="text-sm">Таймер</span>
+							<TimeInput bind:value={countdown_seconds} step={300} min={0} max={86399} />
+						</label>
 					{/if}
 				{/if}
 			</div>
 
-			<div class="wizard-nav">
-				<button
-					type="button"
-					onclick={close}
-					class="btn btn-back">
-					<Cancel class="modal-icon" />
+			<div class="border-base-content/10 flex justify-end gap-2 border-t pt-3">
+				<button type="button" onclick={close} class="btn btn-ghost btn-sm">
+					<Cancel class="size-4 shrink-0" aria-hidden="true" />
 					Отмена
 				</button>
-				<button
-					type="button"
-					onclick={save}
-					class="btn btn-success">
-					Сохранить
-				</button>
+				<button type="button" onclick={save} class="btn btn-primary btn-sm">Сохранить</button>
 			</div>
 		</div>
 	</div>
 {/if}
-

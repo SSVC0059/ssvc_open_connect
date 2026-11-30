@@ -58,6 +58,7 @@ nav:
       - preparation/adafruit_webserial_esptool.md
   - "Первый запуск":
       - usage/get_started.md
+      - "Профили ректификации": usage/profiles.md
       - "Уведомления VK": usage/messengers/vk.md
   - "Периферия":
       - usage/interfaces/uart.md
@@ -92,6 +93,7 @@ nav:
       - develop/architecture-manifest.md
       - develop/build.md
       - develop/testing.md
+      - develop/validation.md
       - develop/docs-previews.md
       - develop/i2c_monitoring.md
       - develop/reverse-proxy.md
@@ -111,8 +113,10 @@ nav:
       - "UART API SSVC (справка)": ssvc_uart_api_docs.md
       - "Протокол UART — примеры (JSON/TXT)": ssvc-serial-protocol/develop/Readme.md
       - "Фронтенд":
+          - "Справочник по разметке и стилям": develop/frontend/layout-guide.md
           - develop/frontend/frontend.md
           - develop/frontend/styling.md
+          - "Промт: редизайн схемы телеметрии": develop/frontend/telemetry-schematic-redesign-prompt.md
 
 
 markdown_extensions:
@@ -135,6 +139,10 @@ extra_javascript:
   # Глобальная загрузка: корректный URL при подкаталоге (GitHub Pages) и срабатывание вместе с document$ при instant navigation
   - calculator/rectification_calculator.js
   - javascripts/docs-previews-list.js
+
+extra_css:
+  # Стили калькулятора ограничены `.calculator-page` и не влияют на другие страницы
+  - calculator/calculator.css
 
 extra:
   social:

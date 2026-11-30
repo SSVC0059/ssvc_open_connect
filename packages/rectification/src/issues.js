@@ -1,0 +1,495 @@
+/**
+ * Контракт ошибок и предупреждений модели ректификации.
+ *
+ * Модель никогда не «молча подставляет» число вместо некорректного входа и не
+ * роняет исключение: она возвращает стабильные коды в `analytics.issues`, а
+ * `analytics.feasible` говорит, можно ли отдавать рассчитанные пары настроек.
+ *
+ * Коды стабильны: на них опираются интерфейс, MCP и тесты. Добавлять новые
+ * коды можно, переименовывать существующие — нет.
+ */
+
+import {
+    AZEOTROPE,
+    FORMULA_START_TEMP_MAX,
+    FORMULA_START_TEMP_MIN,
+    OPEN_MAX,
+    STABILIZATION_MAX_MIN,
+    START_DELAY_MAX
+} from './constants.js';
+import {
+    asObject,
+    getStagePeriod,
+    isValidPeriod,
+    resolveValveCapacities,
+    SSVC_STAGE_KEYS,
+    SSVC_STAGE_LABELS
+} from './ssvc.js';
+
+/** Стабильные коды проблем расчёта. */
+export const ISSUE_CODES = Object.freeze({
+    /** Объём заливки не положительное конечное число. */
+    VOLUME_INVALID: 'VOLUME_INVALID',
+    /** Крепость сырца вне диапазона 0…97.17 % об. */
+    STRENGTH_RANGE: 'STRENGTH_RANGE',
+    /** Мощность нагрева не положительное конечное число. */
+    POWER_INVALID: 'POWER_INVALID',
+    /** Стабилизация вне диапазона 0…300 мин. */
+    STABILIZATION_RANGE: 'STABILIZATION_RANGE',
+    /** Пропускная способность клапана включённой стадии ≤ 0 или не число. */
+    VALVE_BW_INVALID: 'VALVE_BW_INVALID',
+    /** Период пары вне диапазона 1…999 с. */
+    PERIOD_RANGE: 'PERIOD_RANGE',
+    /** Выход расчёта не является конечным числом (Infinity/NaN). */
+    OUTPUT_NOT_FINITE: 'OUTPUT_NOT_FINITE',
+    /**
+     * Температура завершения тела не даёт корректного объёма: крепость куба
+     * при этой температуре не меньше крепости продукта (0.96 − s ≤ 0) или
+     * требуемый объём тела отрицателен.
+     */
+    HEARTS_TARGET_UNREACHABLE: 'HEARTS_TARGET_UNREACHABLE',
+    /** Остаток АС или объёма в кубе после стадий отрицательный. */
+    RESIDUAL_NEGATIVE: 'RESIDUAL_NEGATIVE',
+    /**
+     * Сумма процентов включённых фракций больше 100 % от АС.
+     *
+     * План отобрал бы больше спирта, чем есть в кубе, поэтому он не считается:
+     * отрицательного остатка и «0.1 %» больше не бывает (Task 5 / C4).
+     */
+    FRACTION_SUM_EXCEEDS_100: 'FRACTION_SUM_EXCEEDS_100',
+    /**
+     * Требуемое открытие клапана больше `min(period, OPEN_MAX)`.
+     *
+     * Пара не клампится молча: при клампинге фактический отбор отличался бы от
+     * рассчитанного, поэтому план помечается невыполнимым (Task 4 / C1).
+     */
+    OPEN_EXCEEDS_LIMIT: 'OPEN_EXCEEDS_LIMIT',
+    /**
+     * Требуемое открытие положительно, но округляется до 0.0 с при шаге 0.1 с:
+     * устройство фактически не откроет клапан. Warning: план формально
+     * выполним, но отбор будет нулевым (Task 4 / F4).
+     */
+    OPEN_BELOW_RESOLUTION: 'OPEN_BELOW_RESOLUTION',
+    /** Рассчитанный таймер включённой стадии больше суток (`TIMER_MAX`). */
+    TIMER_OUT_OF_RANGE: 'TIMER_OUT_OF_RANGE',
+    /** `start_delay` вне контракта устройства: 0…18000 с. */
+    START_DELAY_RANGE: 'START_DELAY_RANGE',
+    /**
+     * `release_timer > 0` без `release_speed > 0`: сброс не может произойти,
+     * «мёртвые» секунды в таймер голов не добавляются.
+     */
+    RELEASE_INCOMPLETE: 'RELEASE_INCOMPLETE',
+    /** Декремент вне диапазона 0…<100 % (при 100 % формула даёт логарифм нуля). */
+    DECREMENT_RANGE: 'DECREMENT_RANGE',
+    /** `formula_start_temp` вне контракта SSVC 84…100 °C при включённой формуле. */
+    FORMULA_START_RANGE: 'FORMULA_START_RANGE',
+    /**
+     * `formula_start_temp` не задана (0), а формула включена: firmware клампит
+     * 0 к 84 °C, поэтому модель ассюмирует 84 °C и предупреждает. Новый профиль
+     * получает 92 °C, так что предупреждение — про старые профили. В «Авто 92+»
+     * начало фиксировано на 92 °C и ноль поля не ассюмируется.
+     */
+    FORMULA_START_ASSUMED: 'FORMULA_START_ASSUMED',
+    /**
+     * `formula = 2` («авто 92+») включена, но предекремент не работает
+     * (выключен или гистерезис меньше минимального): режим не активируется,
+     * скорость тела постоянна.
+     */
+    FORMULA_AUTO_MODE: 'FORMULA_AUTO_MODE',
+    /** `heads_final` больше `min(периода голов, OPEN_MAX)` или не число. */
+    HEADS_FINAL_RANGE: 'HEADS_FINAL_RANGE',
+    /**
+     * `ssvcSettings.extended_heads = 0`, но в профиле заданы release/heads_final:
+     * «Сброс и снижение» выключено, поэтому модель их не считает (warning).
+     */
+    EXTENDED_HEADS_DISABLED: 'EXTENDED_HEADS_DISABLED',
+    /** Целевая скорость фракции отрицательна или не число. */
+    FLOW_INVALID: 'FLOW_INVALID',
+    /**
+     * Целевое ФЧ тела (`hearts.targetRefluxRatio`) для режима «Авто» —
+     * `≤ 0` или нечисловое. R=0 означал бы «весь пар» (исходный дефект T5).
+     * При явной `targetFlowMlh` поле не используется и не проверяется.
+     */
+    HEARTS_TARGET_R_RANGE: 'HEARTS_TARGET_R_RANGE',
+    /**
+     * Крепость хвостов не может быть получена: `tails.strengthPct` вне диапазона
+     * 0…100 % об. (error) или `ssvcSettings.tails_temp` в рабочем диапазоне, но
+     * при 100 °C и выше не даёт положительной крепости (warning).
+     *
+     * Ноль нельзя превращать в объём (деление на 0 дало бы Infinity), а больше
+     * 100 % об. — не объёмная доля. Не заданное поле — не ошибка: модель берёт
+     * `TAILS_STRENGTH_DEFAULT` (45 %) или `tails_temp` (Task 6 / D4).
+     */
+    TAILS_STRENGTH_RANGE: 'TAILS_STRENGTH_RANGE',
+    /**
+     * `ssvcSettings.tails_temp` вне рабочего диапазона
+     * `T_AZEOTROPE…TAILS_TEMP_MAX` (78.15…110 °C) у включённых хвостов.
+     *
+     * Кривая кипения клампит крепость (ниже 78.15 °C — к азеотропу 97.17 %,
+     * «хвосты крепче продукта»), поэтому значение не используется: warning, а
+     * крепость берётся из `tails.strengthPct` (Task 6 / D4).
+     */
+    TAILS_TEMP_RANGE: 'TAILS_TEMP_RANGE'
+});
+
+/**
+ * Создаёт объект проблемы контракта.
+ * @param {string} code Стабильный код из `ISSUE_CODES`.
+ * @param {string} message Человекочитаемое описание.
+ * @param {{ field?: string, severity?: 'error'|'warning' }} [options]
+ */
+export function createIssue(code, message, options = {}) {
+    const issue = {
+        code,
+        severity: options.severity === 'warning' ? 'warning' : 'error'
+    };
+    if (options.field) {
+        issue.field = options.field;
+    }
+    issue.message = message;
+    return issue;
+}
+
+/**
+ * Есть ли среди проблем хотя бы одна ошибка (warning не блокирует план).
+ */
+export function hasErrors(issues) {
+    return issues.some((issue) => issue.severity === 'error');
+}
+
+/** Убирает повторяющиеся проблемы (тот же код, поле и текст), сохраняя порядок. */
+export function dedupeIssues(issues) {
+    const seen = new Set();
+    const result = [];
+    for (const issue of issues) {
+        // Текст входит в ключ: две стадии могут делить один клапан (поздние
+        // фракции — valve_bw[2]), и это разные проблемы, а не дубли.
+        const key = `${issue.code}|${issue.field ?? ''}|${issue.message}`;
+        if (seen.has(key)) {
+            continue;
+        }
+        seen.add(key);
+        result.push(issue);
+    }
+    return result;
+}
+
+/**
+ * Печатает значение в сообщении, не вынося в текст NaN/Infinity:
+ * `JSON.stringify(result)` не должен содержать этих подстрок (C7).
+ *
+ * Единый форматтер для `issues.js` и `index.js` (Task 3, F8): без `digits` —
+ * обычное `String`, с `digits` — фиксированное число знаков после запятой.
+ */
+export function formatValue(value, digits) {
+    if (typeof value === 'number' && !Number.isFinite(value)) {
+        return 'не число';
+    }
+    return typeof value === 'number' && digits !== undefined ? value.toFixed(digits) : String(value);
+}
+
+/**
+ * Валидирует вход модели и добавляет проблемы в `issues`.
+ *
+ * Проверяются только те входы, которые модель обещает проверять (Task 1):
+ * сырьё, мощность, стабилизация, пропускные способности включённых стадий,
+ * периоды всех стадий, лимиты полей SSVC (Task 4) и крепость хвостов (Task 6).
+ * Баланс фракций (`FRACTION_SUM_EXCEEDS_100`, `RESIDUAL_NEGATIVE`) считается
+ * в `index.js` по результату плана, а не по отдельным полям формы.
+ */
+export function validateProfileInput(profile, issues = []) {
+    const source = asObject(profile);
+    const settings = asObject(source.ssvcSettings);
+    const push = (code, field, message) => {
+        issues.push(createIssue(code, message, { field }));
+    };
+
+    if (!Number.isFinite(source.volumeL) || source.volumeL <= 0) {
+        push(
+            ISSUE_CODES.VOLUME_INVALID,
+            'volumeL',
+            `Объём заливки должен быть положительным конечным числом, л; получено ${formatValue(source.volumeL)}`
+        );
+    }
+
+    if (
+        !Number.isFinite(source.strengthVol) ||
+        source.strengthVol < 0 ||
+        source.strengthVol > AZEOTROPE
+    ) {
+        push(
+            ISSUE_CODES.STRENGTH_RANGE,
+            'strengthVol',
+            `Крепость сырца должна быть в диапазоне 0…${AZEOTROPE} % об.; получено ${formatValue(source.strengthVol)}`
+        );
+    }
+
+    if (!Number.isFinite(source.powerKw) || source.powerKw <= 0) {
+        push(
+            ISSUE_CODES.POWER_INVALID,
+            'powerKw',
+            `Мощность нагрева должна быть больше 0 кВт; получено ${formatValue(source.powerKw)}`
+        );
+    }
+
+    if (
+        !Number.isFinite(source.stabilizationMin) ||
+        source.stabilizationMin < 0 ||
+        source.stabilizationMin > STABILIZATION_MAX_MIN
+    ) {
+        push(
+            ISSUE_CODES.STABILIZATION_RANGE,
+            'stabilizationMin',
+            `Стабилизация должна быть в диапазоне 0…${STABILIZATION_MAX_MIN} мин; получено ${formatValue(source.stabilizationMin)}`
+        );
+    }
+
+    // Клапаны нужны только ВКЛЮЧЁННЫМ стадиям (Task 5 / C2): выключенная стадия
+    // не отбирает, поэтому нулевая пропускная способность её клапана — не ошибка
+    // плана (она бы заблокировала расчёт, который стадию не использует).
+    const requiredValves = {
+        heads: Boolean(asObject(source.heads).enabled),
+        late_heads: Boolean(asObject(source.late_heads).enabled),
+        hearts: Boolean(asObject(source.hearts).enabled),
+        tails: Boolean(asObject(source.tails).enabled)
+    };
+    const capacities = resolveValveCapacities(settings);
+    for (const stage of SSVC_STAGE_KEYS) {
+        if (!requiredValves[stage]) {
+            continue;
+        }
+        const capacity = capacities[stage];
+        if (!Number.isFinite(capacity) || capacity <= 0) {
+            // Поле — фактический источник значения (конкретный valve_bw[i]),
+            // а не индекс стадии (Task 1, F4).
+            const field = capacities.sources[stage];
+            push(
+                ISSUE_CODES.VALVE_BW_INVALID,
+                field,
+                `Пропускная способность клапана ${SSVC_STAGE_LABELS[stage]} (${field}) должна быть больше 0 мл/ч; получено ${formatValue(capacity)}`
+            );
+        }
+    }
+
+    // Период есть в каждой паре настроек, поэтому проверяются все стадии,
+    // даже отключённые: пара всё равно уходит в payload профиля.
+    for (const stage of SSVC_STAGE_KEYS) {
+        const period = getStagePeriod(settings, stage);
+        if (!isValidPeriod(period)) {
+            push(
+                ISSUE_CODES.PERIOD_RANGE,
+                `ssvcSettings.${stage}[1]`,
+                `Период стадии ${SSVC_STAGE_LABELS[stage]} должен быть числом 1…999 с; получено ${formatValue(period)}`
+            );
+        }
+    }
+
+    // --- Task 4 (C1/C3): лимиты полей, из которых считается план ------------
+
+    // Декремент: 100 % — логарифм нуля в формуле усреднения (0-секундный этап),
+    // отрицательный — рост скорости вместо снижения.
+    const decrement = settings.decrement;
+    if (decrement !== undefined && decrement !== null) {
+        if (!Number.isFinite(decrement) || decrement < 0 || decrement >= 100) {
+            push(
+                ISSUE_CODES.DECREMENT_RANGE,
+                'ssvcSettings.decrement',
+                `Декремент должен быть числом 0…<100 %; получено ${formatValue(decrement)}`
+            );
+        }
+    }
+
+    // Task 7/T4: formula_start_temp — контракт SSVC 84…100 °C. Проверяется
+    // только при formula=1 и явно заданном (ненулевом) значении: 0/отсутствие —
+    // «не задано», прошивка клампит 0 к 84 °C, поэтому модель ассюмирует 84 °C
+    // и предупреждает (FORMULA_START_ASSUMED), а не падает. В «Авто 92+»
+    // (formula=2) начало формулы фиксировано на 92 °C, сохранённое значение поля
+    // не участвует — его диапазон не проверяем (иначе 50/120 дают ложный
+    // FORMULA_START_RANGE и feasible=false).
+    // Значение вне диапазона при formula=1 firmware клампит молча — не повторяем.
+    const formula = settings.formula;
+    const formulaEnabled = Number.isFinite(formula) && formula > 0;
+    const formulaUsesStartTemp = formulaEnabled && formula !== 2;
+    const formulaStartTemp = settings.formula_start_temp;
+    if (
+        formulaUsesStartTemp &&
+        formulaStartTemp !== undefined &&
+        formulaStartTemp !== null &&
+        formulaStartTemp !== 0 &&
+        (!Number.isFinite(formulaStartTemp) ||
+            formulaStartTemp < FORMULA_START_TEMP_MIN ||
+            formulaStartTemp > FORMULA_START_TEMP_MAX)
+    ) {
+        push(
+            ISSUE_CODES.FORMULA_START_RANGE,
+            'ssvcSettings.formula_start_temp',
+            `Начальная температура формулы должна быть числом ${FORMULA_START_TEMP_MIN}…${FORMULA_START_TEMP_MAX} °C; ` +
+                `получено ${formatValue(formulaStartTemp)}`
+        );
+    }
+
+    // heads_final — время открытия клапана внутри периода голов. Значение
+    // больше периода или OPEN_MAX устройство исполнить не может; отрицательное
+    // и нулевое означают «снижение выключено» (совместимость со старыми профилями).
+    const headsFinal = settings.heads_final;
+    if (headsFinal !== undefined && headsFinal !== null) {
+        if (!Number.isFinite(headsFinal)) {
+            push(
+                ISSUE_CODES.HEADS_FINAL_RANGE,
+                'ssvcSettings.heads_final',
+                `Открытие голов при снижении (heads_final) должно быть конечным числом, с; получено ${formatValue(headsFinal)}`
+            );
+        }
+        else if (headsFinal > 0) {
+            const headsPeriod = getStagePeriod(settings, 'heads');
+            if (headsFinal > OPEN_MAX) {
+                push(
+                    ISSUE_CODES.HEADS_FINAL_RANGE,
+                    'ssvcSettings.heads_final',
+                    `Открытие голов при снижении (heads_final) не может превышать ${OPEN_MAX} с; ` +
+                        `получено ${formatValue(headsFinal, 1)}`
+                );
+            }
+            else if (isValidPeriod(headsPeriod) && headsFinal >= headsPeriod) {
+                // Документация SSVC: heads_final должен быть меньше периода
+                // голов — иначе «снижение» занимает весь период.
+                push(
+                    ISSUE_CODES.HEADS_FINAL_RANGE,
+                    'ssvcSettings.heads_final',
+                    `Открытие голов при снижении (heads_final) должно быть меньше периода голов ` +
+                        `(${formatValue(headsPeriod)} с); получено ${formatValue(headsFinal, 1)}`
+                );
+            }
+        }
+    }
+
+    // Задержка старта — контракт устройства, даже если модель её пока не считает.
+    const startDelay = settings.start_delay;
+    if (startDelay !== undefined && startDelay !== null) {
+        if (!Number.isFinite(startDelay) || startDelay < 0 || startDelay > START_DELAY_MAX) {
+            push(
+                ISSUE_CODES.START_DELAY_RANGE,
+                'ssvcSettings.start_delay',
+                `Задержка старта должна быть числом 0…${START_DELAY_MAX} с; получено ${formatValue(startDelay)}`
+            );
+        }
+    }
+
+    // Сброс без скорости не может произойти: не превращаем release_timer
+    // в «мёртвые» секунды таймера голов. Это предупреждение, а не ошибка:
+    // остальной план исполним. При `extended_heads=0` сам сброс выключен, и
+    // отдельное предупреждение о нём не нужно (см. EXTENDED_HEADS_DISABLED).
+    const releaseTimer = settings.release_timer;
+    const releaseSpeed = settings.release_speed;
+    if (
+        settings.extended_heads === 1 &&
+        Number.isFinite(releaseTimer) &&
+        releaseTimer > 0 &&
+        !(Number.isFinite(releaseSpeed) && releaseSpeed > 0)
+    ) {
+        issues.push(createIssue(
+            ISSUE_CODES.RELEASE_INCOMPLETE,
+            `Сброс голов (release_timer=${formatValue(releaseTimer)} с) задан без скорости ` +
+                `(release_speed=${formatValue(releaseSpeed)}): сброс не будет выполнен, ` +
+                `и время сброса не добавлено в таймер голов`,
+            { severity: 'warning', field: 'ssvcSettings.release_speed' }
+        ));
+    }
+
+    // Целевые скорости: отрицательное или нечисловое значение нельзя превращать
+    // в отбор — иначе пара/таймер считаются по мусору.
+    for (const stage of SSVC_STAGE_KEYS) {
+        const fraction = asObject(source[stage]);
+        const flow = fraction.targetFlowMlh;
+        if (flow !== undefined && flow !== null && (!Number.isFinite(flow) || flow < 0)) {
+            push(
+                ISSUE_CODES.FLOW_INVALID,
+                `${stage}.targetFlowMlh`,
+                `Целевая скорость стадии ${SSVC_STAGE_LABELS[stage]} должна быть числом ≥ 0 мл/ч; получено ${formatValue(flow)}`
+            );
+        }
+    }
+
+    // Task 7/T5: целевое ФЧ тела нужно только в режиме «Авто» (нет явной
+    // скорости). Отрицательное/нечисловое ФЧ нельзя молча превращать в 3.5:
+    // это ошибка, а не «значение по умолчанию».
+    const heartsFraction = asObject(source.hearts);
+    const manualHeartsFlow = heartsFraction.targetFlowMlh;
+    const heartsAuto = !(Number.isFinite(manualHeartsFlow) && manualHeartsFlow > 0);
+    if (heartsFraction.enabled && heartsAuto) {
+        const targetR = heartsFraction.targetRefluxRatio;
+        if (
+            targetR !== undefined &&
+            targetR !== null &&
+            (!Number.isFinite(targetR) || targetR <= 0)
+        ) {
+            push(
+                ISSUE_CODES.HEARTS_TARGET_R_RANGE,
+                'hearts.targetRefluxRatio',
+                `Целевое ФЧ тела для режима «Авто» должно быть числом > 0; получено ${formatValue(targetR)}`
+            );
+        }
+    }
+
+    // Крепость хвостов (Task 6/D4): новый вход модели. Проверяется только у
+    // ВКЛЮЧЁННОЙ стадии — как клапаны (C2): выключенная стадия не отбирает, и
+    // невалидное неиспользуемое поле не должно делать план невыполнимым.
+    // 0/отрицательное/нечисловое значение нельзя превращать в объём продукта
+    // (деление на 0 → Infinity), больше 100 % об. — не объёмная доля. Поле может
+    // отсутствовать (старые профили): тогда модель берёт default 45 % или
+    // `tails_temp`.
+    if (asObject(source.tails).enabled) {
+        const tailsStrength = asObject(source.tails).strengthPct;
+        if (
+            tailsStrength !== undefined &&
+            tailsStrength !== null &&
+            (!Number.isFinite(tailsStrength) || tailsStrength <= 0 || tailsStrength > 100)
+        ) {
+            push(
+                ISSUE_CODES.TAILS_STRENGTH_RANGE,
+                'tails.strengthPct',
+                `Крепость хвостов должна быть числом больше 0 и не больше 100 % об.; получено ${formatValue(tailsStrength)}`
+            );
+        }
+    }
+
+    return issues;
+}
+
+/**
+ * Рекурсивно заменяет нечисловые значения (Infinity/NaN) на 0, возвращая копию.
+ *
+ * Модель обещает, что `JSON.stringify(result)` не содержит Infinity/NaN:
+ * иначе `JSON.stringify` молча превращает их в `null` и ломает payload.
+ * Исходный объект не мутируется.
+ *
+ * @param {unknown} value Значение результата.
+ * @param {(path: string, value: number) => void} [onInvalid] Колбэк для каждой замены.
+ * @param {string} [path] Путь до значения для сообщения.
+ */
+export function sanitizeFiniteNumbers(value, onInvalid, path = '') {
+    if (typeof value === 'number') {
+        if (Number.isFinite(value)) {
+            return value;
+        }
+        if (onInvalid) {
+            onInvalid(path, value);
+        }
+        return 0;
+    }
+    if (Array.isArray(value)) {
+        return value.map((item, index) => sanitizeFiniteNumbers(item, onInvalid, `${path}[${index}]`));
+    }
+    if (value !== null && typeof value === 'object') {
+        const prototype = Object.getPrototypeOf(value);
+        if (prototype !== Object.prototype && prototype !== null) {
+            return value;
+        }
+        const result = {};
+        for (const [key, item] of Object.entries(value)) {
+            result[key] = sanitizeFiniteNumbers(item, onInvalid, path ? `${path}.${key}` : key);
+        }
+        return result;
+    }
+    return value;
+}

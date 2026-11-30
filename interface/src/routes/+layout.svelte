@@ -14,7 +14,7 @@
 	import { notifications } from '$lib/components/toasts/notifications';
 	import { fade } from 'svelte/transition';
 	import '../app.css';
-	import '../normalize.css'
+	import '../normalize.css';
 	import Menu from './menu.svelte';
 	import Statusbar from './statusbar.svelte';
 	import Login from './login.svelte';
@@ -141,7 +141,6 @@
 	};
 
 	let menuOpen = $state(false);
-
 </script>
 
 <svelte:head>
@@ -193,8 +192,7 @@
 <Toast />
 
 <style lang="scss">
-	@use "$lib/styles/base/mixins" as m;
-	@use "$lib/styles/base/variables" as v;
+	@use '$lib/styles/base/variables' as v;
 
 	/* Мобильный drawer-overlay: без backdrop-blur — меньше артефактов при смене маршрута */
 	:global(.oc-drawer-overlay) {
@@ -273,24 +271,25 @@
 		display: flex;
 		gap: 0.5rem;
 		align-items: center;
-		flex-wrap: wrap;
+		flex-wrap: nowrap;
 	}
 
 	:global(.value-item) {
 		display: flex;
 		align-items: baseline;
 		gap: 0.25rem;
+		white-space: nowrap;
 	}
 
 	:global(.value-text) {
 		font: inherit;
-		@include m.dark-theme-color;
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
 	}
 
 	:global(.value-unit) {
-		font-size: 0.875rem;
-		opacity: 0.75;
-		@include m.dark-theme-color;
+		font-size: 0.8125rem;
+		opacity: 0.65;
 	}
 
 	:global(.edit-button) {
@@ -299,14 +298,22 @@
 		cursor: pointer;
 		font: inherit;
 		flex-shrink: 0;
-		color: var(--blue-500);
-		padding: 0.25rem;
-		border-radius: calc(var(--border-radius) / 4);
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
+		padding: 0.3rem;
+		border-radius: calc(var(--border-radius) / 2);
 		transition: var(--transition);
-		@include m.dark-theme-color;
 	}
 	:global(.edit-button:hover) {
-		color: var(--blue-600);
+		color: var(--color-base-content);
+		background-color: color-mix(in oklab, var(--color-base-content) 8%, transparent);
+	}
+	:global(.edit-button:focus-visible) {
+		color: var(--color-base-content);
+		outline: 2px solid var(--color-primary);
+		outline-offset: 1px;
 	}
 
 	/* ===== Поля ввода и лейблы (shared) — семантика DaisyUI ===== */
@@ -316,9 +323,7 @@
 		cursor: pointer;
 	}
 
-	:global(.input-field),
-	:global(.input-cell),
-	:global(.time-input) {
+	:global(.input-field) {
 		width: 100%;
 		padding: 0.5rem 0.75rem;
 		font-size: 0.875rem;
@@ -330,17 +335,11 @@
 		background-color: var(--color-base-300);
 		color: var(--color-base-content);
 	}
-	:global([data-theme='business']) {
-		:global(.input-field),
-		:global(.input-cell),
-		:global(.time-input) {
-			background-color: var(--dark-step-inactive-bg, #5a6575);
-			border-color: var(--dark-border-color, #4a5568);
-		}
+	:global([data-theme='business']) :global(.input-field) {
+		background-color: var(--dark-step-inactive-bg, #5a6575);
+		border-color: var(--dark-border-color, #4a5568);
 	}
-	:global(.input-field:focus),
-	:global(.input-cell:focus),
-	:global(.time-input:focus) {
+	:global(.input-field:focus) {
 		border-color: var(--color-primary);
 		box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 20%, transparent);
 	}
@@ -353,20 +352,5 @@
 	:global(.input-wrapper .btn) {
 		padding: 0.5rem;
 		font-size: 1.125rem;
-	}
-
-	:global(.modal-actions) {
-		display: flex;
-		justify-content: flex-end;
-		gap: 0.75rem;
-		margin-top: 1.5rem;
-	}
-
-	:global(.info-text) {
-		font-size: 0.8rem;
-		color: var(--red-300);
-		margin-top: 0.25rem;
-		text-align: center;
-		@include m.dark-theme-color;
 	}
 </style>

@@ -1,6 +1,8 @@
 import type { PageLoad } from './$types';
 
-// No special data needed; keep for type completeness
+/** `title` выводит статусбар: без него там остаётся имя приложения. */
 export const load = (async () => {
-	return {};
+	return {
+		title: 'Система'
+	};
 }) satisfies PageLoad;

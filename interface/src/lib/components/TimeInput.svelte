@@ -1,11 +1,20 @@
 <script lang="ts">
+	/**
+	 * Поле времени `ЧЧ:ММ:СС` со степперами. Значение — секунды.
+	 *
+	 * Границы берутся из `$lib/utils/apiLimits`: для `heads_timer` /
+	 * `late_heads_timer` это 0…86400 с шагом 300, для `start_delay` — 0…18000.
+	 */
+	import NumberFieldShell from '$lib/components/ui/NumberFieldShell.svelte';
+
 	let {
 		value = $bindable(),
 		step = 1,
 		min = 0,
-		max = 86399 // 23:59:59 in seconds
+		max = 86400
 	} = $props<{
-		value: number; // value in seconds
+		/** Значение в секундах. */
+		value: number;
 		step?: number;
 		min?: number;
 		max?: number;
@@ -22,106 +31,49 @@
 
 	function parseTime(timeStr: string): number {
 		const parts = timeStr.split(':').map(Number);
-		if (parts.length === 3 && parts.every(p => !isNaN(p))) {
+		if (parts.length === 3 && parts.every((part) => !isNaN(part))) {
 			return parts[0] * 3600 + parts[1] * 60 + parts[2];
 		}
-		return value; // return current value if parsing fails
+		return value;
 	}
 
 	function handleInput(event: Event) {
 		const target = event.target as HTMLInputElement;
-		const parsedValue = parseTime(target.value);
-		if (parsedValue >= min && parsedValue <= max) {
-			value = parsedValue;
+		const parsed = parseTime(target.value);
+		if (parsed >= min && parsed <= max) {
+			value = parsed;
 		} else {
-			// Reset input to last valid value if out of bounds
+			// Возврат к последнему допустимому значению, а не к «пусто».
 			target.value = formattedTime;
 		}
 	}
 
 	function increment() {
-		const newValue = value + step;
-		if (newValue <= max) {
-			value = newValue;
-		}
+		const next = value + step;
+		if (next <= max) value = next;
 	}
 
 	function decrement() {
-		const newValue = value - step;
-		if (newValue >= min) {
-			value = newValue;
-		}
+		const next = value - step;
+		if (next >= min) value = next;
 	}
 </script>
 
-<div class="number-input-wrapper">
-	<button class="control-button" onclick={decrement}>-</button>
-	<div class="input-unit-container">
-		<input
-			type="text"
-			bind:value={formattedTime}
-			onchange={handleInput}
-			class="input-field"
-			placeholder="HH:MM:SS"
-		/>
-	</div>
-	<button class="control-button" onclick={increment}>+</button>
-</div>
+<NumberFieldShell onIncrement={increment} onDecrement={decrement}>
+	<input
+		type="text"
+		bind:value={formattedTime}
+		onchange={handleInput}
+		class="input-field"
+		placeholder="ЧЧ:ММ:СС"
+		inputmode="numeric"
+	/>
+</NumberFieldShell>
 
 <style>
-	.number-input-wrapper {
-		display: flex;
-		align-items: center;
-		gap: 4px;
-		width: 100%;
-		max-width: 180px;
-		margin: 0 auto;
-	}
-
-	.input-unit-container {
-		display: flex;
-		align-items: center;
-		flex-grow: 1;
-		border: 1px solid var(--border-color);
-		border-radius: 4px;
-		background-color: var(--input-bg);
-		height: 36px;
-		overflow: hidden;
-	}
-
+	/* Моноширинный шрифт держит разряды времени на месте при инкременте. */
 	.input-field {
-		flex-grow: 1;
-		min-width: 0;
-		width: 100%;
-		height: 100%;
-		box-sizing: border-box;
-		border: none;
-		background: transparent;
-		color: var(--text-color);
-		text-align: center;
-		padding: 0 8px;
-		font-size: 16px;
-		font-family: monospace; /* Helps with character spacing */
-	}
-
-	.control-button {
-		width: 36px;
-		height: 36px;
-		border: 1px solid var(--border-color);
-		background-color: var(--secondary-bg);
-		border-radius: 4px;
-		font-size: 20px;
-		font-weight: bold;
-		color: var(--text-color);
-		cursor: pointer;
-		flex-shrink: 0;
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		line-height: 1;
-	}
-
-	.control-button:hover {
-		background-color: var(--hover-bg);
+		font-family: monospace;
+		font-variant-numeric: tabular-nums;
 	}
 </style>

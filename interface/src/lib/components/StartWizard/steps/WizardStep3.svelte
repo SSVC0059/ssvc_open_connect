@@ -1,136 +1,135 @@
 <script lang="ts">
+	/**
+	 * Шаг «Головы»: стабилизация, таймер этапа, клапан голов и сброс.
+	 *
+	 * Клапан описан строками «подпись — значение» вместо прежней таблицы:
+	 * три колонки с NumberInput не помещаются в модалку на телефоне, а
+	 * таблица при этом получала горизонтальный скролл.
+	 */
 	import type { SsvcSettings } from '$lib/types/ssvc';
 	import { getSamplingRate } from '$lib/components/StartWizard/wizardLogic';
 	import NumberInput from '$lib/components/NumberInput.svelte';
 	import TimeInput from '$lib/components/TimeInput.svelte';
+	import SettingRow from '$lib/components/SsvcSettings/SettingRow.svelte';
+	import SectionHeading from '$lib/components/ui/SectionHeading.svelte';
+	import { formatFlow } from '$lib/utils/formatters';
+	import { API_LIMITS, SPEED_OPEN, SPEED_PERIOD } from '$lib/utils/apiLimits';
 
-	let { settings = $bindable() } = $props<{
+	let {
+		settings = $bindable(),
+		/**
+		 * «Сброс и снижение» есть только у прошивки с подголовниками
+		 * (`is_support_release` в `/rest/oc/info`). У ветки с хвостами этих
+		 * полей нет — контроллер ответит ошибкой на SET.
+		 */
+		releaseSupported = false
+	} = $props<{
 		settings: SsvcSettings;
+		releaseSupported?: boolean;
 	}>();
-
-
 </script>
 
-<div class="settings-block">
-	<h2 class="settings-title">Настройка отбора голов</h2>
-	<div class="settings-group">
-		<div class="settings-item">
-			<label class="input-label" for="startDelay">
-				Время стабилизации, сек
-			</label>
-			<TimeInput
-				bind:value={settings.start_delay}
-				min={0}
-				max={18000}
-			/>
-		</div>
+<div class="flex min-w-0 flex-col gap-5">
+	<SectionHeading level={3}>Настройка отбора голов</SectionHeading>
 
-		<!-- Heads Timer (HH:MM) -->
-		<div class="settings-item">
-			<label class="input-label" for="headsTimer">
-				Таймер голов
-			</label>
-			<TimeInput
-				bind:value={settings.heads_timer}
-				step={300}
-				min={0}
-				max={86399}
-			/>
-		</div>
-
-		<label class="valve-table-title" for="heads">
-			Настройки клапана голов
-		</label>
-		<div class="settings-item">
-			<table class="valve-table">
-				<thead>
-				<tr>
-					<th>Открытие</th>
-					<th>Период</th>
-					<th>Скорость мл/ч</th>
-				</tr>
-				</thead>
-				<tbody>
-				<tr>
-					<td data-label="Открытие">
-						<NumberInput
-							step={0.1}
-							min={0}
-							bind:value={settings.heads[0]}
-							unit="сек"
-						/>
-					</td>
-					<td data-label="Период">
-						<NumberInput
-							step={1}
-							min={0}
-							bind:value={settings.heads[1]}
-							unit="сек"
-						/>
-					</td>
-					<td data-label="Скорость мл/ч">
-						<input
-							type="text"
-							readonly
-							class="input-readonly"
-							value={getSamplingRate(settings.heads[0], settings.heads[1], settings).toFixed(1)}
-						/>
-					</td>
-				</tr>
-				</tbody>
-			</table>
-		</div>
-		<div class="valve-info">
-			<p><strong>Пропускная способность клапана:</strong> {settings.valve_bw?.[0]} мл/час</p>
-		</div>
-
-		<div class="settings-item">
-			<label class="input-label" for="heads_final">
-				Снижение, сек
-			</label>
-			<NumberInput
-				bind:value={settings.heads_final}
-				max={settings.heads[0]}
-				min={0}
-				step={0.1}
-				unit="сек"
-			/>
-		</div>
-
-		<label class="valve-table-title" for="heads">
-			Сброс
-		</label>
-		<div class="settings-item">
-			<table class="valve-table">
-				<thead>
-				<tr>
-					<th>Скорость сброса</th>
-					<th>Время сброса</th>
-				</tr>
-				</thead>
-				<tbody>
-				<tr>
-					<td data-label="Скорость сброса">
-						<NumberInput
-							step={0.1}
-							min={0}
-							max={99.9}
-							bind:value={settings.release_speed}
-							unit="сек"
-						/>
-					</td>
-					<td data-label="Время сброса">
-						<NumberInput
-							step={1}
-							min={0}
-							bind:value={settings.release_timer}
-							unit="сек"
-						/>
-					</td>
-				</tr>
-				</tbody>
-			</table>
-		</div>
+	<div class="flex flex-col">
+		<!--
+			Отложенный пуск (start_delay) правится в шаге «Тело»: это одно поле
+			API, и два поля с одним `field` перетирали друг друга.
+		-->
+		<SettingRow label="Таймер голов" field="heads_timer">
+			<div id="headsTimer">
+				<TimeInput
+					bind:value={settings.heads_timer}
+					step={API_LIMITS.heads_timer.step}
+					min={API_LIMITS.heads_timer.min}
+					max={API_LIMITS.heads_timer.max}
+				/>
+			</div>
+		</SettingRow>
 	</div>
-</div>
 
+	<div class="flex flex-col gap-1">
+		<h4 class="text-base-content/50 text-xs font-semibold tracking-wide uppercase">
+			Настройки клапана голов
+		</h4>
+		<div class="flex flex-col">
+			<SettingRow label="Открытие">
+				<NumberInput
+					step={SPEED_OPEN.step}
+					min={SPEED_OPEN.min}
+					max={SPEED_OPEN.max}
+					bind:value={settings.heads[0]}
+					unit="сек"
+				/>
+			</SettingRow>
+
+			<SettingRow label="Период">
+				<NumberInput
+					step={SPEED_PERIOD.step}
+					min={SPEED_PERIOD.min}
+					max={SPEED_PERIOD.max}
+					bind:value={settings.heads[1]}
+					unit="сек"
+				/>
+			</SettingRow>
+
+			<!-- Скорость рассчитывается из открытия и периода — только показываем. -->
+			<SettingRow label="Скорость">
+				<span class="text-sm font-semibold tabular-nums">
+					{getSamplingRate(settings.heads[0], settings.heads[1], settings)
+						.toFixed(1)
+						.replace('.', ',')} мл/ч
+				</span>
+			</SettingRow>
+		</div>
+		<p class="text-base-content/60 text-xs leading-snug">
+			Пропускная способность клапана: {formatFlow(settings.valve_bw?.[0] ?? 0)}
+		</p>
+	</div>
+
+	{#if releaseSupported}
+		<div class="flex flex-col">
+			<SettingRow label="Снижение, сек" field="heads_final">
+				<div id="heads_final">
+					<NumberInput
+						bind:value={settings.heads_final}
+						min={API_LIMITS.heads_final.min}
+						max={Math.min(API_LIMITS.heads_final.max, settings.heads[1])}
+						step={API_LIMITS.heads_final.step}
+						unit="сек"
+						title="API 1.10: не больше периода этапа голов"
+					/>
+				</div>
+			</SettingRow>
+		</div>
+
+		<div class="flex flex-col gap-1">
+			<h4 class="text-base-content/50 text-xs font-semibold tracking-wide uppercase">
+				Сброс и снижение
+			</h4>
+			<div class="flex flex-col">
+				<SettingRow label="Скорость сброса" field="release_speed">
+					<NumberInput
+						step={API_LIMITS.release_speed.step}
+						min={API_LIMITS.release_speed.min}
+						max={API_LIMITS.release_speed.max}
+						bind:value={settings.release_speed}
+						unit="сек"
+					/>
+				</SettingRow>
+
+				<SettingRow label="Время сброса" field="release_timer">
+					<NumberInput
+						step={API_LIMITS.release_timer.step}
+						min={API_LIMITS.release_timer.min}
+						max={API_LIMITS.release_timer.max}
+						bind:value={settings.release_timer}
+						unit="сек"
+						title="API 1.10: время сброса до 1200 с"
+					/>
+				</SettingRow>
+			</div>
+		</div>
+	{/if}
+</div>

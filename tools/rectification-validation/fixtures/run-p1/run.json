@@ -1,0 +1,7 @@
+{
+  "run_id": "p1-fixture",
+  "date": "2026-11-20",
+  "operator": "fixture",
+  "stageMap": { "1": "heads", "2": "late_heads", "3": "hearts", "4": "tails" },
+  "notes": "Синтетический прогон для проверки инструмента; не является приёмкой Task 16 и не подтверждает D1/D2/D4."
+}

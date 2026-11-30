@@ -1,26 +1,13 @@
 <script lang="ts">
-	import type { PageData } from './$types';
-	import UploadFirmware from './UploadFirmware.svelte';
-	import GithubFirmwareManager from './GithubFirmwareManager.svelte';
-	import { user } from '$lib/stores/user';
-	import { page } from '$app/state';
+	import SystemUpdateTab from '../SystemUpdateTab.svelte';
 
-	interface Props {
-		data: PageData;
-	}
-
-	let { data }: Props = $props();
+	/**
+	 * Адрес `/system/update` оставлен рабочим для старых ссылок: он показывает
+	 * ту же вкладку, что `/system?tab=update`. Условия видимости (админ и
+	 * признаки прошивки) проверяет сам компонент вкладки.
+	 */
 </script>
 
-<div
-	class="mx-0 my-1 flex flex-col space-y-4
-     sm:mx-8 sm:my-8"
->
-	{#if page.data.features.download_firmware && (!page.data.features.security || $user.admin)}
-		<GithubFirmwareManager />
-	{/if}
-
-	{#if page.data.features.upload_firmware && (!page.data.features.security || $user.admin)}
-		<UploadFirmware />
-	{/if}
+<div class="mx-0 my-1 flex min-w-0 flex-col px-3 py-2 sm:mx-8 sm:my-4 sm:px-0">
+	<SystemUpdateTab />
 </div>

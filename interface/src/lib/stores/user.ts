@@ -42,7 +42,6 @@ function createStore() {
 			localStorage.setItem('user', JSON.stringify(userdata));
 		},
 		invalidate: () => {
-			console.log('Log out user');
 			set(empty);
 			// remove localStorage "user"
 			localStorage.removeItem('user');

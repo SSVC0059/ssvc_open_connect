@@ -1,179 +1,87 @@
 <script lang="ts">
-import EditNumbersModal from '$lib/components/SsvcSettings/EditNumbersModal.svelte';
+	/**
+	 * Вкладка «Параметры отбора»: время открытия клапана и период ШИМ по этапам.
+	 *
+	 * Каждый этап — отдельное поле API (`heads`, `late_heads`, `hearts`, `tails`)
+	 * со своей парой `[время открытия, период]`, поэтому у каждого этапа своя
+	 * кнопка правки: это четыре независимых `PUT /rest/settings`, и одна общая
+	 * модалка отправила бы лишние три поля.
+	 *
+	 * Разметка как в остальных переведённых вкладках: заголовок этапа, строки
+	 * `SettingRow` — подпись слева, значение справа.
+	 */
+	import EditNumbersModal from '$lib/components/SsvcSettings/EditNumbersModal.svelte';
+	import SettingRow from '$lib/components/SsvcSettings/SettingRow.svelte';
+	import type { SsvcSettings, SsvcTuple } from '$lib/types/ssvc';
+	import Pencil from '~icons/tabler/pencil';
+	import { formatRuNumber } from '$lib/utils/formatters';
 
-import type { SsvcSettings } from '$lib/types/ssvc';
-import Pencil from '~icons/tabler/pencil';
+	const { settings, onSave } = $props<{
+		settings: SsvcSettings;
+		onSave: (field: string, value: any) => void;
+	}>();
 
-const { settings, onSave } = $props<{
-	settings: SsvcSettings;
-	onSave: (field: string, value: any) => void;
-}>();
+	type StageField = 'heads' | 'late_heads' | 'hearts' | 'tails';
 
 </script>
 
+{#snippet stage(field: StageField, title: string, tuple: SsvcTuple)}
+	<section class="flex min-w-0 flex-col" data-setting={field}>
+		<header class="border-base-content/10 flex items-center justify-between gap-3 border-b pb-2">
+			<h3 class="text-base font-semibold">{title}</h3>
+			<EditNumbersModal
+				showValue={false}
+				formatValue={formatRuNumber}
+				onSave={(newValues) => onSave(field, [newValues[0].value, newValues[1].value])}
+				values={[
+					{
+						name: 'Время открытия клапана',
+						value: tuple[0],
+						unit: 'сек',
+						step: 0.1,
+						precision: 1,
+						min: 0,
+						max: 99.9
+					},
+					{
+						name: 'Периодичность',
+						value: tuple[1],
+						unit: 'сек',
+						min: 0,
+						max: 999
+					}
+				]}
+			>
+				<Pencil class="size-4" />
+			</EditNumbersModal>
+		</header>
+
+		<SettingRow label="Время открытия клапана">
+			<span class="text-sm font-semibold tabular-nums">{formatRuNumber(tuple[0])} сек</span>
+		</SettingRow>
+		<SettingRow label="Периодичность">
+			<span class="text-sm font-semibold tabular-nums">{formatRuNumber(tuple[1])} сек</span>
+		</SettingRow>
+	</section>
+{/snippet}
+
 {#if settings}
-	<div class="settings-grid">
-		<div class="settings-panel">
-			<div class="settings-section">
-				<div class="settings-item">
-					<h3 class="settings-section-title">Параметры отбора голов</h3>
-					<EditNumbersModal
-						onSave={(newValues) =>
-				onSave('heads', [newValues[0].value, newValues[1].value])}
-						showValue={false}
-						values={[
-								{
-									name: 'Время открытия клапана',
-									value: settings.heads[0],
-									step: 0.1,
-									precision: 1,
-									min: 0,
-									max: 99.9
-								},
-								{
-									name: 'Период',
-									value: settings.heads[1],
-									min: 0,
-									max: 999
-								}
-							]}>
-						<button class="edit_button">
-							<Pencil class="w-10 h-10" />
-						</button>
-					</EditNumbersModal>
-				</div>
+	<div class="flex min-w-0 flex-col gap-5">
+		<p class="text-base-content/60 text-sm">
+			Клапан работает циклами: открыт «время открытия», затем пауза до конца периода. Чем меньше
+			период, тем ровнее поток.
+		</p>
 
-				<div class="settings-item">
-					<span class="input-label">Время открытия клапана</span>
-					<span class="settings-value">{settings.heads[0]} Сек</span>
-				</div>
-				<div class="settings-item">
-					<span class="input-label">Периодичность</span>
-					<span class="settings-value">{settings.heads[1]} Сек</span>
-				</div>
-			</div>
+		{@render stage('heads', 'Параметры отбора голов', settings.heads)}
 
-			{#if settings.late_heads}
-				<div class="settings-section">
-					<div class="settings-item">
-						<h3 class="settings-section-title">Параметры отбора подголовников</h3>
-						<EditNumbersModal
-							onSave={(newValues) =>
-							onSave('late_heads', [newValues[0].value, newValues[1].value])}
-							showValue={false}
-							values={[
-								{
-									name: 'Время открытия клапана',
-									value: settings.late_heads[0],
-									step: 0.1,
-									precision: 1,
-									min: 0,
-									max: 99.9
-								},
-								{
-									name: 'Период',
-									value: settings.late_heads[1],
-									min: 0,
-									max: 999
-								}
-							]}>
-							<button class="edit_button">
-								<Pencil class="w-10 h-10" />
-							</button>
-						</EditNumbersModal>
-					</div>
-					<div class="settings-item">
-						<span class="input-label">Время открытия клапана</span>
-						<span class="settings-value">{settings.late_heads[0]} Сек</span>
-					</div>
-					<div class="settings-item">
-						<span class="input-label">Периодичность</span>
-						<span class="settings-value">{settings.late_heads[1]} Сек</span>
-					</div>
-				</div>
-			{/if}
-			<div class="settings-section">
-				<div class="settings-item">
-					<h3 class="settings-section-title">Параметры отбора тела</h3>
-					<EditNumbersModal
-						onSave={(newValues) =>
-							onSave('hearts', [newValues[0].value, newValues[1].value])}
-						showValue={false}
-						values={[
-								{
-									name: 'Время открытия клапана',
-									value: settings.hearts[0],
-									step: 0.1,
-									precision: 1,
-									min: 0,
-									max: 99.9
-								},
-								{
-									name: 'Период',
-									value: settings.hearts[1],
-									min: 0,
-									max: 999
-								}
-							]}>
-						<button class="edit_button">
-							<Pencil class="w-10 h-10" />
-						</button>
-					</EditNumbersModal>
-				</div>
-				<div class="settings-item">
-					<span class="input-label">Время открытия клапана</span>
-					<span class="settings-value">{settings.hearts[0]} Сек</span>
-				</div>
-				<div class="settings-item">
-					<span class="input-label">Периодичность</span>
-					<span class="settings-value">{settings.hearts[1]} Сек</span>
-				</div>
-			</div>
-			{#if settings.tails}
-				<div class="settings-section">
-					<div class="settings-item">
-						<h3 class="settings-section-title">Параметры отбора хвостов</h3>
-						<EditNumbersModal
-							onSave={(newValues) =>
-							onSave('tails', [newValues[0].value, newValues[1].value])}
-							showValue={false}
-							values={[
-								{
-									name: 'Время открытия клапана',
-									value: settings.tails[0],
-									step: 0.1,
-									precision: 1,
-									min: 0,
-									max: 99.9
-								},
-								{
-									name: 'Период',
-									value: settings.tails[1],
-									min: 0,
-									max: 999
-								}
-							]}>
-							<button class="edit_button">
-								<Pencil class="w-10 h-10" />
-							</button>
-						</EditNumbersModal>
-					</div>
-					<div class="settings-item">
-						<span class="input-label">Время открытия клапана</span>
-						<span class="settings-value">{settings.tails[0]} Сек</span>
-					</div>
-					<div class="settings-item">
-						<span class="input-label">Периодичность</span>
-						<span class="settings-value">{settings.tails[1]} Сек</span>
-					</div>
-				</div>
-			{/if}
-		</div>
+		{#if settings.late_heads}
+			{@render stage('late_heads', 'Параметры отбора подголовников', settings.late_heads)}
+		{/if}
+
+		{@render stage('hearts', 'Параметры отбора тела', settings.hearts)}
+
+		{#if settings.tails}
+			{@render stage('tails', 'Параметры отбора хвостов', settings.tails)}
+		{/if}
 	</div>
 {/if}
-
-<style lang="scss">
-  .settings-grid {
-    grid-template-columns: 1fr
-  }
-</style>

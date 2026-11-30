@@ -2,6 +2,9 @@
  * Тесты компонента «Общие» (GeneralSettings).
  * Проверяют корректность данных, отправляемых через onSave -> updateSetting (REST API).
  * Ожидаемые запросы заданы в generalSettingsExpectedRequests.ts
+ *
+ * Поля разложены по разделам: сначала открываем нужный раздел, затем строку
+ * настройки ищем по `data-setting` (имя поля `PUT /rest/settings`).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/svelte';
@@ -10,30 +13,47 @@ import GeneralSettings from '$lib/components/SsvcSettings/GeneralSettings.svelte
 import { createMockSsvcSettings } from '../../lib/createMockSsvcSettings';
 import { GENERAL_SETTINGS_EXPECTED_REQUESTS } from '../../lib/generalSettingsExpectedRequests';
 
-/** Открыть модалку по подписи поля, нажать «Сохранить». */
+/** Открыть раздел вкладки «Общие» по началу заголовка. */
+async function openSection(name: RegExp) {
+	const sectionButton = screen.getByRole('button', { name });
+	await userEvent.setup().click(sectionButton);
+}
+
+/** Строка настройки по её полю; внутри — кнопка правки модалки. */
+function settingRow(field: string): HTMLElement {
+	const row = document.querySelector<HTMLElement>(`[data-setting="${field}"]`);
+	expect(row).toBeTruthy();
+	return row!;
+}
+
+/** Открыть модалку поля, нажать «Сохранить». */
 async function saveModalByLabel(label: string) {
-	const item = screen.getByText(label).closest('.settings-item');
-	const editBtn = item?.querySelector('button.edit-button');
+	const row = screen.getByText(label).closest('[data-setting]');
+	const editBtn = row?.querySelector('button');
 	expect(editBtn).toBeTruthy();
 	await userEvent.setup().click(editBtn!);
 	await waitFor(() => {
 		expect(screen.getByRole('dialog', { hidden: true })).toBeInTheDocument();
 	});
 	const dialog = screen.getByRole('dialog', { hidden: true });
-	await userEvent.setup().click(within(dialog).getByRole('button', { name: /Сохранить/i, hidden: true }));
+	await userEvent
+		.setup()
+		.click(within(dialog).getByRole('button', { name: /Сохранить/i, hidden: true }));
 }
 
 /** Открыть модалку по подписи, нажать «Отменить». */
 async function cancelModalByLabel(label: string) {
-	const item = screen.getByText(label).closest('.settings-item');
-	const editBtn = item?.querySelector('button.edit-button');
+	const row = screen.getByText(label).closest('[data-setting]');
+	const editBtn = row?.querySelector('button');
 	expect(editBtn).toBeTruthy();
 	await userEvent.setup().click(editBtn!);
 	await waitFor(() => {
 		expect(screen.getByRole('dialog', { hidden: true })).toBeInTheDocument();
 	});
 	const dialog = screen.getByRole('dialog', { hidden: true });
-	await userEvent.setup().click(within(dialog).getByRole('button', { name: /Отменить/i, hidden: true }));
+	await userEvent
+		.setup()
+		.click(within(dialog).getByRole('button', { name: /Отменить/i, hidden: true }));
 }
 
 describe('GeneralSettings (Общие)', () => {
@@ -47,6 +67,7 @@ describe('GeneralSettings (Общие)', () => {
 		const spec = GENERAL_SETTINGS_EXPECTED_REQUESTS.hyst;
 		const settings = createMockSsvcSettings({ hyst: spec.expectedRequestBody as number });
 		render(GeneralSettings, { props: { settings, onSave: mockOnSave } });
+		await openSection(/^Гистерезис и таймеры/);
 		await saveModalByLabel(spec.label);
 		await waitFor(() => {
 			expect(mockOnSave).toHaveBeenCalledWith(spec.field, spec.expectedRequestBody);
@@ -57,6 +78,7 @@ describe('GeneralSettings (Общие)', () => {
 		const spec = GENERAL_SETTINGS_EXPECTED_REQUESTS.decrement;
 		const settings = createMockSsvcSettings({ decrement: spec.expectedRequestBody as number });
 		render(GeneralSettings, { props: { settings, onSave: mockOnSave } });
+		await openSection(/^Гистерезис и таймеры/);
 		await saveModalByLabel(spec.label);
 		await waitFor(() => {
 			expect(mockOnSave).toHaveBeenCalledWith(spec.field, spec.expectedRequestBody);
@@ -67,6 +89,7 @@ describe('GeneralSettings (Общие)', () => {
 		const spec = GENERAL_SETTINGS_EXPECTED_REQUESTS.heads_timer;
 		const settings = createMockSsvcSettings({ heads_timer: spec.expectedRequestBody as number });
 		render(GeneralSettings, { props: { settings, onSave: mockOnSave } });
+		await openSection(/^Гистерезис и таймеры/);
 		await saveModalByLabel(spec.label);
 		await waitFor(() => {
 			expect(mockOnSave).toHaveBeenCalledWith(spec.field, spec.expectedRequestBody);
@@ -77,6 +100,7 @@ describe('GeneralSettings (Общие)', () => {
 		const spec = GENERAL_SETTINGS_EXPECTED_REQUESTS.hearts_timer;
 		const settings = createMockSsvcSettings({ hearts_timer: spec.expectedRequestBody as number });
 		render(GeneralSettings, { props: { settings, onSave: mockOnSave } });
+		await openSection(/^Гистерезис и таймеры/);
 		await saveModalByLabel(spec.label);
 		await waitFor(() => {
 			expect(mockOnSave).toHaveBeenCalledWith(spec.field, spec.expectedRequestBody);
@@ -87,6 +111,7 @@ describe('GeneralSettings (Общие)', () => {
 		const spec = GENERAL_SETTINGS_EXPECTED_REQUESTS.tank_mmhg;
 		const settings = createMockSsvcSettings({ tank_mmhg: spec.expectedRequestBody as number });
 		render(GeneralSettings, { props: { settings, onSave: mockOnSave } });
+		await openSection(/^Системные настройки/);
 		await saveModalByLabel(spec.label);
 		await waitFor(() => {
 			expect(mockOnSave).toHaveBeenCalledWith(spec.field, spec.expectedRequestBody);
@@ -97,6 +122,7 @@ describe('GeneralSettings (Общие)', () => {
 		const spec = GENERAL_SETTINGS_EXPECTED_REQUESTS.tails_temp;
 		const settings = createMockSsvcSettings({ tails_temp: spec.expectedRequestBody as number });
 		render(GeneralSettings, { props: { settings, onSave: mockOnSave } });
+		await openSection(/^Температурные настройки/);
 		await saveModalByLabel(spec.label);
 		await waitFor(() => {
 			expect(mockOnSave).toHaveBeenCalledWith(spec.field, spec.expectedRequestBody);
@@ -107,10 +133,10 @@ describe('GeneralSettings (Общие)', () => {
 		const spec = GENERAL_SETTINGS_EXPECTED_REQUESTS.formula;
 		const settings = createMockSsvcSettings({ formula: 0 });
 		render(GeneralSettings, { props: { settings, onSave: mockOnSave } });
-		const item = screen.getByText(spec.label).closest('.settings-item');
-		const select = item?.querySelector('select');
+		await openSection(/^Температурные настройки/);
+		const select = screen.getByLabelText('Формула');
 		expect(select).toBeTruthy();
-		await userEvent.setup().selectOptions(select!, String(spec.expectedRequestBody));
+		await userEvent.setup().selectOptions(select, String(spec.expectedRequestBody));
 		await waitFor(() => {
 			expect(mockOnSave).toHaveBeenCalledWith(spec.field, spec.expectedRequestBody);
 		});
@@ -118,8 +144,11 @@ describe('GeneralSettings (Общие)', () => {
 
 	it('при сохранении температуры начала формулы вызывает onSave согласно реестру', async () => {
 		const spec = GENERAL_SETTINGS_EXPECTED_REQUESTS.formula_start_temp;
-		const settings = createMockSsvcSettings({ formula_start_temp: spec.expectedRequestBody as number });
+		const settings = createMockSsvcSettings({
+			formula_start_temp: spec.expectedRequestBody as number
+		});
 		render(GeneralSettings, { props: { settings, onSave: mockOnSave } });
+		await openSection(/^Температурные настройки/);
 		await saveModalByLabel(spec.label);
 		await waitFor(() => {
 			expect(mockOnSave).toHaveBeenCalledWith(spec.field, spec.expectedRequestBody);
@@ -134,6 +163,7 @@ describe('GeneralSettings (Общие)', () => {
 			heads_final: 2.5
 		});
 		render(GeneralSettings, { props: { settings, onSave: mockOnSave } });
+		await openSection(/^Сброс и снижение/);
 		await saveModalByLabel(spec.label);
 		await waitFor(() => {
 			expect(mockOnSave).toHaveBeenCalledWith(spec.field, spec.expectedRequestBody);
@@ -148,6 +178,7 @@ describe('GeneralSettings (Общие)', () => {
 			heads_final: 2.5
 		});
 		render(GeneralSettings, { props: { settings, onSave: mockOnSave } });
+		await openSection(/^Сброс и снижение/);
 		await saveModalByLabel(spec.label);
 		await waitFor(() => {
 			expect(mockOnSave).toHaveBeenCalledWith(spec.field, spec.expectedRequestBody);
@@ -162,6 +193,7 @@ describe('GeneralSettings (Общие)', () => {
 			heads_final: spec.expectedRequestBody as number
 		});
 		render(GeneralSettings, { props: { settings, onSave: mockOnSave } });
+		await openSection(/^Сброс и снижение/);
 		await saveModalByLabel(spec.label);
 		await waitFor(() => {
 			expect(mockOnSave).toHaveBeenCalledWith(spec.field, spec.expectedRequestBody);
@@ -172,6 +204,7 @@ describe('GeneralSettings (Общие)', () => {
 		const spec = GENERAL_SETTINGS_EXPECTED_REQUESTS.hyst;
 		const settings = createMockSsvcSettings({ hyst: spec.expectedRequestBody as number });
 		render(GeneralSettings, { props: { settings, onSave: mockOnSave } });
+		await openSection(/^Гистерезис и таймеры/);
 		await cancelModalByLabel(spec.label);
 		expect(mockOnSave).not.toHaveBeenCalled();
 	});
@@ -180,6 +213,7 @@ describe('GeneralSettings (Общие)', () => {
 		const spec = GENERAL_SETTINGS_EXPECTED_REQUESTS.heads_timer;
 		const settings = createMockSsvcSettings({ heads_timer: spec.expectedRequestBody as number });
 		render(GeneralSettings, { props: { settings, onSave: mockOnSave } });
+		await openSection(/^Гистерезис и таймеры/);
 		await cancelModalByLabel(spec.label);
 		expect(mockOnSave).not.toHaveBeenCalled();
 	});
@@ -188,8 +222,8 @@ describe('GeneralSettings (Общие)', () => {
 		const spec = GENERAL_SETTINGS_EXPECTED_REQUESTS.hyst;
 		const settings = createMockSsvcSettings({ hyst: 1 });
 		render(GeneralSettings, { props: { settings, onSave: mockOnSave } });
-		const item = screen.getByText(spec.label).closest('.settings-item');
-		await userEvent.setup().click(item!.querySelector('button.edit-button')!);
+		await openSection(/^Гистерезис и таймеры/);
+		await userEvent.setup().click(settingRow('hyst').querySelector('button')!);
 		await waitFor(() => {
 			expect(screen.getByRole('dialog', { hidden: true })).toBeInTheDocument();
 		});

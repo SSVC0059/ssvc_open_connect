@@ -38,7 +38,7 @@
 		use:focusTrap
 	>
 		<div
-			class="rounded-box bg-base-100 shadow-secondary/30 pointer-events-auto flex min-w-fit max-w-md flex-col justify-between p-4 shadow-lg max-sm:min-w-0 max-sm:w-full"
+			class="rounded-box bg-base-100 shadow-secondary/30 pointer-events-auto flex w-full max-w-md flex-col justify-between p-4 shadow-lg max-sm:max-w-none"
 		>
 			<h2 class="text-base-content text-start text-2xl font-bold max-sm:text-lg">{title}</h2>
 			<div class="divider my-2"></div>
@@ -50,12 +50,17 @@
 					onclick={() => {
 						onCancel();
 						modals.close();
-					}}><labels.cancel.icon class="h-5 w-5 shrink-0" /><span class="text-center">{labels?.cancel.label}</span></button
+					}}
+					><labels.cancel.icon class="h-5 w-5 shrink-0" /><span class="text-center"
+						>{labels?.cancel.label}</span
+					></button
 				>
 				<button
 					class="btn btn-warning text-warning-content inline-flex min-h-11 items-center justify-center gap-2 max-sm:w-full sm:min-h-0"
 					onclick={onConfirm}
-					><SvelteComponent class="h-5 w-5 shrink-0" /><span class="text-center">{labels?.confirm.label}</span></button
+					><SvelteComponent class="h-5 w-5 shrink-0" /><span class="text-center"
+						>{labels?.confirm.label}</span
+					></button
 				>
 			</div>
 		</div>

@@ -13,6 +13,8 @@
 		onCancel?: () => void;
 		save?: any;
 		cancel?: any;
+		/** Начальное значение поля: переименование открывается с текущим именем. */
+		initialValue?: string;
 	}
 
 	const {
@@ -22,10 +24,11 @@
 		onSave,
 		onCancel = () => {},
 		save = { label: 'Сохранить', icon: Check },
-		cancel = { label: 'Отмена', icon: Cancel }
+		cancel = { label: 'Отмена', icon: Cancel },
+		initialValue = ''
 	}: Props = $props();
 
-	let value = $state('');
+	let value = $state(initialValue);
 </script>
 
 {#if isOpen}
@@ -41,7 +44,7 @@
 			<h2 class="text-base-content text-start text-2xl font-bold">{title}</h2>
 			<div class="divider my-2"></div>
 			<p class="text-base-content mb-1 text-start">{@html message}</p>
-			<input type="text" class="input input-bordered w-full" bind:value={value} />
+			<input type="text" class="input input-bordered w-full" bind:value />
 			<div class="divider my-2"></div>
 			<div class="flex justify-end gap-2">
 				<button
@@ -49,16 +52,14 @@
 					onclick={() => {
 						onSave(value);
 						modals.close();
-					}}
-					><save.icon class="mr-2 h-5 w-5" /><span>{save.label}</span></button
+					}}><save.icon class="mr-2 h-5 w-5" /><span>{save.label}</span></button
 				>
 				<button
 					class="btn btn-error text-error-content inline-flex items-center"
 					onclick={() => {
 						onCancel();
 						modals.close();
-					}}
-					><cancel.icon class="mr-2 h-5 w-5" /><span>{cancel.label}</span></button
+					}}><cancel.icon class="mr-2 h-5 w-5" /><span>{cancel.label}</span></button
 				>
 			</div>
 		</div>

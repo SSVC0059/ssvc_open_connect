@@ -1,4 +1,10 @@
 <script lang="ts">
+	/**
+	 * Строка этапа отбора: название, состояние и отобранный объём.
+	 *
+	 * Плоская разметка вместо карточки: этапы идут списком с разделителями,
+	 * активный выделен цветом, завершённый показывает «Этап завершён».
+	 */
 	interface Props {
 		n: string;
 		vo?: number;
@@ -11,103 +17,48 @@
 
 	let { n, vo = 0, o = 0, p = 0, s = 0, f = 0, active = false }: Props = $props();
 
-	const status = $derived(active ? "active" : f > 0 ? "done" : "not-started");
+	const state = $derived(active ? 'active' : f > 0 ? 'done' : 'not-started');
 
 	const tooltipText = $derived(
 		`Параметры клапана\nВремя открытия: ${o} сек\nПериодичность: ${p} сек\nСкорость отбора: ${s} мл/ч\nПропускная способность: ${vo / 100}%`
 	);
 </script>
 
-{#if status !== "not-started"}
-			<div class="valve-content">
-				<div class="valve-title">
-					<p class="valve-name">{n}</p>
-				</div>
+{#if state !== 'not-started'}
+	<div
+		class="border-base-content/10 flex min-w-0 flex-col gap-1 border-b py-2 last:border-b-0"
+		class:text-base-content={state === 'active'}
+	>
+		<div class="flex items-baseline justify-between gap-2">
+			<span class="min-w-0 truncate text-sm font-medium {state === 'active' ? '' : 'opacity-70'}">
+				{n}
+			</span>
 
-				{#if status === "done"}
-					<p class="status-completed">Этап завершен</p>
-				{:else if status === "active"}
-					<div class="active-stage">
-						<div class="tooltip tooltip-left whitespace-pre-line" data-tip={tooltipText}>
-							<span class="valve-value cursor-help">
-								{#if o}
-									{o.toFixed(2)} / {p}
-								{:else}
-									Закрыт
-								{/if}
-							</span>
-						</div>
-					</div>
-				{/if}
+			{#if state === 'active'}
+				<span class="tooltip tooltip-left shrink-0 whitespace-pre-line" data-tip={tooltipText}>
+					<!--
+						Раньше здесь стояло «1,50 / 3» без единиц — это читалось
+						как «1,5 из 3 литров», хотя речь о времени открытия и
+						периоде клапана. Подписываем словом и единицами.
+					-->
+					<span class="badge badge-primary badge-sm cursor-help tabular-nums">
+						{#if o}
+							клапан {o.toFixed(2).replace('.', ',')}/{p} с
+						{:else}
+							клапан закрыт
+						{/if}
+					</span>
+				</span>
+			{:else if f > 0}
+				<span class="text-success shrink-0 text-xs font-medium">завершён</span>
+			{:else}
+				<span class="text-base-content/50 shrink-0 text-xs font-medium">не начат</span>
+			{/if}
+		</div>
 
-				<div class="collected-info">
-					<p>Отобрано:</p>
-					<p class="collected-value">{f ? f : '-'} мл</p>
-				</div>
-			</div>
+		<div class="text-base-content/60 flex items-baseline justify-between gap-2 text-xs">
+			<span>Отобрано</span>
+			<span class="font-semibold tabular-nums">{f ? f : '—'} мл</span>
+		</div>
+	</div>
 {/if}
-
-<style lang="scss">
-  @use "$lib/styles/base/variables" as v;
-  @use "$lib/styles/base/mixins" as *;
-
-  .valve-content {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      padding: 0.5rem;
-      font-family: ui-sans-serif, system-ui, sans-serif;
-
-
-    .valve-title {
-      text-align: center;
-      font-size: 2rem;
-    }
-
-    .valve-name {
-      color: var(--primary-700);
-      @include dark-theme-color;
-    }
-
-    .status-completed {
-      margin-top: 0.25rem;
-      font-weight: 600;
-      color: var(--green-500);
-      text-align: center;
-    }
-
-    .active-stage {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      margin-top: 0.5rem;
-      font-size: 1rem;
-
-      @media (min-width: v.$breakpoint-lg) {
-        font-size: 1.25rem;
-      }
-    }
-
-    .valve-value {
-      background-color: var(--blue-500);
-      color: var(--white);
-      padding: 0.25rem 0.75rem;
-      border-radius: 9999px;
-      box-shadow: 0 1px 3px rgb(0 0 0 / 0.1);
-    }
-
-    .collected-info {
-      display: flex;
-      gap: 0.5rem;
-      margin-top: 0.5rem;
-      @include dark-theme-color;
-
-    }
-
-    .collected-value {
-      font-weight: 700;
-      color: var(--green-500);
-    }
-  }
-
-</style>

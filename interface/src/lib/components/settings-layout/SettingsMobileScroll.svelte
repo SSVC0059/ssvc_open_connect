@@ -15,7 +15,6 @@
 		tabFromUrl,
 		pageTitle,
 		onRefresh,
-		denseGrid = false,
 		/** Карточка вокруг тела секции (как update-card на system/update) */
 		sectionBodyCard = false
 	}: {
@@ -24,14 +23,12 @@
 		tabFromUrl: string | null;
 		pageTitle?: string;
 		onRefresh?: () => void;
-		denseGrid?: boolean;
 		sectionBodyCard?: boolean;
 	} = $props();
 </script>
 
 <div
 	class="settings-page-mobile"
-	class:settings-page-mobile--dense-grid={denseGrid}
 	class:settings-page-mobile--section-cards={sectionBodyCard}
 	data-testid="settings-mobile-scroll"
 >

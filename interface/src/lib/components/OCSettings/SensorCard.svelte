@@ -147,202 +147,196 @@
 		criticalThreshold = thresholds.critical;
 		showCalculator = false;
 	}
+
+	const isTemperature = $derived(sensor.data.type === 'thermal');
+	const isPressure = $derived(sensor.data.type?.toLowerCase() === 'pressure');
+	const unit = $derived(sensor.data?.u ?? '');
+	const valuePercent = $derived(
+		isTemperature
+			? calculateTempPercentage(sensor.data?.v ?? 0)
+			: isPressure
+				? calculatePressurePercentage(sensor.data?.v ?? 0)
+				: 0
+	);
 </script>
 
 {#if sensor}
-	<div class="sensor-card">
+	<div class="border-base-content/10 flex min-w-0 flex-col gap-3 rounded-xl border p-3">
 		{#if error}
-			<div class="error-message text-red-500 p-2 my-2 border border-red-500 rounded">{error}</div>
+			<p class="text-error text-xs">{error}</p>
 		{/if}
 
-		<div class="sensor-header">
-			<div class="sensor-address">
-				<span class="sensor-span">Адрес:</span>
-				<span class="sensor-value font-mono" title={sensor.address}>{sensor.address}</span>
+		<div class="flex flex-wrap items-start justify-between gap-2">
+			<div class="min-w-0">
+				<p class="text-base-content/60 text-xs">Адрес</p>
+				<p class="truncate font-mono text-xs" title={sensor.address}>{sensor.address}</p>
 			</div>
-		<div class="sensor-temperature">
-			{#if sensor.data.type === 'thermal'}
-				<span class="sensor-span">Темп.:</span>
-			{:else if sensor.data.type?.toLowerCase() === 'pressure'}
-				<span class="sensor-span">Давление.:</span>
-			{/if}
-
-				<span class="sensor-value"> {sensor.data?.v?.toFixed(2) ?? '--'} {sensor.data?.u ?? ''} </span>
+			<div class="text-right">
+				<p class="text-base-content/60 text-xs">
+					{isTemperature ? 'Температура' : isPressure ? 'Давление' : 'Значение'}
+				</p>
+				<p class="text-lg leading-tight font-semibold">
+					{sensor.data?.v?.toFixed(2) ?? '--'}
+					<span class="text-sm font-medium">{unit}</span>
+				</p>
 			</div>
 		</div>
 
-		{#if sensor.data.type === 'thermal'}
-			<div class="temperature-bar-compact-container">
-				<div class="temperature-bar-compact">
+		{#if isTemperature || isPressure}
+			<div class="space-y-1">
+				<div class="bg-base-content/10 relative h-2 overflow-hidden rounded-full">
 					{#if currentThresholds?.dangerous}
 						<div
-							class="temperature-threshold-marker warning-marker"
-							style={`left: ${calculateTempPercentage(currentThresholds.dangerous)}%`}
-							title={`Предупреждение: ${currentThresholds.dangerous}°C`}
+							class="bg-warning absolute inset-y-0 z-10 w-0.5"
+							style={`left: ${isTemperature ? calculateTempPercentage(currentThresholds.dangerous) : calculatePressurePercentage(currentThresholds.dangerous)}%`}
+							title={`Предупреждение: ${currentThresholds.dangerous} ${unit}`}
 						></div>
 					{/if}
 					{#if currentThresholds?.critical}
 						<div
-							class="temperature-threshold-marker critical-marker"
-							style={`left: ${calculateTempPercentage(currentThresholds.critical)}%`}
-							title={`Критично: ${currentThresholds.critical}°C`}
+							class="bg-error absolute inset-y-0 z-10 w-0.5"
+							style={`left: ${isTemperature ? calculateTempPercentage(currentThresholds.critical) : calculatePressurePercentage(currentThresholds.critical)}%`}
+							title={`Критично: ${currentThresholds.critical} ${unit}`}
 						></div>
 					{/if}
 					<div
-						class="temperature-fill-compact"
-						style={`width: ${calculateTempPercentage(sensor.data?.v ?? 0)}%`}
+						class="bg-primary h-full rounded-full transition-[width]"
+						style={`width: ${valuePercent}%`}
 					></div>
 				</div>
 
-				<div class="temperature-labels-compact">
-					<span>0°C</span>
-					<span>25°C</span>
-					<span>50°C</span>
-					<span>75°C</span>
-					<span>100°C</span>
-				</div>
-			</div>
-		{:else if sensor.data.type === 'pressure'}
-			<div class="temperature-bar-compact-container">
-				<div class="temperature-bar-compact">
-					{#if currentThresholds?.dangerous}
-						<div
-							class="temperature-threshold-marker warning-marker"
-							style={`left: ${calculatePressurePercentage(currentThresholds.dangerous)}%`}
-							title={`Предупреждение: ${currentThresholds.dangerous} ${sensor.data.u}`}
-						></div>
+				<div class="text-base-content/50 flex justify-between text-[0.65rem]">
+					{#if isTemperature}
+						<span>0°C</span>
+						<span>25°C</span>
+						<span>50°C</span>
+						<span>75°C</span>
+						<span>100°C</span>
+					{:else}
+						<span>730 mmHg</span>
+						<span>760 mmHg</span>
+						<span>790 mmHg</span>
 					{/if}
-					{#if currentThresholds?.critical}
-						<div
-							class="temperature-threshold-marker critical-marker"
-							style={`left: ${calculatePressurePercentage(currentThresholds.critical)}%`}
-							title={`Критично: ${currentThresholds.critical} ${sensor.data.u}`}
-						></div>
-					{/if}
-					<div
-						class="temperature-fill-compact"
-						style={`width: ${calculatePressurePercentage(sensor.data?.v ?? 0)}%`}
-					></div>
-				</div>
-
-				<div class="temperature-labels-compact">
-					<span>730 mmРс</span>
-					<span>760 mmРс</span>
-					<span>790 mmРс</span>
 				</div>
 			</div>
 		{/if}
 
-		<div class="sensor-controls">
-			{#if editingSensor === sensor.address}
-				<div class="threshold-editor">
-					<div class="input-group">
-						<span class="input-span">Минимум ({sensor.data?.u ?? ''})</span>
-						<div class="input-wrapper">
+		{#if editingSensor === sensor.address}
+			<div class="flex flex-col gap-3">
+				<div class="grid gap-2">
+					<label class="grid gap-1">
+						<span class="text-xs font-medium">Минимум ({unit})</span>
+						<span class="flex items-center gap-1">
 							<input
 								type="number"
 								bind:value={minThreshold}
-								class="input-field"
+								class="input input-bordered input-sm w-full"
 								min="0"
 								step="0.01"
 								max="1000"
 							/>
-							<span class="input-unit">{sensor.data?.u ?? ''}</span>
-						</div>
-					</div>
-					<div class="input-group">
-						<span class="input-span">Порог предупреждения ({sensor.data.u})</span>
-						<div class="input-wrapper">
+							<span class="text-base-content/60 text-xs">{unit}</span>
+						</span>
+					</label>
+					<label class="grid gap-1">
+						<span class="text-xs font-medium">Порог предупреждения ({unit})</span>
+						<span class="flex items-center gap-1">
 							<input
 								type="number"
 								bind:value={dangerousThreshold}
-								class="input-field"
+								class="input input-bordered input-sm w-full"
 								min="0"
 								step="0.01"
 								max="1000"
 							/>
-							<span class="input-unit">{sensor.data.u}</span>
-						</div>
-					</div>
-					<div class="input-group">
-						<span class="input-span">Критический порог ({sensor.data.u})</span>
-						<div class="input-wrapper">
+							<span class="text-base-content/60 text-xs">{unit}</span>
+						</span>
+					</label>
+					<label class="grid gap-1">
+						<span class="text-xs font-medium">Критический порог ({unit})</span>
+						<span class="flex items-center gap-1">
 							<input
 								type="number"
 								bind:value={criticalThreshold}
-								class="input-field"
+								class="input input-bordered input-sm w-full"
 								min="0"
 								step="0.01"
 								max="1000"
 							/>
-							<span class="input-unit">{sensor.data.u}</span>
-						</div>
-					</div>
-					<div class="control-actions">
-						<button
-							onclick={() => saveThresholds(sensor.address)}
-							class="btn btn-primary"
-							disabled={savingThresholds}
-						>
-							{#if savingThresholds}
-								<span class="loading loading-spinner loading-md inline-block shrink-0" aria-hidden="true"></span>
-							{:else}
-								Сохранить
-							{/if}
-						</button>
-						<button
-							onclick={() => (editingSensor = null)}
-							class="btn btn-back"
-							disabled={savingThresholds}
-						>
-							Свернуть
-						</button>
-						{#if sensor.data.type === 'pressure'}
-							<button
-								onclick={() => (showCalculator = true)}
-								class="btn btn-warning"
-								disabled={savingThresholds}
-							>
-								Авторасчет
-							</button>
+							<span class="text-base-content/60 text-xs">{unit}</span>
+						</span>
+					</label>
+				</div>
+				<div class="flex flex-wrap gap-2">
+					<button
+						onclick={() => saveThresholds(sensor.address)}
+						class="btn btn-primary btn-sm"
+						disabled={savingThresholds}
+					>
+						{#if savingThresholds}
+							<span class="loading loading-spinner loading-xs" aria-hidden="true"></span>
+						{:else}
+							Сохранить
 						{/if}
-					</div>
-				</div>
-			{:else}
-				<div class="sensor-actions">
-					<button onclick={() => startEditing(sensor)} class="btn btn-primary"> Пороги </button>
-					<div class="zone-controls-compact">
-						<select
-							class="input-field"
-							value={getSelectedZone(sensor.address)}
-							onchange={(e) => handleZoneChange(sensor.address, e)}
-							disabled={movingSensor === sensor.address}
-						>
-							<option value="">Зона...</option>
-							{#each availableZones as zoneOption}
-								<option value={zoneOption.value} disabled={sensor.zone ? zoneOption.value === sensor.zone : false}>
-									{zoneOption.label}
-								</option>
-							{/each}
-						</select>
+					</button>
+					<button
+						onclick={() => (editingSensor = null)}
+						class="btn btn-ghost btn-sm"
+						disabled={savingThresholds}
+					>
+						Свернуть
+					</button>
+					{#if isPressure}
 						<button
-							onclick={() => moveSensor(sensor.address)}
-							class="btn btn-warning"
-							disabled={movingSensor === sensor.address || !getSelectedZone(sensor.address)}
+							onclick={() => (showCalculator = true)}
+							class="btn btn-warning btn-sm"
+							disabled={savingThresholds}
 						>
-							{#if movingSensor === sensor.address}
-								<span class="loading loading-spinner loading-md inline-block shrink-0" aria-hidden="true"></span>
-							{:else}
-								Переместить
-							{/if}
+							Авторасчёт
 						</button>
-					</div>
+					{/if}
 				</div>
-			{/if}
-		</div>
+			</div>
+		{:else}
+			<div class="flex flex-col gap-2">
+				<button onclick={() => startEditing(sensor)} class="btn btn-primary btn-sm self-start">
+					Пороги
+				</button>
+				<div class="flex items-center gap-2">
+					<select
+						class="select select-bordered select-sm min-w-0 flex-1"
+						value={getSelectedZone(sensor.address)}
+						onchange={(e) => handleZoneChange(sensor.address, e)}
+						disabled={movingSensor === sensor.address}
+						aria-label="Зона датчика {sensor.address}"
+					>
+						<option value="">Зона...</option>
+						{#each availableZones as zoneOption}
+							<option
+								value={zoneOption.value}
+								disabled={sensor.zone ? zoneOption.value === sensor.zone : false}
+							>
+								{zoneOption.label}
+							</option>
+						{/each}
+					</select>
+					<button
+						onclick={() => moveSensor(sensor.address)}
+						class="btn btn-sm"
+						disabled={movingSensor === sensor.address || !getSelectedZone(sensor.address)}
+					>
+						{#if movingSensor === sensor.address}
+							<span class="loading loading-spinner loading-xs" aria-hidden="true"></span>
+						{:else}
+							Переместить
+						{/if}
+					</button>
+				</div>
+			</div>
+		{/if}
 	</div>
 
-	{#if sensor.data.type?.toLowerCase() === 'pressure'}
+	{#if isPressure}
 		<ThresholdCalculatorModal
 			show={showCalculator}
 			currentValue={sensor.data?.v ?? 0}
@@ -351,158 +345,3 @@
 		/>
 	{/if}
 {/if}
-
-<style lang="scss">
-	@use "$lib/styles/base/variables" as v;
-	@use "$lib/styles/base/mixins" as m;
-
-	.sensor-card {
-		padding: 1rem;
-		border-radius: var(--border-radius);
-		margin-bottom: 1rem;
-		border: var(--glass-border);
-	}
-
-	.sensor-header {
-		display: flex;
-		flex-direction: column;
-		gap: 0.75rem;
-		margin-bottom: 1rem;
-
-		@media (min-width: v.$breakpoint-sm) {
-			flex-direction: row;
-			justify-content: space-between;
-			align-items: center;
-		}
-	}
-
-	.sensor-address,
-	.sensor-temperature {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		min-width: 0;
-	}
-
-	.sensor-span {
-		color: var(--primary-600);
-		font-weight: 500;
-		font-size: 0.9rem;
-		flex-shrink: 0;
-	}
-
-	.sensor-value {
-		color: var(--primary-800);
-		font-weight: 600;
-		font-size: 1rem;
-
-		&.font-mono {
-			font-family: monospace;
-			font-style: italic;
-			font-size: 0.9rem;
-		}
-	}
-
-	:global([data-theme='business']) {
-		.sensor-temperature,
-		.sensor-value {
-			color: var(--color-base-content);
-		}
-	}
-
-	.temperature-bar-compact-container {
-		margin: 0.5rem 0;
-	}
-
-	.temperature-bar-compact {
-		height: 0.625rem;
-		background-color: var(--primary-100);
-		border-radius: 9999px;
-		overflow: hidden;
-		position: relative;
-		margin-bottom: 0.25rem;
-	}
-
-	.temperature-fill-compact {
-		height: 100%;
-		background: linear-gradient(90deg, var(--blue-500), var(--red-600));
-		border-radius: 9999px;
-		transition: width 0.3s ease;
-	}
-
-	.temperature-threshold-marker {
-		position: absolute;
-		top: 0;
-		height: 100%;
-		width: 2px;
-		z-index: var(--z-dropdown);
-	}
-
-	.warning-marker {
-		background-color: var(--yellow-500);
-	}
-
-	.critical-marker {
-		background-color: var(--red-500);
-	}
-
-	.temperature-labels-compact {
-		display: flex;
-		justify-content: space-between;
-		font-size: 0.75rem;
-		color: var(--primary-500);
-		overflow: hidden;
-
-		span {
-			white-space: nowrap;
-		}
-	}
-
-	.sensor-controls {
-		margin-top: 1rem;
-	}
-
-	.sensor-actions {
-		display: flex;
-		flex-direction: column;
-		gap: 0.75rem;
-
-		@media (min-width: v.$breakpoint-sm) {
-			flex-direction: row;
-			align-items: stretch;
-		}
-	}
-
-	.zone-controls-compact {
-		display: flex;
-		flex-direction: column;
-		gap: 0.5rem;
-		flex: 1;
-		min-width: 0;
-
-		@media (min-width: v.$breakpoint-sm) {
-			flex-direction: row;
-		}
-
-		:global(.input-field) {
-			flex: 1;
-			min-width: 0;
-		}
-	}
-
-	.threshold-editor {
-		display: flex;
-		flex-direction: column;
-		gap: 1rem;
-	}
-
-	.control-actions {
-		display: flex;
-		gap: 0.5rem;
-
-		:global(.btn) {
-			flex: 1;
-			justify-content: center;
-		}
-	}
-</style>

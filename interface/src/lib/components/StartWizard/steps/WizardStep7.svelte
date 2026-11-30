@@ -1,79 +1,72 @@
 <script lang="ts">
+	/**
+	 * Шаг «Хвосты»: клапан хвостов и температура их завершения.
+	 *
+	 * Клапан — строки «подпись — значение», расчётная скорость справочная.
+	 */
 	import type { SsvcSettings } from '$lib/types/ssvc';
-	import { getSamplingRate, } from '$lib/components/StartWizard/wizardLogic';
+	import { getSamplingRate } from '$lib/components/StartWizard/wizardLogic';
 	import NumberInput from '$lib/components/NumberInput.svelte';
+	import SettingRow from '$lib/components/SsvcSettings/SettingRow.svelte';
+	import SectionHeading from '$lib/components/ui/SectionHeading.svelte';
+	import { API_LIMITS, SPEED_OPEN, SPEED_PERIOD } from '$lib/utils/apiLimits';
 
 	let { settings = $bindable() } = $props<{
 		settings: SsvcSettings;
 	}>();
-
-
 </script>
 
+<div class="flex min-w-0 flex-col gap-5">
+	<SectionHeading level={3}>Настройка отбора хвостов</SectionHeading>
 
-<div class="settings-block">
-	<h2 class="settings-title">Настройка отбора хвостов</h2>
-
-	<div class="valve-card">
-		<label class="valve-table-title" for="heads">
+	<div class="flex flex-col gap-1">
+		<h4 class="text-base-content/50 text-xs font-semibold tracking-wide uppercase">
 			Настройки клапана (время открытия / период)
-		</label>
-		<div class="settings-item">
-			<table class="valve-table">
-				<thead>
-				<tr>
-					<th>Открытие</th>
-					<th>Период</th>
-					<th>Скорость</th>
-				</tr>
-				</thead>
-				<tbody>
-				<tr>
-					<td data-label="Открытие">
-						<NumberInput
-							step={0.1}
-							min={0}
-							bind:value={settings.tails[0]}
-							unit="Сек"
-						/>
-					</td>
-					<td data-label="Период">
-						<NumberInput
-							step={1}
-							min={1}
-							bind:value={settings.tails[1]}
-							unit="Сек"
-						/>
-					</td>
-					<td data-label="Скорость">
-						<input
-							type="text"
-							readonly
-							class="input-readonly"
-							value={getSamplingRate(settings.tails[0], settings.tails[1], settings).toFixed(1)}
-						/>
-					</td>
-				</tr>
-				</tbody>
-			</table>
+		</h4>
+		<div class="flex flex-col">
+			<SettingRow label="Открытие">
+				<NumberInput
+					step={SPEED_OPEN.step}
+					min={SPEED_OPEN.min}
+					max={SPEED_OPEN.max}
+					bind:value={settings.tails[0]}
+					unit="сек"
+				/>
+			</SettingRow>
 
+			<SettingRow label="Период">
+				<NumberInput
+					step={SPEED_PERIOD.step}
+					min={SPEED_PERIOD.min}
+					max={SPEED_PERIOD.max}
+					bind:value={settings.tails[1]}
+					unit="сек"
+				/>
+			</SettingRow>
+
+			<!-- Скорость рассчитывается из открытия и периода — только показываем. -->
+			<SettingRow label="Скорость">
+				<span class="text-sm font-semibold tabular-nums">
+					{getSamplingRate(settings.tails[0], settings.tails[1], settings)
+						.toFixed(1)
+						.replace('.', ',')} мл/ч
+				</span>
+			</SettingRow>
 		</div>
 	</div>
 
-	<div class="settings-item">
-		<label class="input-label" for="tails_temp">
-			Стоп при температуре, °С
-		</label>
-		<NumberInput
-			bind:value={settings.tails_temp}
-			max={50}
-			min={0}
-			step={0.01}
-			unit="°С"
-		/>
+	<div class="flex flex-col">
+		<SettingRow label="Стоп при температуре, °С" field="tails_temp">
+			<div id="tails_temp">
+				<NumberInput
+					bind:value={settings.tails_temp}
+					min={API_LIMITS.tails_temp.min}
+					max={API_LIMITS.tails_temp.max}
+					step={API_LIMITS.tails_temp.step}
+					unit="°С"
+					title="API 1.10: температура завершения хвостов 0…110 °C"
+				/>
+			</div>
+		</SettingRow>
 	</div>
-
 </div>
-
-<style lang="scss">
-</style>

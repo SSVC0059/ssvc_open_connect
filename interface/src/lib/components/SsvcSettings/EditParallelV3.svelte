@@ -65,8 +65,9 @@
 		}
 	}
 
-	// Названия полей для отображения
-	const fieldUnits = ['°С', 'Сек', 'Сек'];
+	// Единицы и подписи полей: подсказка в ячейке и aria-label ввода.
+	const fieldUnits = ['°C', 'сек', 'сек'];
+	const fieldLabels = ['температура', 'открытие', 'период'];
 
 	// Шаги для полей
 	const fieldSteps = [1, 0.1, 1]; // Температура, Время клапана, Периодичность
@@ -74,178 +75,93 @@
 
 {#if isEditing}
 	<Portal>
-		<div class="modal-overlay fade-in"></div>
+		<div class="fixed inset-0 z-50 flex items-center justify-center p-4">
+			<button
+				type="button"
+				class="absolute inset-0 bg-black/40 backdrop-blur-sm"
+				aria-label="Закрыть окно изменения точек"
+				onclick={handleCancel}
+			></button>
 
-		<div
-			role="dialog"
-			class="modal-dialog"
-			transition:fly={{ y: 50 }}
-			use:focusTrap
-		>
 			<div
-				class="modal-content"
+				role="dialog"
+				aria-modal="true"
+				aria-labelledby="edit-parallel-title"
+				class="border-base-content/10 bg-base-100 relative z-10 flex max-h-[calc(100dvh-2rem)] w-full max-w-2xl flex-col gap-3 overflow-y-auto rounded-2xl border p-4 shadow-2xl"
+				transition:fly={{ y: 50, duration: 200 }}
+				use:focusTrap
 			>
-				<h2 class="modal-title">
-					Редактирование точек параллельного отбора
-				</h2>
-				<div class="modal-divider"></div>
-				<div class="modal-body">
-					<div class="compact-points">
-						<div class="points-header">
-							<span class="point-label">Температура</span>
-							<span class="point-label">Время открытия клапана</span>
-							<span class="point-label">Периодичность</span>
-						</div>
-						{#each draftPoints as point, pointIndex (pointIndex)}
-							<div class="point-row">
-								{#each [0, 1, 2] as fieldIndex}
-									<div class="point-value">
-										<div class="point-input">
-											<input
-												type="number"
-												max="1000"
-												value={point[fieldIndex]}
-												oninput={(e) => handlePointChange(pointIndex, fieldIndex, e)}
-												step={fieldSteps[fieldIndex]}
-											/>
-										</div>
-										<div class="point-info" >
-											Шаг: {fieldSteps[fieldIndex]} {fieldUnits[fieldIndex]}
-										</div>
-									</div>
-								{/each}
-							</div>
-						{/each}
-					</div>
+				<div class="min-w-0">
+					<h2 id="edit-parallel-title" class="text-lg font-semibold">Точки параллельного отбора</h2>
+					<p class="text-base-content/60 text-sm">
+						Каждая строка — участок по температуре куба: чем выше температура, тем меньше период.
+					</p>
 				</div>
 
-				<div class="divider my-2"></div>
-				<div class="flex flex-wrap justify-end gap-2">
-					<button
-						class="btn btn-primary inline-flex flex-none items-center"
-						onclick={handleSave}
-					>
-						<Check class="mr-2 h-5 w-5" />
+				<div class="overflow-x-auto">
+					<table class="table table-sm w-full">
+						<thead>
+							<tr>
+								<th scope="col" class="text-base-content/60 font-medium">Температура</th>
+								<th scope="col" class="text-base-content/60 font-medium">Открытие, сек</th>
+								<th scope="col" class="text-base-content/60 font-medium">Период, сек</th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each draftPoints as point, pointIndex (pointIndex)}
+								<tr>
+									{#each [0, 1, 2] as fieldIndex}
+										<td>
+											<label class="input input-sm w-full" class:input-error={false}>
+												<input
+													type="number"
+													max="1000"
+													value={point[fieldIndex]}
+													oninput={(e) => handlePointChange(pointIndex, fieldIndex, e)}
+													step={fieldSteps[fieldIndex]}
+													aria-label="Точка {pointIndex + 1}, {fieldLabels[fieldIndex]}"
+												/>
+												<span class="label">{fieldUnits[fieldIndex]}</span>
+											</label>
+										</td>
+									{/each}
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+
+				<div class="border-base-content/10 flex justify-end gap-2 border-t pt-3">
+					<button class="btn btn-primary btn-sm" onclick={handleSave}>
+						<Check class="size-4" />
 						<span>Сохранить</span>
 					</button>
-					<button
-						class="btn btn-warning text-warning-content inline-flex flex-none items-center"
-						onclick={handleCancel}
-					>
-						<Cancel class="mr-2 h-5 w-5" />
+					<button class="btn btn-ghost btn-sm" onclick={handleCancel}>
+						<Cancel class="size-4" />
 						<span>Отменить</span>
 					</button>
 				</div>
 			</div>
 		</div>
 	</Portal>
-
 {/if}
 
-<div class="flex gap-2 items-center">
-	<!-- Способ 1: Просто оборачиваем children в div с обработчиком -->
+<div class="flex items-center gap-2">
 	{#if children}
-		<button onclick={openModal}>
+		<button
+			class="edit-button"
+			onclick={openModal}
+			aria-label="Изменить точки параллельного отбора"
+		>
 			{@render children()}
 		</button>
 	{:else}
 		<button
-			class="text-blue-500 hover:text-blue-700 flex-shrink-0"
+			class="edit-button"
 			onclick={openModal}
+			aria-label="Изменить точки параллельного отбора"
 		>
-			<Pencil class="w-10 h-10"/>
+			<Pencil class="size-4" />
 		</button>
 	{/if}
 </div>
-
-<style lang="scss">
-	@use "$lib/styles/base/mixins" as m;
-
-	/* ===== ОСНОВНЫЕ СТИЛИ МОДАЛЬНЫХ ОКОН ===== */
-	:global(.modal-overlay) {
-		position: fixed;
-		inset: 0;
-		z-index: var(--z-modal-backdrop);
-		background: color-mix(in srgb, var(--black) 50%, transparent);
-		backdrop-filter: blur(4px);
-
-		&.fade-in {
-			animation: fadeIn 0.2s ease-out;
-		}
-	}
-
-	:global(.modal-dialog) {
-		position: fixed;
-		inset: 0;
-		z-index: var(--z-modal);
-		display: grid;
-		place-items: center;
-		pointer-events: none;
-	}
-
-	:global(.modal-content) {
-		background: var(--white);
-		border-radius: var(--border-radius);
-		box-shadow: var(--glass-shadow);
-		pointer-events: auto;
-		display: flex;
-		flex-direction: column;
-		justify-content: space-between;
-		padding: 1rem;
-		max-height: 100vh;
-		min-width: fit-content;
-		max-width: min(28rem, 90vw);
-		border: var(--glass-border);
-		background: var(--glass-background);
-		backdrop-filter: blur(8px);
-	}
-
-	:global(.modal-title) {
-		color: inherit;
-		text-align: center;
-		font-size: 1.5rem;
-		font-weight: 700;
-		line-height: 2rem;
-		margin: 0;
-	}
-
-	:global(.modal-divider) {
-		height: 1px;
-		background-color: currentColor;
-		opacity: 0.2;
-		margin: 0.5rem 0;
-		border: none;
-	}
-
-	:global(.modal-body) {
-		overflow-y: auto;
-		padding: 1rem;
-		display: flex;
-		flex-direction: column;
-		gap: 1rem;
-
-		scrollbar-width: thin;
-		scrollbar-color: var(--primary-300) transparent;
-
-		&::-webkit-scrollbar {
-			width: 4px;
-		}
-
-		&::-webkit-scrollbar-track {
-			background: transparent;
-		}
-
-		&::-webkit-scrollbar-thumb {
-			background: var(--primary-300);
-			border-radius: 2px;
-		}
-	}
-
-	:global(.modal-actions) {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: flex-end;
-		gap: 0.5rem;
-	}
-
-</style>

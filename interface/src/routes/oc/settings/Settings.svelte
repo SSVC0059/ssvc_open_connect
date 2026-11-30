@@ -1,16 +1,12 @@
 <script lang="ts">
-	import { page } from '$app/stores';
-	import { browser } from '$app/environment';
-	import { tick } from 'svelte';
 	import SensorsSettings from '$lib/components/OCSettings/SensorsSettings.svelte';
 	import MessengerSettings from '$lib/components/OCSettings/MessengerSettings.svelte';
 	import HardwareConfigTab from '$lib/components/OCSettings/HardwareConfigTab.svelte';
 	import ProfileManager from '$lib/components/profiles/ProfileManager.svelte';
-	import { goto } from '$app/navigation';
 	import { fetchHardwareConfig, getSubsystemState, setSubsystemState } from '$lib/api/ssvcApi';
 	import type { SubsystemsState } from '$lib/types/ssvc';
-	import SettingsMobileScroll from '$lib/components/settings-layout/SettingsMobileScroll.svelte';
-	import { MOBILE_MQ } from '$lib/breakpoints';
+	import TabbedPage from '$lib/components/ui/TabbedPage.svelte';
+	import type { TabItem } from '$lib/components/ui/TabbedPage.svelte';
 
 	type SettingsTabId = keyof SubsystemsState | 'profiles' | 'hardware' | 'messengers';
 
@@ -38,7 +34,6 @@
 	let error = $state('');
 	let isLoading = $state(true);
 	let filteredTabs = $state<Tab[]>([]);
-	let activeTab = $state(0);
 
 	async function loadAll() {
 		error = '';
@@ -135,8 +130,6 @@
 		};
 	};
 
-	const tabFromUrl = $derived($page.url.searchParams.get('tab'));
-
 	function isSubsystemEnabled(id: string): boolean {
 		if (id === 'hardware' || id === 'profiles' || id === 'messengers') return true;
 
@@ -148,7 +141,8 @@
 		return !tab.isStatic && tab.id !== 'hardware' && !tab.noSubsystemToggle;
 	}
 
-	const mobileItems = $derived(
+	/** Вкладки для общей оболочки: пропсы переключателей подсистем меняются вместе с состоянием. */
+	const tabItems = $derived(
 		filteredTabs.map((tab) => {
 			if (tab.id === 'messengers') {
 				return {
@@ -177,128 +171,20 @@
 		})
 	);
 
-	$effect(() => {
-		const tabId = tabFromUrl;
-		if (filteredTabs.length === 0) return;
-		if (tabId === 'telegram_bot') {
-			goto('/oc/settings?tab=messengers', { replaceState: true });
-			return;
-		}
-		if (tabId) {
-			const index = filteredTabs.findIndex((t) => String(t.id) === tabId);
-			if (index !== -1) {
-				activeTab = index;
-				return;
-			}
-			goto('/oc/settings', { replaceState: true });
-			return;
-		}
-		if (activeTab >= filteredTabs.length) {
-			activeTab = 0;
-		}
-	});
-
-	$effect(() => {
-		const tabId = tabFromUrl;
-		if (!browser || !tabId || isLoading || error) return;
-		tick().then(() => {
-			try {
-				if (!window.matchMedia(MOBILE_MQ).matches) return;
-			} catch {
-				return;
-			}
-			const el = document.getElementById(`oc-settings-section-${tabId}`);
-			if (el && typeof el.scrollIntoView === 'function') {
-				el.scrollIntoView({ block: 'start', behavior: 'instant' });
-			}
-		});
-	});
-
-	function selectTab(index: number) {
-		activeTab = index;
-		const tab = filteredTabs[index];
-		if (tab) {
-			goto(`/oc/settings?tab=${tab.id}`, { replaceState: true });
-		}
-	}
 </script>
 
 {#if isLoading}
-	<div class="loading-container flex flex-col items-center gap-2 py-6">
-		<p class="loading-text">Загрузка...</p>
-		<span class="loading loading-spinner loading-lg text-primary" aria-hidden="true"></span>
+	<div class="flex items-center gap-2 py-3">
+		<span class="loading loading-spinner loading-sm text-primary" aria-hidden="true"></span>
+		<p class="text-base-content/60 text-sm">Загрузка…</p>
 	</div>
 {:else if error}
-	<p class="error-text text-error">{error}</p>
+	<p class="text-error text-sm" role="alert">{error}</p>
 {:else}
-	<div class="hidden md:block">
-		<div class="container">
-			<div class="tabs-container">
-				<div class="tabs tabs-lift tabs-md w-full" role="tablist" aria-label="Open Connect settings">
-					{#each filteredTabs as tab, index}
-						<input
-							type="radio"
-							name="oc_settings_tabs"
-							role="tab"
-							class="tab flex-1 whitespace-nowrap"
-							aria-label={tab.title}
-							checked={activeTab === index}
-							onchange={() => selectTab(index)}
-						/>
-						<div role="tabpanel" class="tab-content mt-4 w-full">
-							{#if activeTab === index}
-								{#if tab.id === 'messengers'}
-									<MessengerSettings
-										{subsystemsState}
-										onToggleTelegram={toggleSubsystemHandler('telegram_bot')}
-										onToggleVk={toggleSubsystemHandler('vk_bot')}
-									/>
-								{:else}
-									{@const Component = tab.component}
-									<Component
-										{...tab.props}
-										disabled={!isSubsystemEnabled(tab.id)}
-										onToggle={tabSupportsSubsystemToggle(tab)
-											? toggleSubsystemHandler(tab.id as keyof SubsystemsState)
-											: undefined}
-									/>
-								{/if}
-							{/if}
-						</div>
-					{/each}
-				</div>
-			</div>
-		</div>
-	</div>
-
-	<div class="flex min-h-0 flex-1 flex-col md:hidden">
-		<SettingsMobileScroll
-			items={mobileItems}
-			sectionIdPrefix="oc-settings"
-			tabFromUrl={tabFromUrl}
-			pageTitle="Open Connect"
-			denseGrid={true}
-			sectionBodyCard={true}
-		/>
-	</div>
+	<TabbedPage
+		tabs={tabItems}
+		sectionIdPrefix="oc-settings"
+		mobileTitle="Open Connect"
+		sectionBodyCard={true}
+	/>
 {/if}
-
-<style lang="scss">
-	.error-text {
-		color: var(--red-600);
-	}
-
-	.tabs-container {
-		display: flex;
-		flex-direction: column;
-	}
-
-	:global(.tabs .tab) {
-		font-size: 1.125rem;
-		font-weight: 600;
-	}
-
-	:global(.tabs .tab:checked) {
-		background-color: var(--color-primary);
-	}
-</style>

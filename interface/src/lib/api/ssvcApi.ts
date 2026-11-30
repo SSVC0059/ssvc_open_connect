@@ -99,20 +99,12 @@ export async function updateSetting(field: string, value: unknown): Promise<bool
 export async function saveSettings(
 	settings: Partial<SsvcSettings> | undefined
 ): Promise<boolean> {
-	console.log('Attempting to save settings:', settings);
 	const url = '/rest/settings';
-	console.log(`Sending PUT request to ${url}`);
-
 	const response = await apiFetch<unknown>(url, 'PUT', settings);
 
-	console.log('saveSettings response:', response);
-
-	if (response.success) {
-		console.log('Settings saved successfully.');
-	} else {
+	if (!response.success) {
 		console.error('Failed to save settings:', response.error);
 	}
-
 	return response.success;
 }
 

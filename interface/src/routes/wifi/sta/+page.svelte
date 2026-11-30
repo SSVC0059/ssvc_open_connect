@@ -1,17 +1,12 @@
 <script lang="ts">
-	import type { PageData } from './$types';
-	import Wifi from './Wifi.svelte';
+	import StaSettings from '../StaSettings.svelte';
 
-	interface Props {
-		data: PageData;
-	}
-
-	let { data }: Props = $props();
+	/**
+	 * Адрес `/wifi/sta` оставлен рабочим для старых ссылок: это тот же раздел
+	 * «WiFi Status», что на `/wifi`. Отдельная копия на легаси-стилях удалена.
+	 */
 </script>
 
-<div
-	class="mx-0 my-1 flex flex-col space-y-4
-     sm:mx-8 sm:my-8"
->
-	<Wifi />
+<div class="mx-0 my-1 flex min-w-0 flex-col px-3 py-2 sm:mx-8 sm:my-4 sm:px-0">
+	<StaSettings />
 </div>

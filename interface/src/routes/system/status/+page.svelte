@@ -1,19 +1,14 @@
 <script lang="ts">
-	import type { PageData } from './$types';
-	import SystemStatus from './SystemStatus.svelte';
-	import { user } from '$lib/stores/user';
-	import { page } from '$app/state';
+	import SystemStatusTab from '../SystemStatusTab.svelte';
 
-	interface Props {
-		data: PageData;
-	}
-
-	let { data }: Props = $props();
+	/**
+	 * Адрес `/system/status` оставлен рабочим для старых ссылок и закладок:
+	 * он показывает ту же вкладку, что `/system?tab=status`. Раньше здесь
+	 * лежала отдельная копия экрана на легаси-стилях, и правки приходилось
+	 * делать дважды.
+	 */
 </script>
 
-<div
-	class="mx-0 my-1 flex flex-col space-y-4
-     sm:mx-8 sm:my-8"
->
-	<SystemStatus />
+<div class="mx-0 my-1 flex min-w-0 flex-col px-3 py-2 sm:mx-8 sm:my-4 sm:px-0">
+	<SystemStatusTab />
 </div>

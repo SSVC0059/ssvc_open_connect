@@ -45,3 +45,11 @@ CODE_REVIEW.md
 /browser-screenshots/
 .devin/
 .gigacode_vsc/
+
+# Резервные копии и мусор редакторов/скриптов
+*.bak
+*.orig
+*.rej
+*.swp
+*.swo
+*~

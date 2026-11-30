@@ -22,8 +22,8 @@ describe('ValveBandwidth (Клапаны)', () => {
 		const settings = createMockSsvcSettings({ valve_bw: spec.expectedRequestBody });
 		render(ValveBandwidth, { props: { settings, onSave: mockOnSave } });
 
-		const section = screen.getByText(spec.sectionTitle).closest('.settings-section');
-		const editBtn = section?.querySelector('button.edit-button, button.edit_button');
+		const section = screen.getByText(spec.sectionTitle).closest('[data-setting="valve_bw"]');
+		const editBtn = section?.querySelector('button.edit-button');
 		expect(editBtn).toBeTruthy();
 		await userEvent.setup().click(editBtn!);
 
@@ -31,7 +31,9 @@ describe('ValveBandwidth (Клапаны)', () => {
 			expect(screen.getByRole('dialog', { hidden: true })).toBeInTheDocument();
 		});
 		const dialog = screen.getByRole('dialog', { hidden: true });
-		await userEvent.setup().click(within(dialog).getByRole('button', { name: /Сохранить/i, hidden: true }));
+		await userEvent
+			.setup()
+			.click(within(dialog).getByRole('button', { name: /Сохранить/i, hidden: true }));
 
 		await waitFor(() => {
 			expect(mockOnSave).toHaveBeenCalledWith(spec.field, spec.expectedRequestBody);
@@ -43,8 +45,8 @@ describe('ValveBandwidth (Клапаны)', () => {
 		const settings = createMockSsvcSettings({ valve_bw: [1, 2, 3] });
 		render(ValveBandwidth, { props: { settings, onSave: mockOnSave } });
 
-		const section = screen.getByText(spec.sectionTitle).closest('.settings-section');
-		const editBtn = section?.querySelector('button.edit-button, button.edit_button');
+		const section = screen.getByText(spec.sectionTitle).closest('[data-setting="valve_bw"]');
+		const editBtn = section?.querySelector('button.edit-button');
 		await userEvent.setup().click(editBtn!);
 
 		await waitFor(() => {
@@ -59,7 +61,9 @@ describe('ValveBandwidth (Клапаны)', () => {
 		await userEvent.setup().type(inputs[1], '1000');
 		await userEvent.setup().clear(inputs[2]);
 		await userEvent.setup().type(inputs[2], '750');
-		await userEvent.setup().click(within(dialog).getByRole('button', { name: /Сохранить/i, hidden: true }));
+		await userEvent
+			.setup()
+			.click(within(dialog).getByRole('button', { name: /Сохранить/i, hidden: true }));
 
 		await waitFor(() => {
 			expect(mockOnSave).toHaveBeenCalledTimes(1);
@@ -72,13 +76,15 @@ describe('ValveBandwidth (Клапаны)', () => {
 		const settings = createMockSsvcSettings({ valve_bw: spec.expectedRequestBody });
 		render(ValveBandwidth, { props: { settings, onSave: mockOnSave } });
 
-		const section = screen.getByText(spec.sectionTitle).closest('.settings-section');
-		await userEvent.setup().click(section!.querySelector('button.edit-button, button.edit_button')!);
+		const section = screen.getByText(spec.sectionTitle).closest('[data-setting="valve_bw"]');
+		await userEvent.setup().click(section!.querySelector('button.edit-button')!);
 		await waitFor(() => {
 			expect(screen.getByRole('dialog', { hidden: true })).toBeInTheDocument();
 		});
 		const dialog = screen.getByRole('dialog', { hidden: true });
-		await userEvent.setup().click(within(dialog).getByRole('button', { name: /Отменить/i, hidden: true }));
+		await userEvent
+			.setup()
+			.click(within(dialog).getByRole('button', { name: /Отменить/i, hidden: true }));
 		expect(mockOnSave).not.toHaveBeenCalled();
 	});
 });

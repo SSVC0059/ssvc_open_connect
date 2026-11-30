@@ -71,7 +71,7 @@ export const GENERAL_SETTINGS_EXPECTED_REQUESTS = {
 		controlType: 'modal'
 	} satisfies GeneralSettingsFieldSpec,
 	tails_temp: {
-		label: 'Температура ТД2 завершения отбора тела',
+		label: 'Температура ТД2 завершения отбора хвостов',
 		field: 'tails_temp',
 		valueDescription: 'число, °С',
 		expectedRequestBody: 85,

@@ -3,7 +3,7 @@
 	import { page } from '$app/state';
 	import { user } from '$lib/stores/user';
 	import CoreDump from '~icons/tabler/bug';
-	import Info from '~icons/tabler/info-circle';
+	import SectionHeading from '$lib/components/ui/SectionHeading.svelte';
 
 	let coreDumpBlob: Blob | null = $state(null);
 	let errorMessage: string | null = $state(null);
@@ -43,50 +43,28 @@
 	}
 </script>
 
-<div class="system-coredump-root">
-	<div class="settings-container">
-		<div class="settings-grid">
-			<div class="settings-panel">
-				<div class="settings-section">
-					<div class="settings-section-title">Core dump</div>
+<div class="flex min-w-0 max-w-3xl flex-col gap-5">
+	<section class="flex min-w-0 flex-col gap-2">
+		<SectionHeading>Дамп ядра</SectionHeading>
 
-					<div class="alert alert-info shadow-lg">
-						<Info class="h-6 w-6 shrink-0" />
-						<span
-							>На этой вкладке отображается последний дамп памяти устройства.
-							Дамп памяти — это моментальный снимок памяти в момент сбоя устройства.
-							Эта информация полезна для отладки. После успешной загрузки дамп на
-							контроллере автоматически стирается, чтобы не путать старые падения с новыми.</span
-						>
-					</div>
+		<p class="text-base-content/60 text-sm leading-snug">
+			Последний дамп памяти устройства — моментальный снимок памяти в момент сбоя. Информация
+			полезна для отладки; после успешного скачивания дамп на контроллере стирается, чтобы старые
+			падения не путались с новыми.
+		</p>
 
-					{#if coreDumpBlob}
-						<button class="btn btn-primary mt-4" onclick={downloadCoreDump}>
-							<CoreDump class="h-5 w-5" />
-							<span>Скачать дамп ядра (coredump.bin)</span>
-						</button>
-					{:else if errorMessage}
-						<p class="text-error mt-4">{errorMessage}</p>
-					{:else}
-						<p class="mt-4">Загрузка дампа ядра...</p>
-					{/if}
-				</div>
+		{#if coreDumpBlob}
+			<button class="btn btn-primary btn-sm self-start" type="button" onclick={downloadCoreDump}>
+				<CoreDump class="size-4 shrink-0" aria-hidden="true" />
+				<span>Скачать дамп ядра (coredump.bin)</span>
+			</button>
+		{:else if errorMessage}
+			<p class="text-error text-sm" role="alert">{errorMessage}</p>
+		{:else}
+			<div class="flex items-center gap-2 py-1">
+				<span class="loading loading-spinner loading-xs text-primary" aria-hidden="true"></span>
+				<span class="text-base-content/60 text-sm">Загрузка дампа ядра…</span>
 			</div>
-		</div>
-	</div>
+		{/if}
+	</section>
 </div>
-
-<style lang="scss">
-	:global(.system-coredump-root .settings-container) {
-		width: 100%;
-	}
-
-	:global(.system-coredump-root .settings-grid) {
-		grid-template-columns: 1fr;
-	}
-
-	:global(.system-coredump-root .settings-panel) {
-		width: 100%;
-	}
-</style>
-

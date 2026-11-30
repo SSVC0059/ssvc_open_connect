@@ -32,7 +32,7 @@ export type ParallelValveFieldSpec = {
  */
 export const PARALLEL_VALVE_EXPECTED_REQUESTS = {
 	parallel_v1: {
-		sectionTitle: 'Скорость параллельного отбора клапаном №1',
+		sectionTitle: 'Клапан №1',
 		field: 'parallel_v1',
 		valueDescription: '[время открытия клапана, период] — два числа, сек',
 		expectedRequestBody: [1.5, 20] as [number, number],
@@ -41,7 +41,7 @@ export const PARALLEL_VALVE_EXPECTED_REQUESTS = {
 		visibleWhen: (s: SsvcSettings) => !!s.parallel_v1
 	} satisfies ParallelValveFieldSpec,
 	parallel_v3: {
-		sectionTitle: 'Скорость параллельного отбора клапаном №3',
+		sectionTitle: 'Клапан №3',
 		sectionIndex: 0,
 		field: 'parallel_v3',
 		valueDescription: 'массив точек [температура °С, время клапана, период]',
@@ -51,7 +51,7 @@ export const PARALLEL_VALVE_EXPECTED_REQUESTS = {
 		visibleWhen: (s: SsvcSettings) => !!s.parallel_v3
 	} satisfies ParallelValveFieldSpec,
 	parallel: {
-		sectionTitle: 'Скорость параллельного отбора клапаном №3',
+		sectionTitle: 'Клапан №3',
 		sectionIndex: 1,
 		field: 'parallel',
 		valueDescription: '[время открытия клапана, период] — два числа, сек',

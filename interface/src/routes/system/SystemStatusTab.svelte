@@ -4,8 +4,6 @@
 	import { user } from '$lib/stores/user';
 	import { page } from '$app/state';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
-	import { slide } from 'svelte/transition';
-	import { cubicOut } from 'svelte/easing';
 	import CPU from '~icons/tabler/cpu';
 	import CPP from '~icons/tabler/binary';
 	import Power from '~icons/tabler/reload';
@@ -24,6 +22,7 @@
 	import type { SystemInformation, Analytics } from '$lib/types/models';
 	import { socket } from '$lib/stores/socket';
 	import { convertSeconds } from '$lib/utils/formatters';
+	import SectionHeading from '$lib/components/ui/SectionHeading.svelte';
 
 	let systemInformation: SystemInformation = $state({
 		esp_platform: '',
@@ -64,7 +63,7 @@
 			});
 			systemInformation = await response.json();
 		} catch (error) {
-			console.log('Error:', error);
+			console.error('Ошибка получения состояния системы:', error);
 		}
 		return systemInformation;
 	}
@@ -204,130 +203,66 @@
 	});
 </script>
 
-<div class="system-status-root system-tab-mobile-flatten w-full">
-	<div class="settings-container">
-		<div class="settings-grid">
-			<div class="settings-panel">
-				<div class="settings-section">
-					<div class="status-content">
-						{#await getSystemStatus()}
-							<div class="flex flex-col items-center justify-center gap-2 py-6">
-								<span class="loading loading-spinner loading-lg text-primary" aria-hidden="true"></span>
-							</div>
-						{:then nothing}
-							<div
-								class="status-grid-wrapper rounded-box border border-base-content/10 bg-base-100 p-2 max-md:border-base-content/10 md:border-base-content/5"
-								transition:slide|local={{ duration: 300, easing: cubicOut }}
-							>
-								<div
-									class="status-grid grid max-md:divide-y max-md:divide-base-content/10 max-md:gap-0 md:gap-3 lg:grid-cols-2"
-								>
-									{#each statusRows as row (row.name)}
-										{@const Icon = row.icon}
-										<article
-											class="status-item max-md:border-0 max-md:bg-transparent max-md:py-3 max-md:pl-0 max-md:pr-1 md:rounded-box md:border md:border-base-content/5 md:bg-base-100 md:p-3"
-										>
-											<div class="status-item-icon">
-												<div
-													class="mask mask-hexagon flex h-10 w-10 items-center justify-center bg-primary"
-												>
-													<Icon class="h-5 w-5 text-primary-content" />
-												</div>
-											</div>
-											<div class="status-item-name">{row.name}</div>
-											<div class="status-item-value">{row.value}</div>
-										</article>
-									{/each}
-								</div>
-							</div>
+<div class="flex min-w-0 flex-col gap-5">
+	<section class="flex min-w-0 flex-col gap-1.5">
+		<SectionHeading hint="Показания обновляются по мере поступления аналитики">
+			Состояние системы
+		</SectionHeading>
 
-							{#if !page.data.features.security || $user.admin}
-								<div class="status-actions flex flex-wrap justify-center gap-2">
-									<button class="btn btn-warning" type="button" onclick={confirmRestart}>
-										<Power class="h-5 w-5" />
-										<span>Перезапустить</span>
-									</button>
-									<button class="btn btn-error btn-factory-reset" type="button" onclick={confirmReset}>
-										<FactoryReset class="h-5 w-5" />
-										<span>Сброс настроек</span>
-									</button>
-									<!-- <button class="btn btn-secondary btn-status-success" type="button" onclick={confirmSleep}>
-										<Sleep class="h-5 w-5" />
-										<span>Спящий режим</span>
-									</button> -->
-								</div>
-							{/if}
-						{/await}
-					</div>
-				</div>
+		{#await getSystemStatus()}
+			<div class="flex items-center gap-2 py-3">
+				<span class="loading loading-spinner loading-sm text-primary" aria-hidden="true"></span>
+				<span class="text-base-content/60 text-sm">Загрузка состояния…</span>
 			</div>
-		</div>
-	</div>
+		{:then nothing}
+			<!--
+				Показания — строки «иконка, подпись, значение». Прежняя сетка
+				карточек с шестиугольными масками дублировала одно и то же
+				оформление одиннадцать раз и на телефоне растягивалась в столбик.
+			-->
+			<ul class="m-0 flex list-none flex-col p-0">
+				{#each statusRows as row (row.name + row.value)}
+					{@const Icon = row.icon}
+					<li
+						class="border-base-content/10 flex items-start justify-between gap-3 border-b py-2 last:border-b-0"
+					>
+						<span class="flex min-w-0 items-baseline gap-2">
+							<Icon class="text-base-content/40 size-4 shrink-0 translate-y-0.5" aria-hidden="true" />
+							<span class="text-base-content/60 min-w-0 text-sm leading-snug">{row.name}</span>
+						</span>
+						<span class="shrink-0 text-right text-sm font-semibold tabular-nums">{row.value}</span>
+					</li>
+				{/each}
+			</ul>
+
+			{#if !page.data.features.security || $user.admin}
+				<div class="flex flex-wrap gap-2 pt-1">
+					<button class="btn btn-sm" type="button" onclick={confirmRestart}>
+						<Power class="size-4 shrink-0" aria-hidden="true" />
+						<span>Перезапустить</span>
+					</button>
+					<button class="btn btn-sm btn-danger" type="button" onclick={confirmReset}>
+						<FactoryReset class="size-4 shrink-0" aria-hidden="true" />
+						<span>Сброс настроек</span>
+					</button>
+				</div>
+			{/if}
+		{/await}
+	</section>
 </div>
 
-<style lang="scss">
-	@use "$lib/styles/base/variables" as v;
-
-	:global(.system-status-root .settings-container) {
-		width: 100%;
-	}
-
-	:global(.system-status-root .settings-grid) {
-		grid-template-columns: 1fr;
-	}
-
-	:global(.system-status-root .settings-panel) {
-		width: 100%;
-	}
-
-	.status-content {
-		width: 100%;
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-	}
-
-	.status-grid-wrapper {
-		width: 100%;
-	}
-
-	.status-grid {
-		grid-template-columns: 1fr;
-	}
-
-	.status-item {
-		display: grid;
-		grid-template-columns: auto 1fr;
-		grid-template-areas:
-			'icon name'
-			'icon value';
-		column-gap: 0.75rem;
-		row-gap: 0.25rem;
-		align-items: center;
-	}
-
-	.status-item-icon {
-		grid-area: icon;
-	}
-
-	.status-item-name {
-		grid-area: name;
-		font-weight: 600;
-	}
-
-	.status-item-value {
-		grid-area: value;
-		font-size: 0.875rem;
-		opacity: 0.9;
-		word-break: break-word;
-	}
-
-	.status-actions {
-		margin-top: 1rem;
-	}
-
-	.btn-factory-reset {
+<style>
+	/**
+	 * Разрушительная кнопка — локальный класс, а не `btn-error`: глобальный
+	 * `.btn` в `+layout.svelte` задаёт `background: none`, и DaisyUI-модификатор
+	 * фона не даёт (layout-guide §5.6, §6.1).
+	 */
+	.btn-danger {
 		background-color: var(--color-error);
+		color: var(--color-error-content);
 	}
 
+	.btn-danger:hover:not(:disabled) {
+		background-color: color-mix(in oklab, var(--color-error) 85%, black);
+	}
 </style>

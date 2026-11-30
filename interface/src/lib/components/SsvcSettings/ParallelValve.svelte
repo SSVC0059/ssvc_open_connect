@@ -1,132 +1,151 @@
 <script lang="ts">
+	/**
+	 * Вкладка «Параллельный отбор»: дополнительный клапан, работающий параллельно
+	 * основному.
+	 *
+	 * Состав зависит от прошивки:
+	 * - `parallel_v1` — клапан №1 парой `[открытие, период]` (SSVC 2.2.*);
+	 * - `parallel_v3` — клапан №3 таблицей точек по температуре (SSVC 2.2.*);
+	 * - `parallel` — клапан №3 парой `[открытие, период]` (SSVC 2.3.*).
+	 *
+	 * Поля независимы и каждое уходит своим `PUT /rest/settings`, поэтому у
+	 * каждого свой блок с кнопкой правки. Разметка — как в остальных переведённых
+	 * вкладках: заголовок, строки `SettingRow`, у точек — таблица.
+	 */
 	import EditNumbersModal from '$lib/components/SsvcSettings/EditNumbersModal.svelte';
-	import type { SsvcSettings } from '$lib/types/ssvc';
-	import Pencil from '~icons/tabler/pencil';
 	import EditParallelV3 from '$lib/components/SsvcSettings/EditParallelV3.svelte';
+	import SettingRow from '$lib/components/SsvcSettings/SettingRow.svelte';
+	import type { SsvcSettings, SsvcTuple } from '$lib/types/ssvc';
+	import { formatRuNumber, formatTemp } from '$lib/utils/formatters';
+	import Pencil from '~icons/tabler/pencil';
 
 	const { settings, onSave } = $props<{
 		settings: SsvcSettings;
 		onSave: (field: string, value: any) => void;
 	}>();
 
-	type ParallelPoint = [number, number, number];
+
+	const parallelV1Visible = $derived(
+		Array.isArray(settings.parallel_v1) && settings.parallel_v1.length >= 2
+	);
+	const parallelV3Visible = $derived(
+		Array.isArray(settings.parallel_v3) && settings.parallel_v3.length > 0
+	);
+	const parallelVisible = $derived(
+		Array.isArray(settings.parallel) && settings.parallel.length >= 2
+	);
 </script>
 
+{#snippet stage(field: string, title: string, hint: string, tuple: SsvcTuple, ariaLabel: string)}
+	<section class="flex min-w-0 flex-col" data-setting={field}>
+		<header class="border-base-content/10 flex items-center justify-between gap-3 border-b pb-2">
+			<div class="min-w-0">
+				<h3 class="text-base font-semibold">{title}</h3>
+				<p class="text-base-content/60 text-xs">{hint}</p>
+			</div>
+			<EditNumbersModal
+				showValue={false}
+				formatValue={formatRuNumber}
+				onSave={(newValues) => onSave(field, [newValues[0].value, newValues[1].value])}
+				values={[
+					{
+						name: 'Время открытия клапана',
+						value: tuple[0],
+						unit: 'сек',
+						step: 0.1,
+						precision: 1,
+						min: 0,
+						max: 10
+					},
+					{
+						name: 'Периодичность',
+						value: tuple[1],
+						unit: 'сек',
+						min: 0,
+						max: 100
+					}
+				]}
+			>
+				<Pencil class="size-4" />
+				<span class="sr-only">{ariaLabel}</span>
+			</EditNumbersModal>
+		</header>
+
+		<SettingRow label="Время открытия клапана">
+			<span class="text-sm font-semibold tabular-nums">{formatRuNumber(tuple[0])} сек</span>
+		</SettingRow>
+		<SettingRow label="Периодичность">
+			<span class="text-sm font-semibold tabular-nums">{formatRuNumber(tuple[1])} сек</span>
+		</SettingRow>
+	</section>
+{/snippet}
+
 {#if settings}
-	<div class="settings-grid">
-		<div class="settings-panel">
-			{#if settings.parallel_v1}
-				<div class="settings-section">
-					<div class="settings-item">
-						<h3 class="settings-section-title">Скорость параллельного отбора клапаном №1</h3>
-						<EditNumbersModal
-							onSave={(newValues) => onSave('parallel_v1', [newValues[0].value, newValues[1].value])}
-							showValue={false}
-							values={[
-                                {
-                                    name: 'Время открытия клапана',
-                                    value: settings.parallel_v1[0],
-                                    step: 0.1,
-                                    precision: 1,
-                                    min: 0,
-                                    max: 10
-                                },
-                                {
-                                    name: 'Периодичность',
-                                    value: settings.parallel_v1[1],
-                                    min: 0,
-                                    max: 100
-                                }
-                            ]}>
-							<button class="edit-button">
-								<Pencil class="w-10 h-10" />
-							</button>
-						</EditNumbersModal>
-					</div>
+	<div class="flex min-w-0 flex-col gap-5">
+		<p class="text-base-content/60 text-sm">
+			Параллельный отбор открывает дополнительный клапан по тем же правилам, что основной: время
+			открытия внутри периода.
+		</p>
 
-					<div class="settings-item">
-						<span class="input-label">Время открытия клапана</span>
-						<span class="settings-value">{settings.parallel_v1[0]} Сек</span>
+		{#if parallelV1Visible}
+			{@render stage(
+				'parallel_v1',
+				'Клапан №1',
+				'Пара «время открытия — период», прошивка 2.2.*',
+				settings.parallel_v1,
+				'Изменить параметры клапана №1'
+			)}
+		{/if}
+
+		{#if parallelV3Visible}
+			<section class="flex min-w-0 flex-col" data-setting="parallel_v3">
+				<header
+					class="border-base-content/10 flex items-center justify-between gap-3 border-b pb-2"
+				>
+					<div class="min-w-0">
+						<h3 class="text-base font-semibold">Клапан №3 по температуре</h3>
+						<p class="text-base-content/60 text-xs">
+							Таблица точек: температура куба и параметры клапана на этом участке (прошивка 2.2.*)
+						</p>
 					</div>
-					<div class="settings-item">
-						<span class="input-label">Периодичность</span>
-						<span class="settings-value">{settings.parallel_v1[1]} Сек</span>
-					</div>
+					<EditParallelV3
+						points={settings.parallel_v3}
+						onSave={(newPoints) => onSave('parallel_v3', newPoints)}
+					/>
+				</header>
+
+				<!-- Таблица точек: на узком экране — карточки, на широком — сетка -->
+				<div class="mt-2 overflow-x-auto">
+					<table class="table table-sm w-full">
+						<thead>
+							<tr>
+								<th scope="col" class="text-base-content/60 font-medium">Температура</th>
+								<th scope="col" class="text-base-content/60 font-medium">Открытие, сек</th>
+								<th scope="col" class="text-base-content/60 font-medium">Период, сек</th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each settings.parallel_v3 as point, index (index)}
+								<tr>
+									<td class="tabular-nums">{formatTemp(point[0])}</td>
+									<td class="tabular-nums">{formatRuNumber(point[1])}</td>
+									<td class="tabular-nums">{formatRuNumber(point[2])}</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
 				</div>
-			{/if}
+			</section>
+		{/if}
 
-			{#if settings.parallel_v3}
-				<div class="settings-section">
-					<div class="settings-item">
-						<h3 class="settings-section-title">Скорость параллельного отбора клапаном №3</h3>
-						<EditParallelV3
-							points={settings.parallel_v3}
-							onSave={(newPoints) => onSave('parallel_v3', newPoints)}
-						/>
-					</div>
-
-					<!-- Компактное отображение точек -->
-					<div class="compact-points">
-						<div class="points-header">
-							<span class="point-label">Температура</span>
-							<span class="point-label">Время открытия клапана</span>
-							<span class="point-label">Периодичность</span>
-						</div>
-						{#each settings.parallel_v3 as point, index}
-							<div class="point-row">
-								<span class="point-value">{point[0]} °С</span>
-								<span class="point-value">{point[1]} Сек</span>
-								<span class="point-value">{point[2]} Сек</span>
-							</div>
-						{/each}
-					</div>
-				</div>
-			{/if}
-			{#if settings.parallel}
-				<div class="settings-section">
-					<div class="settings-item">
-						<h3 class="settings-section-title">Скорость параллельного отбора клапаном №3</h3>
-						<EditNumbersModal
-							onSave={(newValues) => onSave('parallel', [newValues[0].value, newValues[1].value])}
-							showValue={false}
-							values={[
-                                {
-                                    name: 'Время открытия клапана',
-                                    value: settings.parallel[0],
-                                    step: 0.1,
-                                    precision: 1,
-                                    min: 0,
-                                    max: 10
-                                },
-                                {
-                                    name: 'Периодичность',
-                                    value: settings.parallel[1],
-                                    min: 0,
-                                    max: 100
-                                }
-                            ]}>
-							<button class="edit_button">
-								<Pencil class="w-10 h-10" />
-							</button>
-						</EditNumbersModal>
-					</div>
-
-					<div class="settings-item">
-						<span class="input-label">Время открытия клапана</span>
-						<span class="settings-value">{settings.parallel[0]} Сек</span>
-					</div>
-					<div class="settings-item">
-						<span class="input-label">Периодичность</span>
-						<span class="settings-value">{settings.parallel[1]} Сек</span>
-					</div>
-				</div>
-			{/if}
-		</div>
+		{#if parallelVisible}
+			{@render stage(
+				'parallel',
+				'Клапан №3',
+				'Пара «время открытия — период», прошивка 2.3.*',
+				settings.parallel,
+				'Изменить параметры клапана №3'
+			)}
+		{/if}
 	</div>
 {/if}
-
-<style lang="scss">
-  .settings-grid {
-    grid-template-columns: 1fr
-  }
-</style>

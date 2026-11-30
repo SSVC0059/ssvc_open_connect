@@ -71,29 +71,6 @@
 		padding-top: 1rem;
 	}
 
-	@media (max-width: v.$breakpoint-md - 1px) {
-		:global(.settings-container) {
-			box-shadow: none;
-		}
-	}
-
-	&--dense-grid {
-		@media (max-width: v.$breakpoint-md - 1px) {
-			:global(.settings-grid) {
-				gap: 0.5rem;
-			}
-
-			:global(.settings-grid .settings-panel .settings-section) {
-				margin: 0.25rem;
-				padding: 0.625rem 0.75rem;
-			}
-
-			:global(.settings-panel .settings-section .settings-section-title) {
-				margin-bottom: 0.5rem;
-			}
-		}
-	}
-
 	/* Как system/update/+page: только отступ между карточками, без линии под каждой секцией */
 	&--section-cards {
 		@media (max-width: v.$breakpoint-md - 1px) {
