@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../media/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -56,6 +56,8 @@
     
     
       <link rel="stylesheet" href="../assets/_mkdocstrings.css">
+    
+      <link rel="stylesheet" href="calculator.css">
     
     <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
@@ -782,6 +784,34 @@
     
   
     Начало работы с контроллером
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../usage/profiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Профили ректификации
   
 
     
@@ -1960,6 +1990,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../develop/validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Валидация расчёта по логам ректификации
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../develop/docs-previews/" class="md-nav__link">
         
   
@@ -2059,10 +2117,10 @@
         
           
         
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_11_8" >
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_11_9" >
         
           
-          <label class="md-nav__link" for="__nav_11_8" id="__nav_11_8_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_11_9" id="__nav_11_9_label" tabindex="0">
             
   
   
@@ -2080,8 +2138,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_11_8_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_11_8">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_11_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_11_9">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2513,10 +2571,10 @@
         
           
         
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_11_11" >
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_11_12" >
         
           
-          <label class="md-nav__link" for="__nav_11_11" id="__nav_11_11_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_11_12" id="__nav_11_12_label" tabindex="0">
             
   
   
@@ -2534,8 +2592,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_11_11_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_11_11">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_11_12_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_11_12">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2544,6 +2602,34 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../develop/frontend/layout-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Справочник по разметке и стилям
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -2588,6 +2674,34 @@
     
   
     Стратегия стилей (Tailwind + DaisyUI)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../develop/frontend/telemetry-schematic-redesign-prompt/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Промт: редизайн схемы телеметрии
   
 
     
@@ -2661,476 +2775,181 @@
 <div><h1 id="_1">Калькулятор ректификации</h1>
 <p style="margin:0 0 1rem;font-size:0.9rem;"><a href="../index.md">Главная</a> · <a href="../faq/faq.md">FAQ</a> · <a href="../glossary.md">Глоссарий</a></p>
 
-
-
-
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Калькулятор ректификации</title>
-    <style>
-        :root {
-            --surface-color: #ffffff;
-            --surface-alt-color: #f8f9fa;
-            --surface-hover-color: #f1f3f5;
-            --border-color: #dee2e6;
-            --text-color: #212529;
-            --text-muted-color: #6c757d;
-            --primary-800: #1c4b82;
-            --primary-700: #225a9a;
-            --primary-600: #296dc8;
-            --primary-500: #337dcc;
-            --primary-300: #a5d8ff;
-            --primary-100: #e7f5ff;
-            --blue-50: #e7f5ff;
-            --blue-300: #91c9ff;
-            --orange-50: #fff4e6;
-            --orange-100: #ffe8cc;
-            --orange-200: #ffd8a8;
-            --orange-400: #ffb366;
-            --orange-600: #f79009;
-            --orange-800: #b56900;
-            --gray-50: #f8f9fa;
-            --border-radius: 0.25rem;
-            --border-radius-lg: 0.5rem;
-            --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-        }
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-            background-color: #f1f3f5;
-            padding: 1rem;
-            margin: 0 auto;
-        }
-        .editor-layout {
-            display: flex;
-            flex-direction: column;
-            gap: 1rem;
-        }
-        .card {
-            background-color: var(--surface-color);
-            border-radius: var(--border-radius-lg);
-            padding: 1.25rem;
-            border: 1px solid var(--border-color);
-        }
-        .card-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 1rem;
-        }
-        .card-title {
-            font-size: 1.125rem;
-            font-weight: 600;
-            color: var(--primary-800);
-            margin: 0;
-        }
-        .settings-section {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-            gap: 0.5rem 1.5rem;
-        }
-        .reset-all-btn {
-            font-size: 0.8rem;
-            font-weight: 500;
-            color: var(--text-muted-color);
-            background: none;
-            border: 1px solid var(--border-color);
-            padding: 0.3rem 0.7rem;
-            border-radius: var(--border-radius);
-            cursor: pointer;
-            transition: all 0.2s;
-        }
-        .reset-all-btn:hover {
-            color: var(--primary-600);
-            border-color: var(--primary-300);
-        }
-        .input-group {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 0.5rem 0;
-        }
-        .input-label {
-            font-size: 0.9rem;
-            color: var(--text-color);
-            margin-right: 1rem;
-        }
-        .input-field {
-            width: 6rem;
-            padding: 0.3rem 0.5rem;
-            border: 1px solid var(--border-color);
-            border-radius: var(--border-radius);
-            text-align: right;
-        }
-        .fraction-details {
-            border-bottom: 1px solid var(--border-color);
-        }
-        .fraction-details:last-of-type {
-            border-bottom: none;
-        }
-        .fraction-details summary {
-            list-style: none;
-            cursor: pointer;
-            padding: 0;
-            font-weight: 600;
-            display: block;
-            transition: background-color 0.2s;
-        }
-        .fraction-details summary:hover {
-            background-color: var(--surface-hover-color);
-        }
-        .fraction-details summary::-webkit-details-marker {
-            display: none;
-        }
-        .fraction-details .summary-content {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 0.75rem 0.25rem;
-            border-radius: var(--border-radius);
-        }
-        .fraction-details .summary-content.active {
-            color: var(--primary-800);
-        }
-        .fraction-details .summary-controls {
-            display: flex;
-            align-items: center;
-            gap: 0.75rem;
-        }
-        .fraction-details .chevron {
-            transition: transform 0.2s ease-in-out;
-            color: var(--text-muted-color);
-            width: 1.25rem;
-            height: 1.25rem;
-        }
-        .fraction-details[open] > summary .chevron {
-            transform: rotate(180deg);
-        }
-        .fraction-body {
-            background-color: var(--gray-50);
-            border-top: 1px solid var(--border-color);
-            padding: 1rem;
-            display: grid;
-            grid-template-columns: 1fr;
-            gap: 1.5rem;
-        }
-        @media (min-width: 768px) {
-            .fraction-body {
-                grid-template-columns: 2fr 1fr;
-            }
-        }
-        .settings-col, .results-col {
-            display: flex;
-            flex-direction: column;
-            gap: 0.75rem;
-        }
-        .results-col {
-            background-color: var(--surface-color);
-            border: 1px dashed var(--primary-300);
-            padding: 1rem;
-            border-radius: var(--border-radius);
-        }
-        .col-title {
-            font-size: 1rem;
-            font-weight: 600;
-            color: var(--primary-700);
-            margin: 0 0 0.25rem;
-            border-bottom: 1px solid var(--border-color);
-            padding-bottom: 0.5rem;
-        }
-        .sub-settings-grid {
-            display: grid;
-            grid-template-columns: 1fr;
-            gap: 1.5rem;
-            margin-top: 0.5rem;
-            border-top: 1px solid var(--border-color);
-            padding-top: 1rem;
-        }
-        @media (min-width: 768px) {
-            .sub-settings-grid {
-                grid-template-columns: 1fr 1fr;
-            }
-        }
-        .sub-settings-group {
-            display: flex;
-            flex-direction: column;
-            gap: 0.25rem;
-        }
-        .sub-settings-title {
-            font-size: 0.8rem;
-            font-weight: 600;
-            color: var(--primary-500);
-            text-transform: uppercase;
-            margin: 0 0 0.5rem;
-        }
-        .final-analytics-card {
-            border-color: var(--blue-300);
-            background-color: var(--blue-50);
-        }
-        .final-analytics-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 1rem;
-        }
-        .analytics-item {
-            display: flex;
-            flex-direction: column;
-            background-color: var(--surface-alt-color);
-            padding: 0.5rem 0.65rem;
-            border-radius: var(--border-radius);
-        }
-        .analytics-label {
-            font-size: 0.75rem;
-            color: var(--text-muted-color);
-            margin-bottom: 0.15rem;
-        }
-        .value-container {
-            display: flex;
-            align-items: baseline;
-            gap: 0.4rem;
-        }
-        .analytics-value {
-            font-size: 1rem;
-            font-weight: 600;
-            color: var(--primary-700);
-        }
-        .analytics-value.large {
-            font-size: 1.15rem;
-        }
-        .initial-value {
-            font-size: 0.75rem;
-            color: var(--text-muted-color);
-            font-weight: 400;
-            text-decoration: line-through;
-        }
-    </style>
-
-
-
-<div class="editor-layout" id="app">
-    <!-- ======================================================================= -->
-    <!-- ОБЩИЕ ПАРАМЕТРЫ                                                         -->
-    <!-- ======================================================================= -->
-    <div class="card">
-        <div class="card-header">
-            <h3 class="card-title">Параметры процесса</h3>
-            <button type="button" id="reset-all-btn" class="reset-all-btn" title="Сбросить все настройки">Сбросить</button>
-        </div>
-        <div class="settings-section">
-            <div class="input-group">
-                <span class="input-label">Мощность, кВт</span>
-                <input data-path="powerKw" class="input-field" type="number" step="0.1">
-            </div>
-            <div class="input-group">
-                <span class="input-label">Объем заливки, л</span>
-                <input data-path="volumeL" class="input-field" type="number" step="0.5">
-            </div>
-            <div class="input-group">
-                <span class="input-label">Крепость, %</span>
-                <input data-path="strengthVol" class="input-field" type="number">
-            </div>
-            <div class="input-group">
-                <span class="input-label">Стабилизация, мин</span>
-                <input data-path="stabilizationMin" class="input-field" type="number">
-            </div>
-        </div>
-    </div>
-
-    <!-- ======================================================================= -->
-    <!-- НАСТРОЙКИ ФРАКЦИЙ                                                       -->
-    <!-- ======================================================================= -->
-    <div class="card">
-        <h3 class="card-title" style="margin-bottom: 1rem;">Настройки отбора по фракциям</h3>
-
-        <!-- Головы -->
-        <details class="fraction-details" id="details-heads" open>
-            <summary>
-                <div class="summary-content" id="summary-heads">
-                    <span>Головы</span>
-                    <div class="summary-controls">
-                        <input type="checkbox" data-path="heads.enabled" onclick="event.stopPropagation()">
-                        <svg class="chevron" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg>
-                    </div>
-                </div>
-            </summary>
-            <div class="fraction-body fraction-settings">
-                <div class="settings-col">
-                    <h4 class="col-title">Параметры отбора</h4>
-                    <div class="input-group"><span class="input-label">% от АС</span><input data-path="heads.percent" class="input-field" type="number"></div>
-                    <div class="input-group"><span class="input-label">Клапан, мл/ч</span><input data-path="ssvcSettings.valve_bw.0" class="input-field" type="number"></div>
-                    <div class="sub-settings-grid">
-                        <div class="sub-settings-group">
-                            <h5 class="sub-settings-title">Режим расчета (укажите одно)</h5>
-                            <div class="input-group"><span class="input-label">Целевое кол-во циклов</span><input data-path="heads.targetCycles" class="input-field" type="number" placeholder="Авто (2)" step="0.1" oninput="handleHeadsCyclesInput(event)"></div>
-                            <div class="input-group"><span class="input-label">Желаемая скорость, мл/ч</span><input data-path="heads.targetFlowMlh" class="input-field" type="number" placeholder="Авто" oninput="handleHeadsFlowInput(event)"></div>
-                        </div>
-                        <div class="sub-settings-group ssvc-grid">
-                            <h5 class="sub-settings-title">Настройки SSVC</h5>
-                            <div id="ssvc-heads" class="input-group"><span class="input-label">Период, с</span><input type="number" data-path="ssvcSettings.heads.1" class="input-field" step="1"></div>
-                            <div class="input-group"><span class="input-label">Открытие, мс</span><input type="number" data-path="ssvcSettings.heads.0" class="input-field" step="0.1"></div>
-                        </div>
-                    </div>
-                </div>
-                <div class="results-col">
-                    <h4 class="col-title">Расчетные значения</h4>
-                    <div id="an-fractions-headsMl" class="analytics-item"><span class="analytics-label">Объем</span><div class="value-container"><span class="analytics-value" data-result="analytics.fractions.headsMl"></span></div></div>
-                    <div id="an-flows-heads" class="analytics-item"><span class="analytics-label">Скорость</span><div class="value-container"><span class="analytics-value" data-result="analytics.flows.heads"></span><span class="initial-value" data-result="analytics.flows.heads_final"></span></div></div>
-                    <div id="an-timers-heads_timer" class="analytics-item"><span class="analytics-label">Время</span><div class="value-container"><span class="analytics-value" data-result="analytics.timers.heads"></span></div></div>
-                    <div id="an-oneCycleTime" class="analytics-item"><span class="analytics-label">Время переиспарения</span><div class="value-container"><span class="analytics-value" data-result="analytics.oneCycleTime"></span></div></div>
-                </div>
-            </div>
-        </details>
-
-        <!-- Подголовники -->
-        <details class="fraction-details" id="details-late_heads">
-            <summary>
-                <div class="summary-content" id="summary-late_heads">
-                    <span>Подголовники</span>
-                    <div class="summary-controls">
-                        <input type="checkbox" data-path="late_heads.enabled" onclick="event.stopPropagation()">
-                        <svg class="chevron" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg>
-                    </div>
-                </div>
-            </summary>
-            <div class="fraction-body fraction-settings">
-                <div class="settings-col">
-                    <h4 class="col-title">Параметры отбора</h4>
-                    <div class="input-group"><span class="input-label">% от АС</span><input data-path="late_heads.percent" class="input-field" type="number"></div>
-                    <div class="input-group"><span class="input-label">Клапан, мл/ч</span><input data-path="virtual_bw_late" class="input-field" type="number"></div>
-                    <div class="sub-settings-grid">
-                        <div class="sub-settings-group">
-                            <h5 class="sub-settings-title">Режим расчета</h5>
-                            <div class="input-group"><span class="input-label">Желаемая скорость, мл/ч</span><input data-path="late_heads.targetFlowMlh" class="input-field" type="number" placeholder="Авто"></div>
-                        </div>
-                        <div class="sub-settings-group ssvc-grid">
-                            <h5 class="sub-settings-title">Настройки SSVC</h5>
-                            <div id="ssvc-late_heads" class="input-group"><span class="input-label">Период, с</span><input type="number" data-path="ssvcSettings.late_heads.1" class="input-field" step="1"></div>
-                            <div class="input-group"><span class="input-label">Открытие, мс</span><input type="number" data-path="ssvcSettings.late_heads.0" class="input-field" step="0.1"></div>
-                        </div>
-                    </div>
-                </div>
-                <div class="results-col">
-                    <h4 class="col-title">Расчетные значения</h4>
-                    <div id="an-fractions-lateHeadsMl" class="analytics-item"><span class="analytics-label">Объем</span><div class="value-container"><span class="analytics-value" data-result="analytics.fractions.lateHeadsMl"></span></div></div>
-                    <div id="an-flows-late_heads" class="analytics-item"><span class="analytics-label">Скорость</span><div class="value-container"><span class="analytics-value" data-result="analytics.flows.late_heads"></span><span class="initial-value" data-result="analytics.refluxRatio.late_heads"></span></div></div>
-                    <div id="an-timers-late_heads_timer" class="analytics-item"><span class="analytics-label">Время</span><div class="value-container"><span class="analytics-value" data-result="analytics.timers.late_heads"></span></div></div>
-                </div>
-            </div>
-        </details>
-
-        <!-- Тело -->
-        <details class="fraction-details" open>
-            <summary>
-                <div class="summary-content active">
-                    <span>Тело</span>
-                    <svg class="chevron" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg>
-                </div>
-            </summary>
-            <div class="fraction-body fraction-settings">
-                <div class="settings-col">
-                    <h4 class="col-title">Параметры отбора</h4>
-                    <div class="input-group"><span class="input-label">% от АС</span><input data-path="hearts.percent" class="input-field" type="number"></div>
-                    <div class="input-group"><span class="input-label">T завершения, °C</span><input data-path="ssvcSettings.hearts_finish_temp" class="input-field" type="number" step="0.1" placeholder="0 = по %"></div>
-                    <div class="input-group"><span class="input-label">Снижение скорости, %</span><input data-path="ssvcSettings.decrement" class="input-field" type="number"></div>
-                    <div class="input-group"><span class="input-label">Клапан, мл/ч</span><input data-path="ssvcSettings.valve_bw.1" class="input-field" type="number"></div>
-                    <div class="sub-settings-grid">
-                        <div class="sub-settings-group">
-                            <h5 class="sub-settings-title">Скорость тела</h5>
-                            <div class="input-group"><span class="input-label">Желаемая, мл/ч</span><input data-path="hearts.targetFlowMlh" class="input-field" type="number" placeholder="Авто"></div>
-                        </div>
-                        <div class="sub-settings-group ssvc-grid">
-                            <h5 class="sub-settings-title">Настройки SSVC</h5>
-                            <div id="ssvc-hearts" class="input-group"><span class="input-label">Период, с</span><input type="number" data-path="ssvcSettings.hearts.1" class="input-field" step="1"></div>
-                            <div class="input-group"><span class="input-label">Открытие, мс</span><input type="number" data-path="ssvcSettings.hearts.0" class="input-field" step="0.1"></div>
-                        </div>
-                    </div>
-                </div>
-                <div class="results-col">
-                    <h4 class="col-title">Расчетные значения</h4>
-                    <div id="an-fractions-heartsMl" class="analytics-item"><span class="analytics-label">Объем</span><div class="value-container"><span class="analytics-value" data-result="analytics.fractions.heartsMl"></span></div></div>
-                    <div id="an-flows-hearts" class="analytics-item"><span class="analytics-label">Скорость</span><div class="value-container"><span class="analytics-value" data-result="analytics.flows.hearts"></span><span class="initial-value" data-result="analytics.flows.hearts_final"></span></div></div>
-                    <div id="an-timers-hearts_timer" class="analytics-item"><span class="analytics-label">Время</span><div class="value-container"><span class="analytics-value" data-result="analytics.timers.hearts"></span></div></div>
-                </div>
-            </div>
-        </details>
-
-        <!-- Хвосты -->
-        <details class="fraction-details" id="details-tails">
-            <summary>
-                <div class="summary-content" id="summary-tails">
-                    <span>Хвосты</span>
-                    <div class="summary-controls">
-                        <input type="checkbox" data-path="tails.enabled" onclick="event.stopPropagation()">
-                        <svg class="chevron" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewbox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg>
-                    </div>
-                </div>
-            </summary>
-            <div class="fraction-body fraction-settings">
-                <div class="settings-col">
-                    <h4 class="col-title">Параметры отбора</h4>
-                    <div class="input-group"><span class="input-label">% от АС</span><input data-path="tails.percent" class="input-field" type="number"></div>
-                    <div class="input-group"><span class="input-label">Клапан, мл/ч</span><input data-path="virtual_bw_tails" class="input-field" type="number"></div>
-                    <div class="sub-settings-grid">
-                        <div class="sub-settings-group">
-                            <h5 class="sub-settings-title">Режим расчета</h5>
-                            <div class="input-group"><span class="input-label">Желаемая скорость, мл/ч</span><input data-path="tails.targetFlowMlh" class="input-field" type="number" placeholder="Авто"></div>
-                        </div>
-                        <div class="sub-settings-group ssvc-grid">
-                            <h5 class="sub-settings-title">Настройки SSVC</h5>
-                            <div id="ssvc-tails" class="input-group"><span class="input-label">Период, с</span><input type="number" data-path="ssvcSettings.tails.1" class="input-field" step="1"></div>
-                            <div class="input-group"><span class="input-label">Открытие, мс</span><input type="number" data-path="ssvcSettings.tails.0" class="input-field" step="0.1"></div>
-                        </div>
-                    </div>
-                </div>
-                <div class="results-col">
-                    <h4 class="col-title">Расчетные значения</h4>
-                    <div id="an-fractions-tailsMl" class="analytics-item"><span class="analytics-label">Объем</span><div class="value-container"><span class="analytics-value" data-result="analytics.fractions.tailsMl"></span></div></div>
-                    <div id="an-flows-tails" class="analytics-item"><span class="analytics-label">Скорость</span><div class="value-container"><span class="analytics-value" data-result="analytics.flows.tails"></span><span class="initial-value" data-result="analytics.refluxRatio.tails"></span></div></div>
-                    <div id="an-timers-tails_timer" class="analytics-item"><span class="analytics-label">Время</span><div class="value-container"><span class="analytics-value" data-result="analytics.timers.tails"></span></div></div>
-                </div>
-            </div>
-        </details>
-    </div>
-
-    <!-- ======================================================================= -->
-    <!-- ИТОГОВАЯ АНАЛИТИКА                                                      -->
-    <!-- ======================================================================= -->
-    <div class="card final-analytics-card">
-        <h3 class="card-title">Итоговая аналитика процесса</h3>
-        <div class="final-analytics-grid">
-            <div id="an-totalAS" class="analytics-item"><span class="analytics-label">Общий АС</span><div class="value-container"><span class="analytics-value" data-result="analytics.totalAS"></span></div></div>
-            <div id="an-boilingTemp" class="analytics-item"><span class="analytics-label">T° кипения</span><div class="value-container"><span class="analytics-value" data-result="analytics.boilingTemp"></span></div></div>
-            <div id="an-residueMl" class="analytics-item"><span class="analytics-label">Остаток в кубе</span><div class="value-container"><span class="analytics-value" data-result="analytics.residueMl"></span></div></div>
-            <div id="an-total_process_timer" class="analytics-item"><span class="analytics-label">Общее время</span><div class="value-container"><span class="analytics-value large" data-result="analytics.timers.total_process"></span></div></div>
-        </div>
-    </div>
+<!-- CALCULATOR:START -->
+<div class="calculator-page" id="app">
+<div class="calc-toolbar">
+<p class="calc-lead">Оценка плана ректификации: фракции, скорости и таймеры по профилю. Расчёт идеализирован (без нагрева, теплопотерь и стопов по ТД1) — это порядок величин и согласованность параметров, а не гарантия процесса.</p>
+<button type="button" id="reset-all-btn" class="calc-reset" title="Сбросить все настройки к значениям по умолчанию">Сбросить всё</button>
 </div>
-
-<script>
-    // Mutual exclusion handlers for Heads
-    function handleHeadsFlowInput(e) {
-        if (e.target.value) {
-            const targetCyclesInput = document.querySelector('[data-path="heads.targetCycles"]');
-            if (targetCyclesInput) {
-                targetCyclesInput.value = '';
-                // Manually trigger input event to notify the calculator
-                targetCyclesInput.dispatchEvent(new Event('input', { bubbles: true }));
-            }
-        }
-    }
-
-    function handleHeadsCyclesInput(e) {
-        if (e.target.value) {
-            const targetFlowMlhInput = document.querySelector('[data-path="heads.targetFlowMlh"]');
-            if (targetFlowMlhInput) {
-                targetFlowMlhInput.value = '';
-                targetFlowMlhInput.dispatchEvent(new Event('input', { bubbles: true }));
-            }
-        }
-    }
-</script>
-
-
+<div class="calc-layout">
+<nav class="calc-steps" aria-label="Шаги расчёта">
+<a class="calc-step-link" href="#step-1"><span class="calc-step-num" aria-hidden="true">1</span>Сырьё</a>
+<a class="calc-step-link" href="#step-2"><span class="calc-step-num" aria-hidden="true">2</span>Оборудование</a>
+<a class="calc-step-link" href="#step-3"><span class="calc-step-num" aria-hidden="true">3</span>Фракции</a>
+<a class="calc-step-link" href="#step-4"><span class="calc-step-num" aria-hidden="true">4</span>Проверка</a>
+</nav>
+<div class="calc-content">
+<section class="calc-section" id="step-1" aria-labelledby="step-1-title">
+<h2 class="calc-section-title" id="step-1-title"><span class="calc-step-num" aria-hidden="true">1</span>Сырьё</h2>
+<p class="calc-section-goal">Что залито в куб и с какой мощностью греем.</p>
+<div class="calc-fields">
+<div class="calc-field"><label for="calc-volume">Объём заливки, л</label><input id="calc-volume" class="calc-input" data-path="volumeL" type="number" step="0.5" inputmode="decimal"></div>
+<div class="calc-field"><label for="calc-strength">Крепость сырца, % об.</label><input id="calc-strength" class="calc-input" data-path="strengthVol" type="number" step="0.1" inputmode="decimal"></div>
+<div class="calc-field"><label for="calc-power">Мощность нагрева, кВт</label><input id="calc-power" class="calc-input" data-path="powerKw" type="number" step="0.1" inputmode="decimal"></div>
+<div class="calc-field"><label for="calc-stabilization">Стабилизация, мин</label><input id="calc-stabilization" class="calc-input" data-path="stabilizationMin" type="number" step="1" inputmode="numeric"></div>
 </div>
+<p class="calc-issue-slot" data-issue-for="volumeL" aria-live="polite"></p>
+<p class="calc-issue-slot" data-issue-for="strengthVol" aria-live="polite"></p>
+<p class="calc-issue-slot" data-issue-for="powerKw" aria-live="polite"></p>
+<p class="calc-issue-slot" data-issue-for="stabilizationMin" aria-live="polite"></p>
+<dl class="calc-readout">
+<div class="calc-readout-item"><dt>АС в кубе</dt><dd data-result="analytics.totalAS"></dd></div>
+<div class="calc-readout-item"><dt>T кипения в кубе</dt><dd data-result="analytics.boilingTemp"></dd></div>
+</dl>
+<p class="calc-hint">АС = объём × крепость; T кипения — по кривой кипения куба при 1 атм.</p>
+</section>
+<section class="calc-section" id="step-2" aria-labelledby="step-2-title">
+<h2 class="calc-section-title" id="step-2-title"><span class="calc-step-num" aria-hidden="true">2</span>Оборудование</h2>
+<p class="calc-section-goal">Пропускная способность клапанов и периоды SSVC. Открытие клапана рассчитывается, а не вводится.</p>
+<fieldset class="calc-fieldset">
+<legend>Пропускная способность клапанов, мл/ч</legend>
+<div class="calc-fields">
+<div class="calc-field"><label for="calc-bw-heads">Клапан голов</label><input id="calc-bw-heads" class="calc-input" data-path="ssvcSettings.valve_bw.0" type="number" step="100" inputmode="numeric"></div>
+<div class="calc-field"><label for="calc-bw-hearts">Клапан тела</label><input id="calc-bw-hearts" class="calc-input" data-path="ssvcSettings.valve_bw.1" type="number" step="100" inputmode="numeric"></div>
+<div class="calc-field"><label for="calc-bw-third">Клапан 3 (подголовники/хвосты)</label><input id="calc-bw-third" class="calc-input" data-path="ssvcSettings.valve_bw.2" type="number" step="100" inputmode="numeric"></div>
+</div>
+<p class="calc-issue-slot" data-issue-for="ssvcSettings.valve_bw" aria-live="polite"></p>
+</fieldset>
+<fieldset class="calc-fieldset">
+<legend>Периоды SSVC, с</legend>
+<div class="calc-fields">
+<div class="calc-field"><label for="calc-period-heads">Головы</label><input id="calc-period-heads" class="calc-input" data-path="ssvcSettings.heads.1" type="number" step="1" inputmode="numeric"></div>
+<div class="calc-field"><label for="calc-period-late">Подголовники</label><input id="calc-period-late" class="calc-input" data-path="ssvcSettings.late_heads.1" type="number" step="1" inputmode="numeric"></div>
+<div class="calc-field"><label for="calc-period-hearts">Тело</label><input id="calc-period-hearts" class="calc-input" data-path="ssvcSettings.hearts.1" type="number" step="1" inputmode="numeric"></div>
+<div class="calc-field"><label for="calc-period-tails">Хвосты</label><input id="calc-period-tails" class="calc-input" data-path="ssvcSettings.tails.1" type="number" step="1" inputmode="numeric"></div>
+</div>
+</fieldset>
+<table class="calc-table">
+<caption>Расчётное открытие клапана</caption>
+<thead><tr><th scope="col">Стадия</th><th scope="col">Открытие, с</th></tr></thead>
+<tbody>
+<tr><th scope="row">Головы</th><td data-result="ssvcSettings.heads.0"></td></tr>
+<tr><th scope="row">Подголовники</th><td data-result="ssvcSettings.late_heads.0"></td></tr>
+<tr><th scope="row">Тело</th><td data-result="ssvcSettings.hearts.0"></td></tr>
+<tr><th scope="row">Хвосты</th><td data-result="ssvcSettings.tails.0"></td></tr>
+</tbody>
+</table>
+<p class="calc-hint">Открытие = требуемая доля периода при выбранной скорости; если оно не влезает в период или лимит 99,9 с, модель сообщает ошибку ниже.</p>
+</section>
+<section class="calc-section" id="step-3" aria-labelledby="step-3-title">
+<h2 class="calc-section-title" id="step-3-title"><span class="calc-step-num" aria-hidden="true">3</span>Фракции</h2>
+<p class="calc-section-goal">Доли задаются в % от АС и означают одно и то же для всех фракций. Клапан 3 — подголовники или хвосты.</p>
+<div class="calc-fractions">
+<article class="calc-fraction">
+<header class="calc-fraction-head"><h3>Головы</h3><label class="calc-switch"><input type="checkbox" data-path="heads.enabled"> включены</label></header>
+<div class="calc-fraction-body">
+<div class="calc-field"><label for="calc-heads-percent">Доля, % от АС</label><input id="calc-heads-percent" class="calc-input" data-path="heads.percent" type="number" step="0.5" inputmode="decimal"></div>
+<div class="calc-field"><label for="calc-heads-cycles">Циклы полного испарения АС</label><input id="calc-heads-cycles" class="calc-input" data-path="heads.targetCycles" type="number" step="0.1" placeholder="Авто (2)" inputmode="decimal"></div>
+<div class="calc-field"><label for="calc-heads-flow">Скорость, мл/ч</label><input id="calc-heads-flow" class="calc-input" data-path="heads.targetFlowMlh" type="number" step="1" placeholder="Авто" inputmode="numeric"></div>
+</div>
+<p class="calc-issue-slot" data-issue-for="heads.percent" aria-live="polite"></p>
+<dl class="calc-fraction-results">
+<div><dt>Объём</dt><dd data-result="analytics.fractions.headsMl"></dd></div>
+<div><dt>Скорость</dt><dd><span data-result="analytics.flows.heads"></span><span class="calc-strike" data-result="analytics.flows.heads_final"></span></dd></div>
+<div><dt>Время</dt><dd data-result="analytics.timers.heads"></dd></div>
+<div><dt>Полное испарение АС</dt><dd data-result="analytics.oneCycleTime"></dd></div>
+</dl>
+</article>
+<article class="calc-fraction">
+<header class="calc-fraction-head"><h3>Подголовники</h3><label class="calc-switch"><input type="checkbox" data-path="late_heads.enabled"> включены</label></header>
+<div class="calc-fraction-body">
+<div class="calc-field"><label for="calc-late-percent">Доля, % от АС</label><input id="calc-late-percent" class="calc-input" data-path="late_heads.percent" type="number" step="0.5" inputmode="decimal"></div>
+<div class="calc-field"><label for="calc-late-flow">Скорость, мл/ч</label><input id="calc-late-flow" class="calc-input" data-path="late_heads.targetFlowMlh" type="number" step="1" placeholder="Авто" inputmode="numeric"></div>
+</div>
+<p class="calc-issue-slot" data-issue-for="late_heads.percent" aria-live="polite"></p>
+<dl class="calc-fraction-results">
+<div><dt>Объём</dt><dd data-result="analytics.fractions.lateHeadsMl"></dd></div>
+<div><dt>Скорость</dt><dd><span data-result="analytics.flows.late_heads"></span><span class="calc-strike" data-result="analytics.refluxRatio.late_heads"></span></dd></div>
+<div><dt>Время</dt><dd data-result="analytics.timers.late_heads"></dd></div>
+</dl>
+</article>
+<article class="calc-fraction">
+<header class="calc-fraction-head"><h3>Тело</h3></header>
+<div class="calc-fraction-body">
+<div class="calc-field"><label for="calc-hearts-percent">Доля, % от АС</label><input id="calc-hearts-percent" class="calc-input" data-path="hearts.percent" type="number" step="0.5" inputmode="decimal"></div>
+<div class="calc-field"><label for="calc-hearts-finish">Температура в кубе при завершении, °C</label><input id="calc-hearts-finish" class="calc-input" data-path="ssvcSettings.hearts_finish_temp" type="number" step="0.1" placeholder="0 = по %" inputmode="decimal"></div>
+<div class="calc-field"><label for="calc-hearts-flow">Скорость, мл/ч</label><input id="calc-hearts-flow" class="calc-input" data-path="hearts.targetFlowMlh" type="number" step="1" placeholder="Авто (R≈3.5)" inputmode="numeric"></div>
+<div class="calc-field"><label for="calc-hearts-decrement">Снижение при стопе, %</label><input id="calc-hearts-decrement" class="calc-input" data-path="ssvcSettings.decrement" type="number" step="1" min="0" max="100" inputmode="numeric"></div>
+</div>
+<p class="calc-issue-slot" data-issue-for="hearts.percent" aria-live="polite"></p>
+<dl class="calc-fraction-results">
+<div><dt>Объём</dt><dd data-result="analytics.fractions.heartsMl"></dd></div>
+<div><dt>Скорость</dt><dd><span data-result="analytics.flows.hearts"></span><span class="calc-strike" data-result="analytics.flows.hearts_final"></span></dd></div>
+<div><dt>Средняя скорость</dt><dd data-result="analytics.flows.hearts_avg"></dd></div>
+<div><dt>Время</dt><dd data-result="analytics.timers.hearts"></dd></div>
+</dl>
+<p class="calc-hint">Стопы по ТД1 и повторные предекременты не моделируются: реальное время тела ≥ расчётного, декремент влияет только на контроллер.</p>
+</article>
+<article class="calc-fraction">
+<header class="calc-fraction-head"><h3>Хвосты</h3><label class="calc-switch"><input type="checkbox" data-path="tails.enabled"> включены</label></header>
+<div class="calc-fraction-body">
+<div class="calc-field"><label for="calc-tails-percent">Доля, % от АС</label><input id="calc-tails-percent" class="calc-input" data-path="tails.percent" type="number" step="0.5" inputmode="decimal"></div>
+<div class="calc-field"><label for="calc-tails-flow">Скорость, мл/ч</label><input id="calc-tails-flow" class="calc-input" data-path="tails.targetFlowMlh" type="number" step="1" placeholder="Авто" inputmode="numeric"></div>
+</div>
+<p class="calc-issue-slot" data-issue-for="tails.percent" aria-live="polite"></p>
+<dl class="calc-fraction-results">
+<div><dt>Объём</dt><dd data-result="analytics.fractions.tailsMl"></dd></div>
+<div><dt>Скорость</dt><dd><span data-result="analytics.flows.tails"></span><span class="calc-strike" data-result="analytics.refluxRatio.tails"></span></dd></div>
+<div><dt>Время</dt><dd data-result="analytics.timers.tails"></dd></div>
+</dl>
+</article>
+</div>
+<div class="calc-secondary">
+<h3 class="calc-secondary-title">Формула, гистерезис и предекремент</h3>
+<p class="calc-section-goal">Служебные поля SSVC для настройки устройства. Расчёт показывает, когда снижение скорости реально начнётся.</p>
+<div class="calc-fields">
+<div class="calc-field"><label for="calc-formula">Режим снижения</label><select id="calc-formula" class="calc-input" data-path="ssvcSettings.formula"><option value="0">Выкл</option><option value="1">Формула</option><option value="2">Авто 92+</option></select></div>
+<div class="calc-field"><label for="calc-formula-start">Начало формулы, °C</label><input id="calc-formula-start" class="calc-input" data-path="ssvcSettings.formula_start_temp" type="number" step="0.1" min="84" max="100" inputmode="decimal"></div>
+<div class="calc-field"><label for="calc-first-predec">Ожидаемая T первого предекремента, °C</label><input id="calc-first-predec" class="calc-input" data-path="planning.firstPredecTd2" type="number" step="0.1" min="92" max="99" inputmode="decimal"></div>
+<div class="calc-field"><label for="calc-hyst">Гистерезис, °C</label><input id="calc-hyst" class="calc-input" data-path="ssvcSettings.hyst" type="number" step="0.01" min="0" max="50" inputmode="decimal"></div>
+<div class="calc-field"><label for="calc-predec">Предекремент</label><select id="calc-predec" class="calc-input" data-path="ssvcSettings.predec"><option value="0">Выкл</option><option value="7">0,07 °C</option><option value="13">0,13 °C</option></select></div>
+</div>
+<dl class="calc-fraction-results">
+<div><dt>Формула</dt><dd><span data-result="analytics.formula.start"></span> → <span data-result="analytics.formula.end"></span></dd></div>
+<div id="an-formula-drop"><dt>Снижение на предекременте</dt><dd data-result="analytics.formula.initialDropPct"></dd></div>
+</dl>
+<p class="calc-hint">Оценка: линейное снижение от начала формулы до 99 °C; в «Авто 92+» начало фиксировано на 92 °C. Для 0,07 °C нужен гистерезис ≥ 0,12 °C, для 0,13 °C — ≥ 0,18 °C.</p>
+</div>
+</section>
+<section class="calc-section" id="step-4" aria-labelledby="step-4-title">
+<h2 class="calc-section-title" id="step-4-title"><span class="calc-step-num" aria-hidden="true">4</span>Проверка и результат</h2>
+<p class="calc-section-goal">Сводка плана и предупреждения модели: что получится и что стоит поправить.</p>
+<div id="fraction-warning" class="calc-warning" role="status" aria-live="polite"></div>
+<div id="protection-warning" class="calc-warning" role="status" aria-live="polite" aria-atomic="true"></div>
+<ul id="calc-issues" class="calc-issues" aria-live="polite"></ul>
+<dl class="calc-totals">
+<div><dt>Общий АС</dt><dd data-result="analytics.totalAS"></dd></div>
+<div><dt>Время этапов</dt><dd data-result="analytics.timers.total_process"></dd></div>
+<div><dt>Остаток в кубе</dt><dd data-result="analytics.residueMl"></dd></div>
+<div><dt>Крепость остатка</dt><dd data-result="analytics.residualFortress"></dd></div>
+<div><dt>Стабилизация</dt><dd data-result="analytics.stabilizationSec"></dd></div>
+</dl>
+<p class="calc-hint">Время этапов не включает нагрев куба. Допущения: пар стадии имеет крепость продукта (96 % об., хвосты — заданная крепость, 45 % об. по умолчанию), давление 1 атм, потерь тепла нет.</p>
+</section>
+</div>
+<aside class="calc-summary" aria-labelledby="calc-summary-title">
+<h2 class="calc-summary-title" id="calc-summary-title">Сводка</h2>
+<dl class="calc-summary-list">
+<div><dt>АС</dt><dd data-result="analytics.totalAS"></dd></div>
+<div><dt>Время</dt><dd data-result="analytics.timers.total_process"></dd></div>
+<div><dt>Остаток</dt><dd data-result="analytics.residueMl"></dd></div>
+<div><dt>Крепость остатка</dt><dd data-result="analytics.residualFortress"></dd></div>
+</dl>
+<p id="calc-issues-summary" class="calc-summary-note" aria-live="polite">Без предупреждений</p>
+</aside>
+</div>
+</div>
+<!-- CALCULATOR:END --></div>
 
 
 
