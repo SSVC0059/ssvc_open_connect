@@ -88,9 +88,10 @@ export interface DeviceClientStats {
 const USER_AGENT = 'ssvc-openconnect-mcp/0.1.0';
 
 function delay(ms: number): Promise<void> {
+  // Без `unref`: пауза между повторами держит event loop, иначе тест,
+  // ожидающий повтора, завершается раньше времени (см. domain/commands.ts).
   return new Promise((resolve) => {
-    const timer = setTimeout(resolve, ms);
-    timer.unref?.();
+    setTimeout(resolve, ms);
   });
 }
 
@@ -176,7 +177,7 @@ export class DeviceClient {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(query ?? {})) {
       if (value === undefined) continue;
-      params.append(key, typeof value === 'boolean' ? String(value) : String(value));
+      params.append(key, String(value));
     }
     const suffix = params.size > 0 ? `?${params.toString()}` : '';
     return `${this.deviceUrl}${normalizedPath}${suffix}`;

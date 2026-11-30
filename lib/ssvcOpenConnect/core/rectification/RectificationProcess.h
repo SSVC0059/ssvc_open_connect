@@ -54,9 +54,30 @@ public:
     float tp2;
     bool relay;
     bool signal;
-    float relative_pressure;
     bool cfg_chgd;
     int tts;
+  };
+
+  /**
+   * Состояние датчика давления в кубе.
+   *
+   * Живёт отдельно от `Metrics`, потому что `update()` очищает `metric = {}` на
+   * каждом кадре SSVC: поля, которые пишет задача давления, там бы просто
+   * стирались до попадания в `/rest/telemetry`.
+   *
+   * Пишет `pressureSenderTask`, читает `writeTelemetryTo` из задачи телеметрии —
+   * обе стороны под `_pressureMux` (короткая критическая секция, без вложенных
+   * мьютексов, поэтому взаимная блокировка невозможна).
+   */
+  struct PressureState
+  {
+    /** Разрежение, мм рт. ст.: атмосферное (SSVC + поправка) − давление в кубе. */
+    float vacuumMmhg = 0.0f;
+    /** true, если разрежение измерено: есть валидный датчик давления в зоне куба. */
+    bool valid = false;
+    /** Последнее значение, поставленное в очередь как `tank_mmhg_act`. */
+    float tankMmhgAct = 0.0f;
+    bool tankMmhgActSent = false;
   };
 
   struct Metrics
@@ -138,8 +159,26 @@ private:
   // Приватный конструктор
   RectificationProcess();
 
-  float initial_pressure;
-  bool initial_pressure_set;
+  /**
+   * Последнее разрежение, поставленное в очередь как `tank_mmhg_act`.
+   *
+   * Нужно, чтобы не повторять одну и ту же команду каждые 5 с и чтобы не
+   * отправить `0` вместо заданного в профиле разрежения, пока датчик в кубе
+   * ещё не увидел вакуум. Пишет и читает только задача pressureSenderTask.
+   */
+  float _lastSentTankMmhgAct = 0.0f;
+  bool _lastSentTankMmhgActSet = false;
+
+  /** Снимок состояния давления: см. PressureState о том, почему не в `metric`. */
+  PressureState _pressure;
+  portMUX_TYPE _pressureMux = portMUX_INITIALIZER_UNLOCKED;
+
+  /** Публикует состояние давления для телеметрии (короткая критическая секция). */
+  void setPressureState(const float vacuumMmhg, const bool valid,
+                        const float tankMmhgAct = 0.0f, const bool tankMmhgActSent = false);
+
+  /** Сбрасывает состояние давления при старте нового процесса. */
+  void resetPressureState();
 
   static void update(void* pvParameters);
   [[noreturn]] static void pressureSenderTask(void* pvParameters);

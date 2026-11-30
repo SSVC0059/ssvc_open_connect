@@ -63,7 +63,7 @@ export const GENERAL_SETTINGS_EXPECTED_REQUESTS = {
 		controlType: 'modal'
 	} satisfies GeneralSettingsFieldSpec,
 	tank_mmhg: {
-		label: 'Поправка давления в кубе',
+		label: 'Разрежение в кубе',
 		field: 'tank_mmhg',
 		valueDescription: 'число, мм рт. ст.',
 		expectedRequestBody: 10,

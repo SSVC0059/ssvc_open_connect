@@ -239,7 +239,11 @@
 			</div>
 		{/if}
 
-		<SettingRow label="Давление в кубе" field="tank_mmhg">
+		<SettingRow
+			label="Разрежение в кубе"
+			field="tank_mmhg"
+			hint="Настройка SSVC: на сколько давление в кубе ниже атмосферного"
+		>
 			<!-- `id` от прежней подписи: NumberInput не принимает id, поэтому
 			     держим его на обёртке контрола. -->
 			<div id="tankPressure">

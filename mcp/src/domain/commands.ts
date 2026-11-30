@@ -500,9 +500,12 @@ export interface CommandJournalWait extends CommandJournalView {
 }
 
 function defaultSleep(ms: number): Promise<void> {
+  // Без `unref`: пауза — часть активного ожидания, и таймер обязан держать
+  // event loop. С `unref` node --test завершал файл раньше времени
+  // («Promise resolution is still pending but the event loop has already
+  // resolved») и следующие тесты падали как cancelledByParent.
   return new Promise((resolve) => {
-    const timer = setTimeout(resolve, ms);
-    timer.unref?.();
+    setTimeout(resolve, ms);
   });
 }
 

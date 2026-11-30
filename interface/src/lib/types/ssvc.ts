@@ -120,6 +120,14 @@ export type commonType = {
 	hysteresis?: number;
 	cfg_chgd?: boolean;
 	tts?: number;
+	/**
+	 * Разрежение в кубе, мм рт. ст.: атмосферное (SSVC + поправка) − давление
+	 * в кубе. Присутствует только когда разрежение измерено — есть валидный
+	 * датчик давления в зоне куба.
+	 */
+	relative_pressure?: number;
+	/** Последнее значение, отправленное в SSVC как `tank_mmhg_act` (диагностика). */
+	tank_mmhg_act?: number;
 };
 
 export type SsvcLogStatus = {
@@ -294,6 +302,11 @@ export type OcHardwareConfigResponse = {
 	bmp581I2cAddress: number;
 	/** I²C probe at `bmp581I2cAddress` when `pressureSensorEnabled` (from GET/PUT). */
 	bmp581ProbeOk?: boolean;
+	/**
+	 * Калибровочная поправка барометра SSVC, мм рт. ст.:
+	 * `BMP581 − SSVC` на момент калибровки. 0 — поправка не задана.
+	 */
+	pressureOffsetMmhg?: number;
 	userRelayPcfEnabled: boolean;
 	/** Ordered I²C addresses (7-bit); index = chip order (first = alarm outputs). */
 	relayPcf8574Addresses: number[];

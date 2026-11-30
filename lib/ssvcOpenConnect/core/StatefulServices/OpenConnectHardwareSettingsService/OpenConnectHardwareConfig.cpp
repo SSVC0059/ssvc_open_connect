@@ -142,6 +142,7 @@ void OpenConnectHardwareConfig::read(OpenConnectHardwareConfig& s, JsonObject& r
     root["schemaVersion"] = s.schemaVersion;
     root["pressureSensorEnabled"] = s.pressureSensorEnabled;
     root["bmp581I2cAddress"] = s.bmp581I2cAddress;
+    root["pressureOffsetMmhg"] = s.pressureOffsetMmhg;
     root["userRelayPcfEnabled"] = s.userRelayPcfEnabled;
     {
         JsonArray arr = root["relayPcf8574Addresses"].to<JsonArray>();
@@ -220,6 +221,17 @@ StateUpdateResult OpenConnectHardwareConfig::update(JsonObject& root, OpenConnec
         const uint8_t addr = static_cast<uint8_t>(rawAddr);
         if (addr != s.bmp581I2cAddress) {
             s.bmp581I2cAddress = addr;
+            changed = true;
+        }
+    }
+
+    if (root["pressureOffsetMmhg"].is<float>() || root["pressureOffsetMmhg"].is<int>()) {
+        const float v = root["pressureOffsetMmhg"].as<float>();
+        if (!OpenConnectHardwareConfig::isValidPressureOffset(v)) {
+            return fail();
+        }
+        if (v != s.pressureOffsetMmhg) {
+            s.pressureOffsetMmhg = v;
             changed = true;
         }
     }

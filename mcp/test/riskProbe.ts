@@ -129,5 +129,5 @@ export async function probeDestructiveTools(
 /** Имена инструментов класса ≥3 (требуют `confirm` + `reason`) — вычисляется, не хардкодится. */
 export async function risk3ToolNames(tools: readonly ToolDef[] = allTools): Promise<string[]> {
   const probes = await probeDestructiveTools(tools);
-  return probes.filter((probe) => probe.requiresReason).map((probe) => probe.name).sort();
+  return probes.filter((probe) => probe.requiresReason).map((probe) => probe.name).sort((a, b) => a.localeCompare(b));
 }

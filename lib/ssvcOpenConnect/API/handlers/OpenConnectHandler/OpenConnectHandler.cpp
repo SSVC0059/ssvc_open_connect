@@ -544,9 +544,13 @@ void OpenConnectHandler::putHardwareConfig(AsyncWebServerRequest* request, JsonV
         "rest");
 
     if (result == StateUpdateResult::ERROR) {
+        // Поля проверяются в OpenConnectHardwareConfig::update, и причину оттуда
+        // не вернуть (контракт StatefulService — только ERROR). Перечисляем всё,
+        // что проверяется, включая калибровочную поправку: сообщение про адреса
+        // и пины сбивало с толку при отказе по давлению.
         request->send(400, "application/json",
-                      R"({"success":false,"error":"validation_failed",)"
-                      R"("message":"Настройки не прошли проверку: адреса, пины или привязка зон"})");
+                      R"json({"success":false,"error":"validation_failed",)json"
+                      R"json("message":"Настройки не прошли проверку: адреса I²C, пины, привязка зон или поправка давления (±30 мм рт. ст.)"})json");
         return;
     }
 
@@ -855,4 +859,131 @@ void OpenConnectHandler::getXkc25VerifyStatus(AsyncWebServerRequest* request) {
     String body;
     serializeJson(doc, body);
     request->send(200, "application/json", body);
+}
+
+namespace {
+
+/**
+ * Текущее показание датчика давления (BMP581), мм рт. ст.
+ *
+ * Зона не фильтруется: при калибровке датчик должен стоять в той же среде, что
+ * и барометр SSVC, а зона BMP581 задана как `TANK` жёстко в конструкторе. Берём
+ * первое валидное показание любого датчика типа PRESSURE.
+ */
+bool readPressureSensorMmHg(float& valueOut) {
+    const auto grouped =
+        SensorManager::getInstance().getAllSensorsGroupedByZone(MeasuredValueType::PRESSURE);
+    for (const auto& zone : grouped) {
+        for (const AbstractSensor* sensor : zone.second) {
+            if (sensor != nullptr && sensor->isDataValid() && sensor->getData() > 0.0f) {
+                valueOut = sensor->getData();
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+/** Атмосферное давление по барометру SSVC из последней телеметрии, мм рт. ст. */
+bool readSsvcMmHg(float& valueOut) {
+    TelemetryService* const service = TelemetryService::getInstance();
+    if (service == nullptr) {
+        return false;
+    }
+
+    String telemetryJson;
+    service->read([&telemetryJson](TelemetryState& state) {
+        telemetryJson = state.telemetryJson;
+    });
+    if (telemetryJson.isEmpty()) {
+        return false;
+    }
+
+    // Разбор во временный документ в PSRAM: тот же подход, что в getSnapshot().
+    JsonSpiRamAllocator allocator;
+    allocator.setTag("PressureCal");
+    JsonDocument doc(&allocator);
+    if (deserializeJson(doc, telemetryJson) != DeserializationError::Ok) {
+        return false;
+    }
+    const JsonVariantConst commonMmhg = doc["telemetry"]["common"]["mmhg"];
+    if (commonMmhg.isNull()) {
+        return false;
+    }
+    const float value = commonMmhg.as<float>();
+    if (!(value > 0.0f)) {
+        return false;
+    }
+    valueOut = value;
+    return true;
+}
+
+} // namespace
+
+void OpenConnectHandler::postPressureCalibrate(AsyncWebServerRequest* request)
+{
+    AsyncJsonResponse* response = new AsyncJsonResponse();
+    JsonObject root = response->getRoot();
+
+    float bmpMmHg = 0.0f;
+    float ssvcMmHg = 0.0f;
+
+    // Поправка имеет смысл только когда оба прибора показывают одну и ту же среду.
+    // Если датчика нет или телеметрия ещё не пришла — честный отказ, а не тихий
+    // ноль в конфиге: нулевая поправка означает «калибровка не требуется».
+    if (!readPressureSensorMmHg(bmpMmHg)) {
+        root["status"] = "error";
+        root["reason"] = "no_pressure_sensor";
+        root["message"] = "Нет валидных показаний датчика давления (BMP581)";
+        response->setLength();
+        request->send(response);
+        return;
+    }
+    if (!readSsvcMmHg(ssvcMmHg)) {
+        root["status"] = "error";
+        root["reason"] = "no_ssvc_pressure";
+        root["message"] = "Нет данных барометра SSVC в телеметрии";
+        response->setLength();
+        request->send(response);
+        return;
+    }
+
+    // offset = BMP581 − SSVC: применяется как «SSVC + offset».
+    const float offset = bmpMmHg - ssvcMmHg;
+    root["bmp581"] = bmpMmHg;
+    root["ssvc"] = ssvcMmHg;
+    root["offset"] = offset;
+
+    if (!OpenConnectHardwareConfig::isValidPressureOffset(offset)) {
+        root["status"] = "error";
+        root["reason"] = "offset_out_of_range";
+        root["message"] = "Показания расходятся слишком сильно — проверьте, что датчики в одной среде";
+        root["limit"] = OpenConnectHardwareConfig::kPressureOffsetLimitMmhg;
+        response->setLength();
+        request->send(response);
+        return;
+    }
+
+    // Нулевая поправка — законное состояние («калибровка не нужна»), поэтому
+    // сохраняется и она: иначе прежнюю поправку нельзя было бы отменить.
+    const StateUpdateResult result = OpenConnectHardwareSettingsService::instance().update(
+        [&offset](OpenConnectHardwareConfig& cfg) {
+            if (cfg.pressureOffsetMmhg == offset) {
+                return StateUpdateResult::UNCHANGED;
+            }
+            cfg.pressureOffsetMmhg = offset;
+            return StateUpdateResult::CHANGED;
+        },
+        "pressure-calibrate");
+
+    const bool saved = result != StateUpdateResult::ERROR;
+    root["status"] = saved ? "ok" : "error";
+    if (!saved) {
+        root["reason"] = "save_failed";
+        root["message"] = "Не удалось сохранить поправку";
+    }
+    root["pressureOffsetMmhg"] = saved ? offset : 0.0f;
+
+    response->setLength();
+    request->send(response);
 }

@@ -719,8 +719,9 @@ export function csvMetrics(csv: string): { lines: number; preview: string[] } {
 }
 
 function sleep(ms: number): Promise<void> {
+  // Без `unref`: пауза держит event loop, иначе node --test завершает файл
+  // раньше времени и ожидание остаётся «pending» (см. commands.ts).
   return new Promise((resolveSleep) => {
-    const timer = setTimeout(resolveSleep, ms);
-    timer.unref?.();
+    setTimeout(resolveSleep, ms);
   });
 }
