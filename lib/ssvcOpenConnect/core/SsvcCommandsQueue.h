@@ -27,6 +27,7 @@
 #include <cstdint>
 #include <functional>
 #include <mutex>
+#include <type_traits>
 #include <string>
 #include <unordered_map>
 #include <map>
@@ -262,7 +263,12 @@ public:
     /// {"имя", лямбда}. Обычный конструктор от std::function потребовал бы двух
     /// пользовательских преобразований (лямбда -> std::function -> CommandEntry),
     /// что std::pair не допускает; здесь преобразование одно.
-    template <typename Handler>
+    /// Ограничение отсекает сам CommandEntry: без него шаблон перехватывал бы
+    /// копирование и перемещение и вёл бы себя как «идеальная» перегрузка.
+    /// `enable_if` вместо concept: прошивка собирается с -std=gnu++14.
+    template <typename Handler,
+              typename = typename std::enable_if<
+                  !std::is_same<typename std::decay<Handler>::type, CommandEntry>::value>::type>
     CommandEntry(Handler&& handler)
         : dispatch(std::forward<Handler>(handler))
     {
