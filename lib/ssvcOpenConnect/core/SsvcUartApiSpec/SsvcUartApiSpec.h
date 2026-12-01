@@ -124,6 +124,35 @@ inline bool isValidExtendedHeads(int v) {
     return v == 0 || v == 1;
 }
 
+// === Ветки прошивки ===
+//
+// У 2.2.* этап отбора заканчивается хвостами, у 2.3.* — подголовниками.
+// Версия API у обеих веток одна (1.10), поэтому одной проверки версии мало:
+// поле чужой ветки контроллер не принимает, и SET молча теряется.
+
+/** Параметр SET, существующий только у ветки с хвостами (2.2.*). */
+inline bool isTailsBranchSetParam(const std::string& key) {
+    return key == "tails" || key == "tails_temp" || key == "parallel_v1" ||
+           key == "parallel_v3";
+}
+
+/** Параметр SET, существующий только у ветки с подголовниками (2.3.*). */
+inline bool isLateHeadsBranchSetParam(const std::string& key) {
+    return key == "late_heads" || key == "late_heads_timer" || key == "release_speed" ||
+           key == "release_timer" || key == "heads_final" || key == "extended_heads" ||
+           key == "parallel";
+}
+
+/**
+ * Допустим ли параметр SET на ветке прошивки.
+ *
+ * @param key имя параметра без значения ("tails", "heads")
+ * @param tailsBranch true — ветка 2.2.* (хвосты), false — 2.3.* (подголовники)
+ */
+inline bool isSetParamAllowedOnBranch(const std::string& key, const bool tailsBranch) {
+    return tailsBranch ? !isLateHeadsBranchSetParam(key) : !isTailsBranchSetParam(key);
+}
+
 /** Парсинг формата [time,period] — возвращает true если строка соответствует */
 inline bool parseSpeedParam(const char* param, float& outTime, int& outPeriod) {
     if (!param) return false;

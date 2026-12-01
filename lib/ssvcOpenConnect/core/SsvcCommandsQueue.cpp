@@ -887,7 +887,51 @@ bool SsvcCommandsQueue::pushCommandInQueue(const SsvcCommandType type,
   if (type == SsvcCommandType::SET) {
     std::vector<std::string> skipped;
     std::string filtered;
-    if (!SsvcApiCapabilities::filterSetParameters(parameters, deviceCode, skipped, filtered)) {
+    // Сначала — ветка прошивки. Версия API у 2.2.* и 2.3.* одна (1.10), но
+    // набор полей разный: `tails` уходит только на 2.2.*, `late_heads`,
+    // `release_*`, `heads_final`, `extended_heads`, `parallel` — на 2.3.*.
+    // Без этой проверки чужое поле принималось очередью и молча терялось
+    // контроллером, а интерфейс показывал успех.
+    const bool tailsBranch = settings.isSupportTails();
+    std::string branchFiltered;
+    {
+      std::vector<std::string> branchSkipped;
+      for (const std::string& part : SsvcApiCapabilities::splitSetParameters(parameters)) {
+        if (part.empty()) {
+          continue;
+        }
+        const std::size_t equals = part.find('=');
+        const std::string name = equals == std::string::npos
+                                     ? part
+                                     : SsvcApiCapabilities::trimCopy(part.substr(0, equals));
+        const bool wrongBranch = tailsBranch ? SsvcSettings::isLateHeadsBranchSetParam(name)
+                                             : SsvcSettings::isTailsBranchSetParam(name);
+        if (wrongBranch) {
+          branchSkipped.push_back(part);
+          continue;
+        }
+        if (!branchFiltered.empty()) {
+          branchFiltered += ",";
+        }
+        branchFiltered += part;
+      }
+      if (!branchSkipped.empty()) {
+        if (skippedOut != nullptr) {
+          skippedOut->insert(skippedOut->end(), branchSkipped.begin(), branchSkipped.end());
+        }
+        std::string names;
+        for (const std::string& item : branchSkipped) {
+          if (!names.empty()) {
+            names += ", ";
+          }
+          names += item;
+        }
+        ESP_LOGW(TAG, "SET: поля чужой ветки прошивки (%s) пропущены: %s",
+                 tailsBranch ? "2.2.x" : "2.3.x", names.c_str());
+      }
+    }
+
+    if (!SsvcApiCapabilities::filterSetParameters(branchFiltered, deviceCode, skipped, filtered)) {
       // Ни один параметр команды не поддерживается версией устройства.
       int feature = SsvcApiCapabilities::FEATURE_BASE;
       SsvcUartApiSpec::ApiVersion required = SsvcApiCapabilities::minSupportedApiVersion();

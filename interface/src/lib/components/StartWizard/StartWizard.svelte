@@ -18,6 +18,7 @@
 	import { normalizeSettingsForWizard } from '$lib/components/StartWizard/wizardDefaults';
 	import { formulaStartTempForMode } from '$lib/actions/rectificationRules';
 	import { deepDiff } from '$lib/utils/deepDiff';
+	import { filterPayloadByFirmwareMode, lateHeadsStageAvailable, tailsStageAvailable } from '$lib/utils/firmwareMode';
 	import { notifications } from '$lib/components/toasts/notifications';
 
 	interface Props {
@@ -51,6 +52,15 @@
 	 * ошибку SET уже при запуске.
 	 */
 	let releaseSupported = $state(true);
+	/**
+	 * Ветка прошивки из `/rest/oc/info` (`ssvc.mode`). Определяет, какие этапы
+	 * есть у контроллера: 2.3.* — подголовники, 2.2.* — хвосты.
+	 *
+	 * Наличие поля в `/rest/settings` — не признак: профиль может принести
+	 * `tails` от прежней ветки, и шаг «Хвосты» появлялся на устройстве 2.3.*,
+	 * хотя `SET tails` такой контроллер не принимает.
+	 */
+	let firmwareMode = $state<string | undefined>(undefined);
 
 	// Текущий шаг из кэшированного массива
 	const currentStep = $derived(cachedVisibleSteps[currentIndex] ?? null);
@@ -59,10 +69,11 @@
 		if (hasFetchedInitialData) return; // Предотвращаем повторные вызовы
 
 		try {
-			// Признак ветки прошивки — отдельным запросом: его отсутствие не
-			// должно мешать загрузке настроек (и не должно ронять тесты/офлайн).
+			// Ветка прошивки — отдельным запросом: его отсутствие не должно
+			// мешать загрузке настроек (и не должно ронять тесты/офлайн).
 			try {
 				const info = await getInfo();
+				firmwareMode = info?.ssvc?.mode;
 				releaseSupported = info?.oc.is_support_release ?? true;
 			} catch {
 				releaseSupported = true;
@@ -106,7 +117,9 @@
 			id: 4,
 			title: 'Подголовники',
 			component: Step4,
-			condition: (s) => Boolean(s?.late_heads)
+			// Ветка прошивки важнее наличия поля: профиль может содержать
+			// `late_heads` от 2.3.*, а контроллер быть на 2.2.* с хвостами.
+			condition: (s) => lateHeadsStageAvailable(s, firmwareMode)
 		},
 		{
 			id: 5,
@@ -117,13 +130,16 @@
 			id: 6,
 			title: 'Отбор',
 			component: Step6,
-			condition: (s) => Boolean(s?.parallel_v3)
+			// Параллельный отбор — по полям своей ветки: `parallel` у 2.3.*,
+			// `parallel_v1`/`parallel_v3` у 2.2.*.
+			condition: (s) =>
+				Boolean(s?.parallel) || Boolean(s?.parallel_v1) || Boolean(s?.parallel_v3)
 		},
 		{
 			id: 7,
 			title: 'Хвосты',
 			component: Step7,
-			condition: (s) => Boolean(s?.tails)
+			condition: (s) => tailsStageAvailable(s, firmwareMode)
 		}
 	];
 
@@ -196,7 +212,13 @@
 			// относительно прочитанного состояния. Полный объект затирал
 			// настройки, выставленные непосредственно на контроллере, а поля,
 			// которых нет в PARAM_HANDLERS, отклоняли весь запрос.
-			const payload = settings && originalSettings ? deepDiff(settings, originalSettings) : {};
+			const diff = settings && originalSettings ? deepDiff(settings, originalSettings) : {};
+			/**
+			 * Поля чужой ветки прошивки отбрасываются до отправки: профиль мог
+			 * принести `tails` от 2.2.* на устройство 2.3.* (и наоборот), и такой
+			 * `SET` молча не применялся бы, а мастер показывал бы успех.
+			 */
+			const payload = filterPayloadByFirmwareMode(diff, firmwareMode);
 			// Начало формулы приводим к тому же значению, которое видел пользователь:
 			// в «Авто 92+» это 92 °C, в остальных режимах — кламп 84…100 °C. Поле
 			// уходит на контроллер, только если пользователь его действительно менял.
@@ -310,6 +332,7 @@
 						bind:settings
 						{...stepData[currentStep.id]}
 						releaseSupported={currentStep.id === 3 ? releaseSupported : undefined}
+						firmwareMode={currentStep.id === 6 ? firmwareMode : undefined}
 					/>
 				</div>
 			{:else}

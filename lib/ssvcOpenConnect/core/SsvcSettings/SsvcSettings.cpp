@@ -217,6 +217,16 @@ bool SsvcSettings::isSupportTails() const { return supportTails; }
 
 bool SsvcSettings::isSupportRelease() const { return !supportTails; }
 
+bool SsvcSettings::isTailsBranchSetParam(const std::string& key) {
+  // Хвосты и параллельный отбор клапанами №1/№3 таблицей точек — только 2.2.*.
+  return SsvcUartApiSpec::isTailsBranchSetParam(key);
+}
+
+bool SsvcSettings::isLateHeadsBranchSetParam(const std::string& key) {
+  // Подголовники и «Сброс и снижение» — только 2.3.*.
+  return SsvcUartApiSpec::isLateHeadsBranchSetParam(key);
+}
+
 bool SsvcSettings::setSsvcVersion(std::string _ssvcVersion) {
   this->ssvcVersion = std::move(_ssvcVersion);
   if (this->ssvcVersion.rfind("2.2", 0) == 0) {

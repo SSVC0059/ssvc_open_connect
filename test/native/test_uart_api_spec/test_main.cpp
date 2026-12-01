@@ -78,6 +78,48 @@ TEST_CASE("SsvcUartApiSpec - IsValidHeadsTimer") {
     CHECK_FALSE(SsvcUartApiSpec::isValidHeadsTimer(86401));
 }
 
+TEST_CASE("SsvcUartApiSpec - Branch specific SET params") {
+    // Версия API у 2.2.* и 2.3.* одна, набор полей разный. Поле чужой ветки
+    // контроллер не принимает, поэтому очередь обязана его отбросить.
+    CHECK(SsvcUartApiSpec::isTailsBranchSetParam("tails"));
+    CHECK(SsvcUartApiSpec::isTailsBranchSetParam("tails_temp"));
+    CHECK(SsvcUartApiSpec::isTailsBranchSetParam("parallel_v1"));
+    CHECK(SsvcUartApiSpec::isTailsBranchSetParam("parallel_v3"));
+    CHECK_FALSE(SsvcUartApiSpec::isTailsBranchSetParam("heads"));
+    CHECK_FALSE(SsvcUartApiSpec::isTailsBranchSetParam("late_heads"));
+
+    CHECK(SsvcUartApiSpec::isLateHeadsBranchSetParam("late_heads"));
+    CHECK(SsvcUartApiSpec::isLateHeadsBranchSetParam("late_heads_timer"));
+    CHECK(SsvcUartApiSpec::isLateHeadsBranchSetParam("release_speed"));
+    CHECK(SsvcUartApiSpec::isLateHeadsBranchSetParam("release_timer"));
+    CHECK(SsvcUartApiSpec::isLateHeadsBranchSetParam("heads_final"));
+    CHECK(SsvcUartApiSpec::isLateHeadsBranchSetParam("extended_heads"));
+    CHECK(SsvcUartApiSpec::isLateHeadsBranchSetParam("parallel"));
+    CHECK_FALSE(SsvcUartApiSpec::isLateHeadsBranchSetParam("tails"));
+    CHECK_FALSE(SsvcUartApiSpec::isLateHeadsBranchSetParam("hearts"));
+}
+
+TEST_CASE("SsvcUartApiSpec - IsSetParamAllowedOnBranch") {
+    // 2.3.* (подголовники): хвостовые поля недопустимы, общие — допустимы.
+    CHECK(SsvcUartApiSpec::isSetParamAllowedOnBranch("heads", false));
+    CHECK(SsvcUartApiSpec::isSetParamAllowedOnBranch("hyst", false));
+    CHECK(SsvcUartApiSpec::isSetParamAllowedOnBranch("late_heads", false));
+    CHECK(SsvcUartApiSpec::isSetParamAllowedOnBranch("parallel", false));
+    CHECK_FALSE(SsvcUartApiSpec::isSetParamAllowedOnBranch("tails", false));
+    CHECK_FALSE(SsvcUartApiSpec::isSetParamAllowedOnBranch("tails_temp", false));
+    CHECK_FALSE(SsvcUartApiSpec::isSetParamAllowedOnBranch("parallel_v1", false));
+    CHECK_FALSE(SsvcUartApiSpec::isSetParamAllowedOnBranch("parallel_v3", false));
+
+    // 2.2.* (хвосты): зеркально.
+    CHECK(SsvcUartApiSpec::isSetParamAllowedOnBranch("heads", true));
+    CHECK(SsvcUartApiSpec::isSetParamAllowedOnBranch("tails", true));
+    CHECK(SsvcUartApiSpec::isSetParamAllowedOnBranch("parallel_v3", true));
+    CHECK_FALSE(SsvcUartApiSpec::isSetParamAllowedOnBranch("late_heads", true));
+    CHECK_FALSE(SsvcUartApiSpec::isSetParamAllowedOnBranch("release_timer", true));
+    CHECK_FALSE(SsvcUartApiSpec::isSetParamAllowedOnBranch("heads_final", true));
+    CHECK_FALSE(SsvcUartApiSpec::isSetParamAllowedOnBranch("parallel", true));
+}
+
 TEST_CASE("SsvcUartApiSpec - ParseSpeedParam") {
     float t;
     int p;

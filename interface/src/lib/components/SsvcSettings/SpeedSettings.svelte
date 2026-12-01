@@ -15,10 +15,17 @@
 	import type { SsvcSettings, SsvcTuple } from '$lib/types/ssvc';
 	import Pencil from '~icons/tabler/pencil';
 	import { formatRuNumber } from '$lib/utils/formatters';
+	import { lateHeadsStageAvailable, tailsStageAvailable } from '$lib/utils/firmwareMode';
 
-	const { settings, onSave } = $props<{
+	const {
+		settings,
+		onSave,
+		firmwareMode = undefined
+	} = $props<{
 		settings: SsvcSettings;
 		onSave: (field: string, value: any) => void;
+		/** Ветка прошивки: 2.3.* — подголовники, 2.2.* — хвосты. */
+		firmwareMode?: string;
 	}>();
 
 	type StageField = 'heads' | 'late_heads' | 'hearts' | 'tails';
@@ -74,13 +81,18 @@
 
 		{@render stage('heads', 'Параметры отбора голов', settings.heads)}
 
-		{#if settings.late_heads}
+		<!--
+			Этап берётся из ветки прошивки, а не из наличия поля: профиль может
+			принести поля обеих веток, и на 2.3.* показывалась карточка
+			«Параметры отбора хвостов», которую `PUT` молча отбрасывал.
+		-->
+		{#if lateHeadsStageAvailable(settings, firmwareMode)}
 			{@render stage('late_heads', 'Параметры отбора подголовников', settings.late_heads)}
 		{/if}
 
 		{@render stage('hearts', 'Параметры отбора тела', settings.hearts)}
 
-		{#if settings.tails}
+		{#if tailsStageAvailable(settings, firmwareMode)}
 			{@render stage('tails', 'Параметры отбора хвостов', settings.tails)}
 		{/if}
 	</div>

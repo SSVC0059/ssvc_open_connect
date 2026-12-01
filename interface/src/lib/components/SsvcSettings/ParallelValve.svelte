@@ -17,22 +17,38 @@
 	import SettingRow from '$lib/components/SsvcSettings/SettingRow.svelte';
 	import type { SsvcSettings, SsvcTuple } from '$lib/types/ssvc';
 	import { formatRuNumber, formatTemp } from '$lib/utils/formatters';
+	import { isTailsMode } from '$lib/utils/firmwareMode';
 	import Pencil from '~icons/tabler/pencil';
 
-	const { settings, onSave } = $props<{
+	const {
+		settings,
+		onSave,
+		firmwareMode = undefined
+	} = $props<{
 		settings: SsvcSettings;
 		onSave: (field: string, value: any) => void;
+		/** Ветка прошивки: 2.3.* — `parallel`, 2.2.* — `parallel_v1`/`parallel_v3`. */
+		firmwareMode?: string;
 	}>();
 
-
+	/**
+	 * Поля чужой ветки не показываются и не правятся: `SET` такого поля
+	 * контроллер не принимает, а интерфейс показывал бы успех. Ветка
+	 * неизвестна — ориентируемся на фактически пришедшие поля.
+	 */
+	const tailsMode = $derived(isTailsMode(firmwareMode));
 	const parallelV1Visible = $derived(
-		Array.isArray(settings.parallel_v1) && settings.parallel_v1.length >= 2
+		(tailsMode || firmwareMode === undefined) &&
+			Array.isArray(settings.parallel_v1) &&
+			settings.parallel_v1.length >= 2
 	);
 	const parallelV3Visible = $derived(
-		Array.isArray(settings.parallel_v3) && settings.parallel_v3.length > 0
+		(tailsMode || firmwareMode === undefined) &&
+			Array.isArray(settings.parallel_v3) &&
+			settings.parallel_v3.length > 0
 	);
 	const parallelVisible = $derived(
-		Array.isArray(settings.parallel) && settings.parallel.length >= 2
+		!tailsMode && Array.isArray(settings.parallel) && settings.parallel.length >= 2
 	);
 </script>
 

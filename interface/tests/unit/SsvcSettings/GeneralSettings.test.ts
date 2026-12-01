@@ -243,4 +243,25 @@ describe('GeneralSettings (Общие)', () => {
 			expect(mockOnSave).toHaveBeenCalledWith('hyst', 50);
 		});
 	});
+
+	it('на прошивке 2.3.* не показывает температуру завершения хвостов', async () => {
+		// SET tails_temp такой контроллер не принимает: поле было бы «мёртвым».
+		const settings = createMockSsvcSettings({ tails_temp: 95 });
+		render(GeneralSettings, {
+			props: { settings, onSave: mockOnSave, firmwareMode: 'late_heads' }
+		});
+		await openSection(/^Температурные настройки/);
+
+		expect(document.querySelector('[data-setting="tails_temp"]')).toBeNull();
+	});
+
+	it('на прошивке 2.2.* показывает температуру завершения хвостов', async () => {
+		const settings = createMockSsvcSettings({ tails_temp: 95 });
+		render(GeneralSettings, {
+			props: { settings, onSave: mockOnSave, firmwareMode: 'tails' }
+		});
+		await openSection(/^Температурные настройки/);
+
+		expect(document.querySelector('[data-setting="tails_temp"]')).not.toBeNull();
+	});
 });

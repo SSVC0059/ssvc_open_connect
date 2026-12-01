@@ -110,6 +110,49 @@ describe('StartWizard', () => {
 		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 	});
 
+	it('на прошивке 2.3.* не показывает шаг «Хвосты», даже если tails есть в настройках', async () => {
+		// tails пришёл из профиля, сохранённого на прошивке 2.2.*: SET tails
+		// контроллер 2.3.* не принимает, шаг был ложным.
+		vi.mocked(fetchSettings).mockResolvedValue(
+			createMockSsvcSettings({
+				late_heads: [1.3, 60],
+				tails: [2, 2],
+				tails_temp: 95
+			})
+		);
+		vi.mocked(getInfo).mockResolvedValue(API_INFO_1_9);
+
+		render(StartWizard, { props: { isOpen: true } });
+
+		await screen.findByRole('button', { name: /Дальше/i }, { timeout: 3000 });
+
+		const stepList = screen.getByRole('dialog').querySelector('ol');
+		expect(stepList?.textContent).toContain('Подголовники');
+		expect(stepList?.textContent).not.toContain('Хвосты');
+	});
+
+	it('на прошивке 2.2.* показывает шаг «Хвосты» и скрывает «Подголовники»', async () => {
+		vi.mocked(fetchSettings).mockResolvedValue(
+			createMockSsvcSettings({
+				late_heads: [1.3, 60],
+				tails: [2, 2],
+				tails_temp: 95
+			})
+		);
+		vi.mocked(getInfo).mockResolvedValue({
+			...API_INFO_1_9,
+			ssvc: { ...API_INFO_1_9.ssvc, version: '2.2.60', mode: 'tails' }
+		});
+
+		render(StartWizard, { props: { isOpen: true } });
+
+		await screen.findByRole('button', { name: /Дальше/i }, { timeout: 3000 });
+
+		const stepList = screen.getByRole('dialog').querySelector('ol');
+		expect(stepList?.textContent).toContain('Хвосты');
+		expect(stepList?.textContent).not.toContain('Подголовники');
+	});
+
 	it('показывает кнопку «Дальше» и переключает шаги', async () => {
 		const user = userEvent.setup();
 		render(StartWizard, { props: { isOpen: true } });

@@ -190,6 +190,19 @@ public:
     // heads_final). Есть только у прошивки с подголовниками (late_heads).
     bool isSupportRelease() const;
 
+    /**
+     * Принадлежит ли параметр SET ветке с хвостами (2.2.*).
+     *
+     * `tails`, `tails_temp`, `parallel_v1` и `parallel_v3` есть только
+     * у 2.2.*; `late_heads`, `late_heads_timer`, `release_*`, `heads_final`,
+     * `extended_heads` и `parallel` — только у 2.3.*. Общие параметры
+     * возвращают false: они допустимы в обеих ветках.
+     */
+    static bool isTailsBranchSetParam(const std::string& key);
+
+    /** Параметр SET известен только ветке 2.3.* (подголовники). */
+    static bool isLateHeadsBranchSetParam(const std::string& key);
+
     // SETTERS
 
     bool setSsvcVersion(std::string _ssvcVersion);
