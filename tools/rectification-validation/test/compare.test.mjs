@@ -87,7 +87,7 @@ test('compare: расхождение при стопах в логе → run_an
 	assert.ok(diff.anomalies.some((item) => item.includes('стопы')));
 });
 
-test('compare: гэпы и заметки качества относят прогон к run_anomaly', () => {
+test('compare: гэпы относят прогон к run_anomaly, а заметки о данных — нет', () => {
 	const { plan } = planFor();
 	const run = runFromPlan(plan, {
 		stageFactor: { heads: 2 },
@@ -97,16 +97,20 @@ test('compare: гэпы и заметки качества относят про
 
 	assert.equal(diff.classification, 'run_anomaly');
 	assert.ok(diff.anomalies.some((item) => item.includes('пропущено строк')));
-	assert.ok(diff.anomalies.some((item) => item.includes('нет измеренных объёмов')));
+	// Заметки о качестве данных не объясняют расхождение и не делают прогон
+	// аномальным: иначе model_error недостижим при любом замечании.
+	assert.ok(!diff.anomalies.some((item) => item.includes('нет измеренных объёмов')));
 });
 
-test('compare: невалидный прогон → data_quality', () => {
+test('compare: невалидный прогон с расхождениями → data_quality, без расхождений → data_insufficient', () => {
 	const { plan } = planFor();
-	const run = runFromPlan(plan);
-	run.quality.valid = false;
-	const diff = compare(run, plan);
+	const withMismatch = runFromPlan(plan, { stageFactor: { hearts: 0.5 } });
+	withMismatch.quality.valid = false;
+	assert.equal(compare(withMismatch, plan).classification, 'data_quality');
 
-	assert.equal(diff.classification, 'data_quality');
+	const withoutMismatch = runFromPlan(plan);
+	withoutMismatch.quality.valid = false;
+	assert.equal(compare(withoutMismatch, plan).classification, 'data_insufficient');
 });
 
 test('compare: стадия плана отсутствует в логе → missing_run', () => {
@@ -129,4 +133,68 @@ test('compare: пороги переопределяются', () => {
 	assert.equal(strict.classification, 'model_error');
 	assert.equal(loose.classification, 'ok');
 	assert.equal(DEFAULT_THRESHOLDS.durationPct, 15);
+});
+
+test('compare: крепость куба тела сравнивается с остатком плана, продукт 96 % не используется', () => {
+	const { plan } = planFor({ ssvcSettings: { ...createDefaultProfile().ssvcSettings, valve_bw: [7000, 12000, 7000], hearts_finish_temp: 0 } });
+	const run = runFromPlan(plan);
+	const hearts = run.stages.find((stage) => stage.label === 'hearts');
+	// «Спиртуозность» журнала = крепость куба: ставим её равной остатку плана.
+	hearts.cubeStrengthEnd = plan.residualFortress;
+	hearts.strengthAvg = 96; // измеренной крепости продукта в журнале нет
+	const diff = compare(run, plan);
+	const row = diff.rows.find((item) => item.label === 'hearts');
+	assert.equal(row.strengthBasis.kind, 'cube_residual');
+	assert.equal(row.strengthBasis.expected, plan.residualFortress);
+	assert.equal(row.status, 'ok', 'совпадение с остатком — не mismatch');
+
+	// Сильное расхождение с остатком — mismatch с причиной «крепость куба».
+	hearts.cubeStrengthEnd = plan.residualFortress + 10;
+	const diff2 = compare(run, plan);
+	const row2 = diff2.rows.find((item) => item.label === 'hearts');
+	assert.equal(row2.status, 'mismatch');
+	assert.ok(row2.reasons.some((reason) => reason.includes('крепость куба')));
+});
+
+test('compare: температура конца берётся из ТД2 коррекция', () => {
+	const { plan } = planFor({ ssvcSettings: { ...createDefaultProfile().ssvcSettings, hearts_finish_temp: 96 } });
+	const run = runFromPlan(plan);
+	const hearts = run.stages.find((stage) => stage.label === 'hearts');
+	hearts.td2End = 96 - 5; // сырая далеко от цели
+	hearts.td2CorrectionEnd = 96; // исправленная — точно в цели
+	const diff = compare(run, plan);
+	const row = diff.rows.find((item) => item.label === 'hearts');
+	assert.equal(row.delta.tempEnd, 0);
+	assert.equal(row.status, 'ok');
+});
+
+test('compare: стадия есть в логе, но план её не считает → unplanned_stage, не молчание', () => {
+	const { plan } = planFor({ late_heads: { percent: 0, enabled: true, targetFlowMlh: 150 } });
+	const run = runFromPlan(plan);
+	run.stages.push({
+		code: 2,
+		label: 'late_heads',
+		rows: 5,
+		durationSec: 240,
+		volumeMl: null,
+		flowMlh: 0,
+		strengthAvg: 72,
+		td2End: 80,
+		stops: 0
+	});
+	const diff = compare(run, plan);
+	const row = diff.rows.find((item) => item.label === 'late_heads');
+	assert.equal(row.status, 'unplanned_stage');
+	assert.ok(row.reasons[0].includes('план её не считает'));
+	assert.equal(diff.classification, 'ok', 'unplanned_stage не делает прогон ошибочным');
+});
+
+test('compare: ошибка плана помечается плашкой (planInvalid)', () => {
+	const emptyProfile = { ...createDefaultProfile(), ssvcSettings: { ...createDefaultProfile().ssvcSettings, valve_bw: [6000, 12655, 0] }, late_heads: { percent: 2, enabled: true, targetFlowMlh: 150 } };
+	const plan = buildExpectedPlan(emptyProfile);
+	assert.equal(plan.feasible, false);
+	const run = runFromPlan(plan);
+	const diff = compare(run, plan);
+	assert.equal(diff.planInvalid, true);
+	assert.ok(diff.planErrors.includes('VALVE_BW_INVALID'));
 });

@@ -35,13 +35,33 @@ export const LOG_COLUMNS = Object.freeze([
 ]);
 
 const META_KEYS = new Map([
-	['V', 'version'],
 	['H', 'hyst'],
 	['PRE', 'predec'],
 	['V1', 'v1'],
 	['V2', 'v2'],
 	['V3', 'v3']
 ]);
+
+/**
+ * Разбирает версию прошивки из `V;2.3.28`.
+ *
+ * `parseNumber('2.3.28')` возвращает null: три числа — не десятичная дробь.
+ * Совместимость сохраняется: `version` остаётся числом `2.3` (тесты и отчёты
+ * на него опираются), а полная строка и патч вынесены отдельно. Без патча
+ * нельзя отличить 2.2.56 от 2.3.28, а от ветки зависит `stageMap`.
+ */
+export function parseFirmwareVersion(raw) {
+	const text = String(raw ?? '').trim();
+	const match = /^(\d+)\.(\d+)(?:\.(\d+))?$/.exec(text);
+	if (!match) {
+		return { version: null, versionFull: text || null, versionPatch: null };
+	}
+	return {
+		version: Number(`${match[1]}.${match[2]}`),
+		versionFull: text,
+		versionPatch: match[3] ? Number(match[3]) : null
+	};
+}
 
 /**
  * Декодирует Buffer в строку и снимает BOM.
@@ -136,7 +156,16 @@ export function parseRow(cells, line) {
 export function parseLog(input, { encoding = 'windows-1251' } = {}) {
 	const text = decodeLog(input, encoding);
 	const lines = text.split(/\r?\n/);
-	const meta = { version: null, hyst: null, predec: null, v1: null, v2: null, v3: null };
+	const meta = {
+		version: null,
+		versionFull: null,
+		versionPatch: null,
+		hyst: null,
+		predec: null,
+		v1: null,
+		v2: null,
+		v3: null
+	};
 	const rows = [];
 	const gaps = [];
 	const warnings = [];
@@ -150,6 +179,11 @@ export function parseLog(input, { encoding = 'windows-1251' } = {}) {
 
 		const cells = splitLine(line);
 		const key = cells[0].toUpperCase();
+		if (!headerFound && key === 'V') {
+			// Версия — единственное поле, которое не число: "2.3.28".
+			Object.assign(meta, parseFirmwareVersion(cells[1]));
+			continue;
+		}
 		if (!headerFound && META_KEYS.has(key)) {
 			meta[META_KEYS.get(key)] = parseNumber(cells[1]);
 			continue;
