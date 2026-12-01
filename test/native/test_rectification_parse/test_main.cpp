@@ -1,8 +1,6 @@
 /**
  * Native тесты парсинга RectificationProcess (RectificationParseUtils)
  * Без Arduino/ESP32 — чистая логика преобразования строк телеметрии.
- *
- * Документация: docs/develop/testing-candidates.md
  */
 #define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
 #include <doctest.h>
@@ -143,4 +141,25 @@ TEST_CASE("RectificationParseUtils - ComputeVacuumMmhg clamps to protocol range"
     // Верхняя граница поля tank_mmhg_act — 50 мм рт. ст.
     REQUIRE(computeVacuumMmhg(758.0f, 700.0f, vacuum));
     CHECK(vacuum == doctest::Approx(50.0f));
+}
+
+TEST_CASE("RectificationParseUtils - SelectTelemetryTemperatures") {
+    // Живой ТД2 при отсутствующем ТД1: коррекция ТД2 не зависит от tp1_sap.
+    auto temps = selectTelemetryTemperatures(78.0f, 0.0f, 78.0f, 78.5f);
+    CHECK(temps.tp2 == doctest::Approx(78.5f));
+
+    // Живой ТД1 при отсутствующем ТД2: сырое common.tp2, а не ноль.
+    temps = selectTelemetryTemperatures(78.3f, 78.3f, 78.0f, 0.0f);
+    CHECK(temps.tp1 == doctest::Approx(78.3f));
+    CHECK(temps.tp2 == doctest::Approx(78.0f));
+
+    // Нет ни одного tpN_sap — оба сырых значения.
+    temps = selectTelemetryTemperatures(78.0f, 0.0f, 78.0f, 0.0f);
+    CHECK(temps.tp1 == doctest::Approx(78.0f));
+    CHECK(temps.tp2 == doctest::Approx(78.0f));
+
+    // Оба исправлены — берутся значения с коррекцией.
+    temps = selectTelemetryTemperatures(77.0f, 78.3f, 77.5f, 78.5f);
+    CHECK(temps.tp1 == doctest::Approx(78.3f));
+    CHECK(temps.tp2 == doctest::Approx(78.5f));
 }

@@ -1047,22 +1047,12 @@ void RectificationProcess::writeTelemetryTo(const JsonVariant telemetry)
     {
       common["mmhg"] = metric.common.mmhg;
     }
-    if (metric.tp1_sap != 0)
-    {
-      common["tp1"] = metric.tp1_sap;
-    }
-    else
-    {
-      common["tp1"] = metric.common.tp1;
-    }
-    if (metric.tp1_sap != 0)
-    {
-      common["tp2"] = metric.tp2_sap;
-    }
-    else
-    {
-      common["tp2"] = metric.common.tp2;
-    }
+    // Коррекция каждого датчика выбирается по его собственному tpN_sap:
+    // ноль в tp1_sap не должен подменять сырое значение ТД2.
+    const auto temps = RectificationParseUtils::selectTelemetryTemperatures(
+      metric.common.tp1, metric.tp1_sap, metric.common.tp2, metric.tp2_sap);
+    common["tp1"] = temps.tp1;
+    common["tp2"] = temps.tp2;
     common["relay"] = metric.common.relay;
     common["signal"] = metric.common.signal;
     if (metric.common.cfg_chgd)
