@@ -25,6 +25,7 @@
 		predecLabel
 	} from '$lib/actions/rectificationRules';
 	import { formatDuration, formatRuNumber, formatTemp } from '$lib/utils/formatters';
+	import { isLateHeadsMode } from '$lib/utils/firmwareMode';
 
 	import type { OcApiFeature, SsvcSettings } from '$lib/types/ssvc';
 
@@ -33,7 +34,8 @@
 		onSave,
 		apiFeatures = [],
 		isSupportRelease,
-		tp1Target = null
+		tp1Target = null,
+		firmwareMode = undefined
 	} = $props<{
 		settings: SsvcSettings;
 		onSave: (field: string, value: unknown) => void;
@@ -45,7 +47,12 @@
 		isSupportRelease?: boolean;
 		/** Текущая целевая ТД1 из телеметрии: панель защиты показывает реальные пороги. */
 		tp1Target?: number | null;
+		/** Ветка прошивки: `late_heads` (2.3.*) или `tails` (2.2.*). */
+		firmwareMode?: string;
 	}>();
+
+	/** 2.3.*: полей хвостов у контроллера нет, редактировать их бессмысленно. */
+	const lateHeadsMode = $derived(isLateHeadsMode(firmwareMode));
 
 	// Секция «Сброс и снижение»: явный признак ветки прошивки, а не значение
 	// release_timer (ноль — легитимное значение таймера и не должен скрывать
@@ -333,24 +340,30 @@
 		</div>
 	{:else if id === 'temperature'}
 		<div class="flex flex-col">
-			<SettingRow label="Температура ТД2 завершения отбора хвостов" field="tails_temp">
-				<EditNumbersModal
-					values={[
-						{
-							name: 'Температура ТД2 завершения отбора хвостов',
-							value: settings.tails_temp ?? 0,
-							unit: '°C',
-							min: 0,
-							max: 110.0,
-							step: 0.1
-						}
-					]}
-					formatValue={formatRuNumber}
-					onSave={(newValues) => {
-						onSave('tails_temp', newValues[0].value);
-					}}
-				/>
-			</SettingRow>
+			<!--
+				Хвосты есть только у ветки 2.2.*: на 2.3.* `SET tails_temp`
+				контроллер не принимает, поле было бы «мёртвым».
+			-->
+			{#if !lateHeadsMode}
+				<SettingRow label="Температура ТД2 завершения отбора хвостов" field="tails_temp">
+					<EditNumbersModal
+						values={[
+							{
+								name: 'Температура ТД2 завершения отбора хвостов',
+								value: settings.tails_temp ?? 0,
+								unit: '°C',
+								min: 0,
+								max: 110.0,
+								step: 0.1
+							}
+						]}
+						formatValue={formatRuNumber}
+						onSave={(newValues) => {
+							onSave('tails_temp', newValues[0].value);
+						}}
+					/>
+				</SettingRow>
+			{/if}
 
 			<SettingRow label="Температура ТД2 (куба) завершения отбора тела" field="hearts_finish_temp">
 				<EditNumbersModal

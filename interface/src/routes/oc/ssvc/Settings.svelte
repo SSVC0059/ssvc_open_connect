@@ -24,6 +24,12 @@
 	// Признак ветки прошивки: «Сброс и снижение» есть только у прошивки
 	// с подголовниками. undefined — старая прошивка openConnect, поля нет.
 	let isSupportRelease = $state<boolean | undefined>(undefined);
+	/**
+	 * Ветка прошивки контроллера (`ssvc.mode` в `/rest/oc/info`): 2.3.* —
+	 * подголовники, 2.2.* — хвосты. По ней скрываются этапы, которых у
+	 * контроллера нет; наличие поля в настройках — не признак.
+	 */
+	let firmwareMode = $state<string | undefined>(undefined);
 	// Текущая целевая ТД1 из телеметрии: панель защиты показывает реальные
 	// пороги остановки/предекремента. null — данных ещё нет (панель покажет
 	// «Т + гистерезис» вместо точной температуры).
@@ -49,6 +55,7 @@
 		const info = await getInfo();
 		apiFeatures = info?.oc.api_features ?? [];
 		isSupportRelease = info?.oc.is_support_release;
+		firmwareMode = info?.ssvc?.mode;
 	};
 
 	/** Целевая ТД1 для панели защиты; устаревшие ответы отбрасываются. */
@@ -108,9 +115,9 @@
 		props: Record<string, unknown>;
 	}
 
-	const availableTabs = $derived(computeTabs(ssvcSettings));
+	const availableTabs = $derived(computeTabs(ssvcSettings, firmwareMode));
 
-	function computeTabs(settings: SsvcSettings | null | undefined): Tab[] {
+	function computeTabs(settings: SsvcSettings | null | undefined, mode: string | undefined): Tab[] {
 		if (!settings) return [];
 
 		const tabs: Tab[] = [
@@ -118,7 +125,7 @@
 				id: 'general',
 				title: 'Общие',
 				component: GeneralSettings,
-				props: { settings, onSave: saveChanges, apiFeatures, isSupportRelease, tp1Target }
+				props: { settings, onSave: saveChanges, apiFeatures, isSupportRelease, tp1Target, firmwareMode }
 			},
 			{
 				id: 'valve-bandwidth',
@@ -130,7 +137,7 @@
 				id: 'speed',
 				title: 'Параметры отбора',
 				component: SpeedSettings,
-				props: { settings, onSave: saveChanges }
+				props: { settings, onSave: saveChanges, firmwareMode }
 			}
 		];
 
@@ -139,7 +146,7 @@
 				id: 'parallel',
 				title: 'Параллельный отбор',
 				component: ParallelValve,
-				props: { settings, onSave: saveChanges }
+				props: { settings, onSave: saveChanges, firmwareMode }
 			});
 		}
 

@@ -22,6 +22,11 @@ vi.mock('$lib/api/ssvcApi', () => ({
 	infoCacheVersion: writable(0)
 }));
 
+vi.mock('$lib/api/Profiles', () => ({
+	getActiveProfile: vi.fn(),
+	saveCurrentSettingsToProfile: vi.fn()
+}));
+
 vi.mock('svelte-modals', () => ({
 	modals: { close: vi.fn() }
 }));
@@ -56,6 +61,7 @@ vi.mock('$lib/components/StartWizard/steps/WizardStep7.svelte', async () => {
 });
 
 import { fetchSettings, getInfo, saveSettings, sendCommand } from '$lib/api/ssvcApi';
+import { getActiveProfile, saveCurrentSettingsToProfile } from '$lib/api/Profiles';
 import { modals } from 'svelte-modals';
 
 /** /rest/oc/info на API 1.9: доступны предекремент и «Авто 92+». */
@@ -84,6 +90,9 @@ describe('StartWizard', () => {
 		vi.mocked(saveSettings).mockResolvedValue(true);
 		vi.mocked(sendCommand).mockResolvedValue({ success: true, message: 'ok' });
 		vi.mocked(getInfo).mockResolvedValue(API_INFO_1_9);
+		// По умолчанию профиля нет: сохранение в профиль — отдельный сценарий.
+		vi.mocked(getActiveProfile).mockResolvedValue(null);
+		vi.mocked(saveCurrentSettingsToProfile).mockResolvedValue(true);
 	});
 
 	it('рендерит заголовок мастера при isOpen=true', async () => {
@@ -99,6 +108,49 @@ describe('StartWizard', () => {
 	it('не рендерит контент при isOpen=false', () => {
 		render(StartWizard, { props: { isOpen: false } });
 		expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+	});
+
+	it('на прошивке 2.3.* не показывает шаг «Хвосты», даже если tails есть в настройках', async () => {
+		// tails пришёл из профиля, сохранённого на прошивке 2.2.*: SET tails
+		// контроллер 2.3.* не принимает, шаг был ложным.
+		vi.mocked(fetchSettings).mockResolvedValue(
+			createMockSsvcSettings({
+				late_heads: [1.3, 60],
+				tails: [2, 2],
+				tails_temp: 95
+			})
+		);
+		vi.mocked(getInfo).mockResolvedValue(API_INFO_1_9);
+
+		render(StartWizard, { props: { isOpen: true } });
+
+		await screen.findByRole('button', { name: /Дальше/i }, { timeout: 3000 });
+
+		const stepList = screen.getByRole('dialog').querySelector('ol');
+		expect(stepList?.textContent).toContain('Подголовники');
+		expect(stepList?.textContent).not.toContain('Хвосты');
+	});
+
+	it('на прошивке 2.2.* показывает шаг «Хвосты» и скрывает «Подголовники»', async () => {
+		vi.mocked(fetchSettings).mockResolvedValue(
+			createMockSsvcSettings({
+				late_heads: [1.3, 60],
+				tails: [2, 2],
+				tails_temp: 95
+			})
+		);
+		vi.mocked(getInfo).mockResolvedValue({
+			...API_INFO_1_9,
+			ssvc: { ...API_INFO_1_9.ssvc, version: '2.2.60', mode: 'tails' }
+		});
+
+		render(StartWizard, { props: { isOpen: true } });
+
+		await screen.findByRole('button', { name: /Дальше/i }, { timeout: 3000 });
+
+		const stepList = screen.getByRole('dialog').querySelector('ol');
+		expect(stepList?.textContent).toContain('Хвосты');
+		expect(stepList?.textContent).not.toContain('Подголовники');
 	});
 
 	it('показывает кнопку «Дальше» и переключает шаги', async () => {
@@ -197,6 +249,31 @@ describe('StartWizard', () => {
 			expect(sendCommand).toHaveBeenCalledWith('start');
 		});
 		expect(modals.close).not.toHaveBeenCalled();
+	});
+
+	it('после применения настроек сохраняет их в активный профиль', async () => {
+		const user = userEvent.setup();
+		vi.mocked(getActiveProfile).mockResolvedValue({ id: '0', name: 'Default' } as never);
+		vi.mocked(saveCurrentSettingsToProfile).mockResolvedValue(true);
+
+		render(StartWizard, { props: { isOpen: true } });
+
+		const changeButton = await screen.findByTestId('mock-change', {}, { timeout: 3000 });
+		await user.click(changeButton);
+
+		const nextButton = await screen.findByRole('button', { name: /Дальше/i }, { timeout: 3000 });
+		for (let i = 0; i < 6; i++) {
+			await user.click(nextButton);
+		}
+
+		const submitButton = await screen.findByRole('button', { name: /Запустить/i }, { timeout: 2000 });
+		await user.click(submitButton);
+
+		// Иначе при загрузке профиль применится заново и вернёт прежние
+		// значения — так «слетало» время отбора подголовников.
+		await waitFor(() => {
+			expect(saveCurrentSettingsToProfile).toHaveBeenCalledWith('0');
+		});
 	});
 
 	it('не запускает ректификацию, если настройки не приняты контроллером', async () => {

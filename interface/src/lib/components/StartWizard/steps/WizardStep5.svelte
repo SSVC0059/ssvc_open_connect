@@ -1,6 +1,6 @@
 <script lang="ts">
 	/**
-	 * Шаг «Тело»: гистерезис, декремент, отложенный пуск, стоп по ТД2
+	 * Шаг «Тело»: гистерезис, декремент, пауза стабилизации Т1, стоп по ТД2
 	 * и клапан отбора тела.
 	 *
 	 * Клапан — строки «подпись — значение»: расчётная скорость справочная,
@@ -9,7 +9,6 @@
 	import type { SsvcSettings } from '$lib/types/ssvc';
 	import { getSamplingRate } from '$lib/components/StartWizard/wizardLogic';
 	import NumberInput from '$lib/components/NumberInput.svelte';
-	import TimeInput from '$lib/components/TimeInput.svelte';
 	import SettingRow from '$lib/components/SsvcSettings/SettingRow.svelte';
 	import SectionHeading from '$lib/components/ui/SectionHeading.svelte';
 	import { formatFlow } from '$lib/utils/formatters';
@@ -46,15 +45,19 @@
 			</div>
 		</SettingRow>
 
-		<SettingRow label="Отложенный пуск" field="start_delay">
-			<div id="start_delay">
-				<TimeInput
-					bind:value={settings.start_delay}
-					step={API_LIMITS.start_delay.step}
-					min={API_LIMITS.start_delay.min}
-					max={API_LIMITS.start_delay.max}
-				/>
-			</div>
+		<!--
+			Пауза стабилизации Т1 (hearts_pause) задаётся только на самом
+			контроллере: в UART API нет SET для этого поля, поэтому здесь оно
+			справочное. Раньше показывалось в шаге «Основные».
+		-->
+		<SettingRow
+			label="Пауза стабилизации Т1"
+			field="hearts_pause"
+			hint="Задаётся на контроллере (в API нет SET): отбор встаёт на паузу, пока T1 не вернётся к целевой"
+		>
+			<span class="text-sm font-semibold" id="heartsPause" aria-label="Пауза стабилизации Т1">
+				{Boolean(settings.hearts_pause) ? 'Включено' : 'Выключено'}
+			</span>
 		</SettingRow>
 
 		<SettingRow label="Стоп по Т куба (датчик ТД2), °С" field="hearts_finish_temp">
