@@ -71,9 +71,9 @@ public:
    */
   struct PressureState
   {
-    /** Разрежение, мм рт. ст.: атмосферное (SSVC + поправка) − давление в кубе. */
-    float vacuumMmhg = 0.0f;
-    /** true, если разрежение измерено: есть валидный датчик давления в зоне куба. */
+    /** Избыточное давление в кубе, мм рт. ст.: давление в кубе − атмосферное (SSVC + поправка). */
+    float gaugeMmhg = 0.0f;
+    /** true, если избыточное давление измерено: есть валидный датчик давления в зоне куба. */
     bool valid = false;
     /** Последнее значение, поставленное в очередь как `tank_mmhg_act`. */
     float tankMmhgAct = 0.0f;
@@ -160,11 +160,12 @@ private:
   RectificationProcess();
 
   /**
-   * Последнее разрежение, поставленное в очередь как `tank_mmhg_act`.
+   * Последнее избыточное давление, поставленное в очередь как `tank_mmhg_act`.
    *
    * Нужно, чтобы не повторять одну и ту же команду каждые 5 с и чтобы не
-   * отправить `0` вместо заданного в профиле разрежения, пока датчик в кубе
-   * ещё не увидел вакуум. Пишет и читает только задача pressureSenderTask.
+   * отправить `0` вместо заданного в профиле давления, пока датчик в кубе
+   * ещё не дал валидного измерения. Пишет и читает только задача
+   * pressureSenderTask.
    */
   float _lastSentTankMmhgAct = 0.0f;
   bool _lastSentTankMmhgActSet = false;
@@ -174,7 +175,7 @@ private:
   portMUX_TYPE _pressureMux = portMUX_INITIALIZER_UNLOCKED;
 
   /** Публикует состояние давления для телеметрии (короткая критическая секция). */
-  void setPressureState(const float vacuumMmhg, const bool valid,
+  void setPressureState(const float gaugeMmhg, const bool valid,
                         const float tankMmhgAct = 0.0f, const bool tankMmhgActSent = false);
 
   /** Сбрасывает состояние давления при старте нового процесса. */
