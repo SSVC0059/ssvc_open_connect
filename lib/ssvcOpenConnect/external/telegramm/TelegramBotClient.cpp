@@ -422,15 +422,18 @@ void TelegramBotClient::updateRectificationInfo() {
 
     static LastValidData lastValidData;
 
-    const bool hasTp1Data = (metrics.tp1_sap != 0 || metrics.common.tp1 != 0);
-    const bool hasTp2Data = (metrics.tp2_sap != 0 || metrics.common.tp2 != 0);
+    const auto temps = RectificationParseUtils::selectTelemetryTemperatures(
+        metrics.common.tp1, metrics.tp1_sap, metrics.common.tp2, metrics.tp2_sap);
+
+    const bool hasTp1Data = (temps.tp1 != 0);
+    const bool hasTp2Data = (temps.tp2 != 0);
     const bool hasTypeData = !metrics.type.empty();
 
     if (hasTp1Data) {
-        lastValidData.tp1 = (metrics.tp1_sap != 0) ? metrics.tp1_sap : metrics.common.tp1;
+        lastValidData.tp1 = temps.tp1;
     }
     if (hasTp2Data) {
-        lastValidData.tp2 = (metrics.tp2_sap != 0) ? metrics.tp2_sap : metrics.common.tp2;
+        lastValidData.tp2 = temps.tp2;
     }
     if (hasTypeData) {
         lastValidData.type = RectificationProcess::translateRectificationStage(metrics.type);
@@ -468,16 +471,12 @@ void TelegramBotClient::updateRectificationInfo() {
     }
 
     if (hasTp1Data || (cacheValid && lastValidData.tp1 != 0)) {
-        const float value = hasTp1Data ?
-                          (metrics.tp1_sap != 0 ? metrics.tp1_sap : metrics.common.tp1)
-                          : lastValidData.tp1;
+        const float value = hasTp1Data ? temps.tp1 : lastValidData.tp1;
         buffer << "<b>Колонна:</b> " << std::fixed << std::setprecision(2) << value << "°C\n";
     }
 
     if (hasTp2Data || (cacheValid && lastValidData.tp2 != 0)) {
-        const float value = hasTp2Data ?
-                          (metrics.tp2_sap != 0 ? metrics.tp2_sap : metrics.common.tp2)
-                          : lastValidData.tp2;
+        const float value = hasTp2Data ? temps.tp2 : lastValidData.tp2;
         buffer << "<b>Куб:</b> " << std::fixed << std::setprecision(2) << value << "°C\n";
     }
 

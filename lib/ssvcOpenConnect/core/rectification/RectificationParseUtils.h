@@ -111,6 +111,29 @@ inline std::string eventToDescription(RectificationTypes::Event event) {
 }
 
 /**
+ * Температуры ТД1/ТД2 для телеметрии, выбранные из сырых и исправленных.
+ */
+struct TelemetryTemperatures {
+  float tp1;
+  float tp2;
+};
+
+/**
+ * Выбор температур датчиков для телеметрии: исправленная к нормальному
+ * давлению (`tpN_sap`), если SSVC её прислал, иначе сырая из `common`.
+ *
+ * Ноль в `tpN_sap` — коррекции нет (датчик не опрашивался), поэтому сырое
+ * значение не подменяется нулём. Датчики независимы: каждый выбирается
+ * по своему `tpN_sap`, а не по корректировке соседнего.
+ */
+inline TelemetryTemperatures selectTelemetryTemperatures(
+    const float rawTp1, const float sapTp1,
+    const float rawTp2, const float sapTp2) {
+  return {sapTp1 != 0.0f ? sapTp1 : rawTp1,
+          sapTp2 != 0.0f ? sapTp2 : rawTp2};
+}
+
+/**
  * Избыточное давление в кубе над атмосферным, мм рт. ст.
  *
  * `common.mmhg` от SSVC — показание барометра на его плате, то есть
