@@ -42,6 +42,10 @@ function buildProfile(args: Record<string, any>): any {
   profile.late_heads.percent = args.late_heads_percent ?? profile.late_heads.percent;
   profile.late_heads.targetFlowMlh =
     args.late_heads_target_flow_mlh ?? profile.late_heads.targetFlowMlh;
+  // «Авто» подголовников (targetFlowMlh=0): скорость от мощности и целевого
+  // ФЧ, по умолчанию 15 (медленнее тела, быстрее голов).
+  profile.late_heads.targetRefluxRatio =
+    args.late_heads_target_r ?? profile.late_heads.targetRefluxRatio;
 
   profile.hearts.enabled = args.hearts_enabled ?? profile.hearts.enabled;
   profile.hearts.percent = args.hearts_percent ?? profile.hearts.percent;
@@ -199,8 +203,22 @@ export const ocCalculatePlan = defineTool({
     hearts_enabled: z.boolean().optional(),
     tails_enabled: z.boolean().optional(),
     heads_target_flow_mlh: flow.optional().describe('Скорость голов, мл/ч; 0 — авторасчёт'),
-    late_heads_target_flow_mlh: flow.optional().describe('Скорость подголовников, мл/ч'),
+    late_heads_target_flow_mlh: flow
+      .optional()
+      .describe(
+        'Скорость подголовников, мл/ч. 0 — авто: скорость = объём конденсата / ' +
+          '(late_heads_target_r + 1), то есть зависит от power_kw',
+      ),
     hearts_target_flow_mlh: flow.optional().describe('Скорость тела, мл/ч'),
+    late_heads_target_r: z
+      .number()
+      .positive()
+      .max(100)
+      .optional()
+      .describe(
+        'Целевой КПН подголовников (> 0) для режима «Авто» (late_heads_target_flow_mlh=0): ' +
+          'скорость = объём конденсата / (R + 1), по умолчанию 15; больше R — медленнее отбор',
+      ),
     hearts_target_r: z
       .number()
       .positive()
@@ -399,6 +417,7 @@ export const ocCalculatePlan = defineTool({
           'Объём тела при hearts_finish_temp считается по температуре куба и крепости отбора 96 %.',
           'Формула: линейное снижение скорости от formula_start_temp до 99 °C (approximation; точная кривая контроллера неизвестна); в «Авто 92+» после первого работающего предекремента — линия 92→99 °C.',
           'Тело «Авто» (hearts_target_flow_mlh=0): скорость = объём конденсата / (hearts_target_r + 1), по умолчанию R=3.5.',
+          'Подголовники «Авто» (late_heads_target_flow_mlh=0): скорость = объём конденсата / (late_heads_target_r + 1), по умолчанию R=15; диаметр колонны не моделируется — он ограничивает мощность по захлёбу, а не отбор.',
           // D1/T2: одно число КПН и один состав пара стадии.
           'КПН — отношение объёма конденсата (жидкостный эквивалент пара) к отбору (то же, что reflux_ratio), по пару верха с крепостью продукта 96 %; хвосты — по своей крепости (tails.strengthPct), не выше азеотропа 97.17 %; не по равновесию над кубом.',
           'Хвосты: объём продукта считается при их крепости (tails.strengthPct, по умолчанию 45 %, или tails_temp), а не как 96 %-продукт; крепость выше азеотропа 97.17 % клампится к нему.',

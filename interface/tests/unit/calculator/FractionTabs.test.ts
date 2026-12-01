@@ -115,6 +115,28 @@ describe('FractionTabs', () => {
 		expect(draft.hearts.targetFlowMlh).toBe(2500);
 		expect(draft.hearts.targetRefluxRatio).toBe(3.5);
 	});
+
+	it('подголовники «Авто»: КПН по умолчанию, ручная скорость — из расчёта модели', async () => {
+		const user = userEvent.setup();
+		const { draft, state } = renderTabs();
+
+		await user.click(screen.getByTestId('fraction-tab-late_heads'));
+		// Новый профиль — «Авто»: скорость не задана, КПН 15.
+		expect(draft.late_heads.targetFlowMlh).toBe(0);
+		expect(draft.late_heads.targetRefluxRatio).toBe(15);
+		// Авто-скорость приходит из модели (2.5 кВт, R=15 → 763 мл/ч).
+		const autoFlow = state.analytics.flows.late_heads;
+		expect(autoFlow).toBeGreaterThan(300);
+
+		// Вручную — стартует с расчётной авто-скорости, а не с доли клапана.
+		await user.click(screen.getByRole('radio', { name: MODE_LABELS.lateHeads.manual }));
+		expect(draft.late_heads.targetFlowMlh).toBe(Math.round(autoFlow));
+
+		// Обратно в «Авто»: скорость-сигнал обнулён, КПН сохранён.
+		await user.click(screen.getByRole('radio', { name: MODE_LABELS.lateHeads.auto }));
+		expect(draft.late_heads.targetFlowMlh).toBe(0);
+		expect(draft.late_heads.targetRefluxRatio).toBe(15);
+	});
 });
 
 describe('CalculatorStepFractions', () => {

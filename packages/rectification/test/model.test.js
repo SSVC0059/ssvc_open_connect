@@ -105,6 +105,64 @@ test('подголовники: авторасчёт при нулевой ск�
   assert.ok(result.ssvcSettings.late_heads[0] > 0);
 });
 
+test('подголовники «Авто»: скорость зависит от мощности, а не от клапана 3', () => {
+  const make = (powerKw) => {
+    const profile = createDefaultProfile();
+    profile.late_heads.enabled = true;
+    profile.late_heads.percent = 10;
+    profile.late_heads.targetFlowMlh = 0;
+    profile.powerKw = powerKw;
+    return model.calculateProcess(profile).analytics.flows.late_heads;
+  };
+
+  const low = make(1);
+  const mid = make(2.5);
+  const high = make(5);
+  // Больше мощность — больше пара — быстрее отбор (R=15 постоянный).
+  assert.ok(low < mid && mid < high, `мощность не влияет: ${low}, ${mid}, ${high}`);
+  // Поток пара ∝ мощности: 2.5 кВт → 12.2 л/ч конденсата → /16 ≈ 763 мл/ч.
+  close(mid, 763, 2, 'авто подголовников при 2.5 кВт');
+  close(high / mid, 2, 0.02, 'удвоение мощности удваивает отбор');
+
+  // Клапан 3 не участвует: при том же мощности и другом клапане отбор тот же.
+  const narrow = createDefaultProfile();
+  narrow.late_heads.enabled = true;
+  narrow.late_heads.targetFlowMlh = 0;
+  narrow.ssvcSettings.valve_bw = [7000, 12000, 14000];
+  assert.equal(model.calculateProcess(narrow).analytics.flows.late_heads, mid);
+});
+
+test('подголовники «Авто»: целевое ФЧ настраивается, явная скорость его перекрывает', () => {
+  const base = createDefaultProfile();
+  base.late_heads.enabled = true;
+  base.late_heads.percent = 10;
+  base.late_heads.targetFlowMlh = 0;
+
+  const slow = structuredClone(base);
+  slow.late_heads.targetRefluxRatio = 30;
+  const fast = structuredClone(base);
+  fast.late_heads.targetRefluxRatio = 5;
+
+  const slowFlow = model.calculateProcess(slow).analytics.flows.late_heads;
+  const fastFlow = model.calculateProcess(fast).analytics.flows.late_heads;
+  assert.ok(slowFlow < fastFlow, 'больший КПН должен давать меньший отбор');
+
+  const manual = structuredClone(base);
+  manual.late_heads.targetRefluxRatio = 30;
+  manual.late_heads.targetFlowMlh = 500;
+  assert.equal(model.calculateProcess(manual).analytics.flows.late_heads, 500);
+
+  // Невалидное ФЧ в «Авто» — ошибка, а не молчаливый дефолт.
+  const bad = structuredClone(base);
+  bad.late_heads.targetRefluxRatio = 0;
+  const badResult = model.calculateProcess(bad);
+  assert.equal(badResult.analytics.feasible, false);
+  assert.ok(
+    badResult.analytics.issues.some((issue) => issue.code === 'LATE_HEADS_TARGET_R_RANGE'),
+    JSON.stringify(badResult.analytics.issues),
+  );
+});
+
 test('хвосты: включаются отдельно, подголовники не рассчитываются', () => {
   const profile = createDefaultProfile();
   profile.late_heads.enabled = false;
@@ -940,7 +998,11 @@ test('Task 4/C1: матрица volume×power×bw×period×heads_final×decremen
   }
 
   assert.equal(total, 729, 'матрица должна покрыть все комбинации');
-  assert.equal(feasibleCount, 48, 'feasible-профилей в матрице должно быть 48');
+  // «Авто» подголовников теперь зависит от мощности, а не от клапана: при
+  // 50 кВт и клапане 7000 мл/ч требуемое открытие не влезает в период 1 с,
+  // поэтому 6 валидных комбинаций стали честно невыполнимыми
+  // (OPEN_EXCEEDS_LIMIT) — раньше дефект «авто от клапана» их маскировал.
+  assert.equal(feasibleCount, 42, 'feasible-профилей в матрице должно быть 42');
   for (const code of [
     'POWER_INVALID',
     'PERIOD_RANGE',
@@ -1227,6 +1289,10 @@ test('Task 4/F4: period=1 — открытие округляется до 0.0, 
   for (const stage of TASK4_STAGES) {
     profile.ssvcSettings[stage] = [0, 1];
   }
+  // «Авто» подголовников при 2.5 кВт даёт 763 мл/ч — при периоде 1 с это 0.1 с,
+  // то есть выше разрешения пары. Явные 300 мл/ч → 0.04 с, чтобы проверить
+  // округление низа для подголовников так же, как для голов.
+  profile.late_heads.targetFlowMlh = 300;
 
   const result = model.calculateProcess(profile);
 
@@ -1370,9 +1436,10 @@ test('Task 5/C2: heads.enabled=false — стадия пропущена, куб
     a.timers.heads + a.timers.late_heads + a.timers.hearts + a.timers.tails,
     'total_process ≠ сумме отображаемых этапов',
   );
-  // Task 6/D9: подголовники — 525 мл 96 %-продукта (было 504): 12600 с при
-  // 150 мл/ч; тело — 5625 мл: 8100 с при 2500 мл/ч; плюс стабилизация 1200 с.
-  assert.equal(a.timers.total_process, 21900);
+  // Подголовники — 525 мл 96 %-продукта; при «Авто» скорость 763 мл/ч (2.5 кВт,
+  // R=15) это 2400 с, при 150 мл/ч было бы 12600. Тело — 5625 мл: 8100 с при
+  // 2500 мл/ч; плюс стабилизация 1200 с.
+  assert.equal(a.timers.total_process, 11700);
 
   // Куб сохранил неотобранный АС: остаток больше ровно на объём продукта голов
   // (225 мл при 96 % — это 216 мл АС).
@@ -2631,10 +2698,10 @@ test('Task 8/T2: golden P1/P2/P3 после D1 — фракции, таймер�
       oneCycle: 2215,
       stabilizationSec: 1200,
       fractions: { releaseMl: 0, headsMl: 225, lateHeadsMl: 525, heartsMl: 5625, tailsMl: 0 },
-      timers: { heads: 5700, late_heads: 12600, hearts: 8100, tails: 0, total_process: 26400 },
-      deviceTimers: { heads: 4500, late_heads: 12600 },
-      flows: { heads: 183, late_heads: 150, hearts: 2500, tails: 0 },
-      kpn: { heads: 65.78, late_heads: 80.39, hearts: 3.88, tails: 0 },
+      timers: { heads: 5700, late_heads: 2400, hearts: 8100, tails: 0, total_process: 16200 },
+      deviceTimers: { heads: 4500, late_heads: 2400 },
+      flows: { heads: 183, late_heads: 763, hearts: 2500, tails: 0 },
+      kpn: { heads: 65.78, late_heads: 15, hearts: 3.88, tails: 0 },
       residueMl: 11625,
       residualFortress: 9.3,
     },
@@ -2642,10 +2709,10 @@ test('Task 8/T2: golden P1/P2/P3 после D1 — фракции, таймер�
       oneCycle: 2308,
       stabilizationSec: 900,
       fractions: { releaseMl: 0, headsMl: 125, lateHeadsMl: 313, heartsMl: 5000, tailsMl: 667 },
-      timers: { heads: 5400, late_heads: 7500, hearts: 7200, tails: 960, total_process: 21060 },
-      deviceTimers: { heads: 4500, late_heads: 7500 },
-      flows: { heads: 98, late_heads: 150, hearts: 2500, tails: 2500 },
-      kpn: { heads: 99.17, late_heads: 64.11, hearts: 2.91, tails: 0.88 },
+      timers: { heads: 5400, late_heads: 1800, hearts: 7200, tails: 960, total_process: 15360 },
+      deviceTimers: { heads: 4500, late_heads: 1800 },
+      flows: { heads: 98, late_heads: 610, hearts: 2500, tails: 2500 },
+      kpn: { heads: 99.17, late_heads: 15, hearts: 2.91, tails: 0.88 },
       residueMl: 13896,
       residualFortress: 3.5,
     },

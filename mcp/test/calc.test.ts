@@ -656,7 +656,10 @@ test('oc_calculate_plan: stabilization_min 0…300 — 600 отвергаетс�
   assert.equal(max.settings.start_delay, 18000, 'start_delay = stabilizationSec, лимит 18000');
   assert.equal(max.settings.heads_timer, 4500, 'heads_timer — чистый отбор');
   assert.equal(max.plan.timers_sec.heads, 4500 + 18000, 'отображение включает стабилизацию');
-  assert.equal(max.plan.timers_sec.total_process, 22500 + 12600 + 8100);
+  // Подголовники «Авто» считаются от мощности (2.5 кВт, R=15 → 763 мл/ч):
+  // 525 мл / 763 мл/ч × 3600 = 2400 с.
+  assert.equal(max.plan.timers_sec.late_heads, 2400);
+  assert.equal(max.plan.timers_sec.total_process, 22500 + 2400 + 8100);
 });
 
 test('oc_calculate_plan: открытие тела считается по клапану [1] (12000), а не [0]/[2]', async (t) => {

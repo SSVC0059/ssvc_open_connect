@@ -35,13 +35,21 @@ export interface FractionSettings {
   /** Целевое число циклов полного испарения АС (только головы). */
   targetCycles?: number;
   /**
-   * Целевое флегмовое число тела для режима «Авто» (D5/T5).
+   * Целевое флегмовое число стадии для режима «Авто».
    *
    * Используется, только когда `targetFlowMlh` не задан/равен 0:
-   * `скорость = объём конденсата / (targetRefluxRatio + 1)`. По умолчанию 3.5;
-   * в «Авто» допускается только `> 0` — `0`/отрицательное даёт ошибку
-   * `HEARTS_TARGET_R_RANGE` (R=0 — прямоток «весь пар»). При явной скорости
-   * поле не используется.
+   * `скорость = объём конденсата / (targetRefluxRatio + 1)`.
+   *
+   * Тело (`hearts`): по умолчанию 3.5 (`HEARTS_TARGET_REFLUX_DEFAULT`); `0` или
+   * отрицательное в «Авто» — ошибка `HEARTS_TARGET_R_RANGE` (R=0 — прямоток
+   * «весь пар»).
+   *
+   * Подголовники (`late_heads`): по умолчанию 15
+   * (`LATE_HEADS_TARGET_REFLUX_DEFAULT`); `0`/отрицательное — ошибка
+   * `LATE_HEADS_TARGET_R_RANGE`. Скорость подголовников выводится из мощности
+   * так же, как у тела: «промывка насадки» идёт медленнее тела, но быстрее голов.
+   *
+   * При явной скорости поле не используется.
    */
   targetRefluxRatio?: number;
   /**
@@ -234,6 +242,7 @@ export type CalcIssueCode =
   | 'EXTENDED_HEADS_DISABLED'
   | 'FLOW_INVALID'
   | 'HEARTS_TARGET_R_RANGE'
+  | 'LATE_HEADS_TARGET_R_RANGE'
   | 'TAILS_STRENGTH_RANGE'
   | 'TAILS_TEMP_RANGE';
 
@@ -515,6 +524,8 @@ export const FORMULA_END_TEMP: number;
 export const FIRST_PREDEC_TD2_DEFAULT: number;
 /** Целевое ФЧ тела для режима «Авто», по умолчанию 3.5 (D5). */
 export const HEARTS_TARGET_REFLUX_DEFAULT: number;
+/** Целевое ФЧ подголовников для режима «Авто», по умолчанию 15. */
+export const LATE_HEADS_TARGET_REFLUX_DEFAULT: number;
 
 // ============================================================================
 // Правила формулы и предекремента (зеркало interface/.../rectificationRules.ts)

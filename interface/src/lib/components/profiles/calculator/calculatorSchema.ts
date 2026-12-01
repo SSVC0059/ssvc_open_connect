@@ -69,6 +69,7 @@ const FRACTION_FIELDS = [
 	{ path: 'late_heads.enabled', step: 3, kind: 'flag' },
 	{ path: 'late_heads.percent', step: 3, kind: 'percent' },
 	{ path: 'late_heads.targetFlowMlh', step: 3, kind: 'flow' },
+	{ path: 'late_heads.targetRefluxRatio', step: 3, kind: 'ratio' },
 	{ path: 'hearts.enabled', step: 3, kind: 'flag' },
 	{ path: 'hearts.percent', step: 3, kind: 'percent' },
 	{ path: 'hearts.targetFlowMlh', step: 3, kind: 'flow' },

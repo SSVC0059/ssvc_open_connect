@@ -17,6 +17,7 @@
 		FIRST_PREDEC_TD2_DEFAULT,
 		FORMULA_START_TEMP_DEFAULT,
 		HEARTS_TARGET_REFLUX_DEFAULT,
+		LATE_HEADS_TARGET_REFLUX_DEFAULT,
 		TAILS_STRENGTH_DEFAULT,
 		type CalcIssue,
 		type RectificationAnalytics,
@@ -144,6 +145,14 @@
 			draft.hearts.targetRefluxRatio = next;
 		}
 	};
+	const lateHeadsTargetR = {
+		get value(): number {
+			return draft.late_heads.targetRefluxRatio ?? LATE_HEADS_TARGET_REFLUX_DEFAULT;
+		},
+		set value(next: number) {
+			draft.late_heads.targetRefluxRatio = next;
+		}
+	};
 	const tailsStrength = {
 		get value(): number {
 			return draft.tails.strengthPct ?? TAILS_STRENGTH_DEFAULT;
@@ -261,18 +270,23 @@
 		}
 	}
 
-	/** «Вручную» ↔ «Авто» для подголовников: 0 — авто (10 % клапана 3). */
+	/** «Вручную» ↔ «Авто» для подголовников: 0 — авто (мощность ÷ (R + 1)). */
 	function setLateMode(next: string | number): void {
 		if (next === 'auto') {
 			if (draft.late_heads.targetFlowMlh > 0) {
 				remembered.lateFlow = draft.late_heads.targetFlowMlh;
 			}
 			draft.late_heads.targetFlowMlh = 0;
+			if (!(draft.late_heads.targetRefluxRatio && draft.late_heads.targetRefluxRatio > 0)) {
+				draft.late_heads.targetRefluxRatio = LATE_HEADS_TARGET_REFLUX_DEFAULT;
+			}
 			return;
 		}
 		if (!(draft.late_heads.targetFlowMlh > 0)) {
+			// Стартовое значение — расчётная авто-скорость модели, а не
+			// произвольная доля клапана: при смене мощности план не «врал».
 			draft.late_heads.targetFlowMlh =
-				remembered.lateFlow ?? Math.max(1, Math.round(draft.ssvcSettings.valve_bw[2] * 0.1));
+				remembered.lateFlow ?? Math.max(1, Math.round(analytics.flows.late_heads));
 		}
 	}
 
@@ -515,6 +529,18 @@
 								bind:value={draft.late_heads.targetFlowMlh}
 							/>
 						</div>
+					{:else}
+						<div class="field-grid">
+							<NumberField
+								label={fieldLabel('late_heads.targetRefluxRatio')}
+								dataField="late_heads.targetRefluxRatio"
+								hint={fieldHint('late_heads.targetRefluxRatio')}
+								step={0.5}
+								error={errorFor('late_heads.targetRefluxRatio')}
+								bind:value={lateHeadsTargetR.value}
+							/>
+						</div>
+						<p class="hint">{FRACTION_LABELS.editor.lateHeads.autoHint}</p>
 					{/if}
 				</fieldset>
 
