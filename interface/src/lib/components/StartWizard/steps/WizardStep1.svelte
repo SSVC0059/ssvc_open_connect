@@ -119,11 +119,10 @@
 			</span>
 		</SettingRow>
 
-		<SettingRow label="Пауза на себя" field="hearts_pause">
-			<span class="text-sm font-semibold" id="heartsPause" aria-label="Пауза на себя">
-				{Boolean(settings.hearts_pause) ? 'Включено' : 'Выключено'}
-			</span>
-		</SettingRow>
+		<!--
+			«Пауза стабилизации Т1» (hearts_pause) относится к этапу тела и
+			показывается в шаге «Тело»: здесь она не дублируется.
+		-->
 
 		<!--
 			Формула, её начало и подсказка режима — один блок: всё это относится

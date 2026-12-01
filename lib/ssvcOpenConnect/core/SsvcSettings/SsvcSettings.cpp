@@ -1011,6 +1011,12 @@ void SsvcSettings::onProfileSave(JsonObject& dest) {
 void SsvcSettings::onProfileApply(const JsonObject& src) {
   applySettingsToController(src);
   updateStateFromJson(src);
+  // Часть полей профиля нельзя передать контроллеру: в UART API нет SET для
+  // hearts_pause, stab_limit_*, tp_filter, tp2_shift, signal_*, backlight и
+  // других «экранных» настроек. Профиль менял бы их только у нас, а на
+  // контроллере оставались бы прежние значения — интерфейс показывал бы
+  // не то, что реально работает. Перечитываем фактическое состояние.
+  SsvcCommandsQueue::getQueue().getSettings();
 }
 
 void SsvcSettings::updateStateFromJson(const JsonObject& src) {
@@ -1052,54 +1058,86 @@ void SsvcSettings::updateStateFromJson(const JsonObject& src) {
       ESP_LOGV("SsvcSettings", "Обновлены valve_bw: %d, %d, %d", valve_bw[0], valve_bw[1], valve_bw[2]);
     }
 
-    hyst = settings["hyst"].as<float>();
+    if (!settings["hyst"].isNull()) {
+      hyst = settings["hyst"].as<float>();
+    }
     ESP_LOGV("SsvcSettings", "Обновлен hyst: %f", hyst);
 
-    decrement = settings["decrement"].as<int>();
+    if (!settings["decrement"].isNull()) {
+      decrement = settings["decrement"].as<int>();
+    }
     ESP_LOGV("SsvcSettings", "Обновлен decrement: %d", decrement);
 
-    formula = settings["formula"].is<bool>()
-        ? (settings["formula"].as<bool>() ? 1 : 0)
-        : settings["formula"].as<int>();
+    if (!settings["formula"].isNull()) {
+      formula = settings["formula"].is<bool>()
+          ? (settings["formula"].as<bool>() ? 1 : 0)
+          : settings["formula"].as<int>();
+    }
     ESP_LOGV("SsvcSettings", "Обновлен formula: %d", formula);
 
-    tank_mmhg = settings["tank_mmhg"].as<int>();
+    if (!settings["tank_mmhg"].isNull()) {
+      tank_mmhg = settings["tank_mmhg"].as<int>();
+    }
     ESP_LOGV("SsvcSettings", "Обновлен tank_mmhg: %d", tank_mmhg);
 
-    heads_timer = settings["heads_timer"].as<int>();
+    if (!settings["heads_timer"].isNull()) {
+      heads_timer = settings["heads_timer"].as<int>();
+    }
     ESP_LOGV("SsvcSettings", "Обновлен heads_timer: %d", heads_timer);
 
-    late_heads_timer = settings["late_heads_timer"].as<unsigned int>();
+    if (!settings["late_heads_timer"].isNull()) {
+      late_heads_timer = settings["late_heads_timer"].as<unsigned int>();
+    }
     ESP_LOGV("SsvcSettings", "Обновлен late_heads_timer: %d", late_heads_timer);
 
-    hearts_timer = settings["hearts_timer"].as<int>();
+    if (!settings["hearts_timer"].isNull()) {
+      hearts_timer = settings["hearts_timer"].as<int>();
+    }
     ESP_LOGV("SsvcSettings", "Обновлен hearts_timer: %d", hearts_timer);
 
-    start_delay = settings["start_delay"].as<int>();
+    if (!settings["start_delay"].isNull()) {
+      start_delay = settings["start_delay"].as<int>();
+    }
     ESP_LOGV("SsvcSettings", "Обновлен start_delay: %d", start_delay);
 
-    hearts_finish_temp = settings["hearts_finish_temp"].as<float>();
+    if (!settings["hearts_finish_temp"].isNull()) {
+      hearts_finish_temp = settings["hearts_finish_temp"].as<float>();
+    }
     ESP_LOGV("SsvcSettings", "Обновлен hearts_finish_temp: %f", hearts_finish_temp);
 
-    formula_start_temp = settings["formula_start_temp"].as<float>();
+    if (!settings["formula_start_temp"].isNull()) {
+      formula_start_temp = settings["formula_start_temp"].as<float>();
+    }
     ESP_LOGV("SsvcSettings", "Обновлен formula_start_temp: %f", formula_start_temp);
 
-    sound = settings["sound"].as<int>() != 0;
+    if (!settings["sound"].isNull()) {
+      sound = settings["sound"].as<int>() != 0;
+    }
     ESP_LOGV("SsvcSettings", "Обновлен sound: %d", sound);
 
-    pressure = settings["pressure"].as<int>() != 0;
+    if (!settings["pressure"].isNull()) {
+      pressure = settings["pressure"].as<int>() != 0;
+    }
     ESP_LOGV("SsvcSettings", "Обновлен pressure: %d", pressure);
 
-    relay_inverted = settings["relay_inverted"].as<int>() != 0;
+    if (!settings["relay_inverted"].isNull()) {
+      relay_inverted = settings["relay_inverted"].as<int>() != 0;
+    }
     ESP_LOGV("SsvcSettings", "Обновлен relay_inverted: %d", relay_inverted);
 
-    relay_autostart = settings["relay_autostart"].as<int>() != 0;
+    if (!settings["relay_autostart"].isNull()) {
+      relay_autostart = settings["relay_autostart"].as<int>() != 0;
+    }
     ESP_LOGV("SsvcSettings", "Обновлен relay_autostart: %d", relay_autostart);
 
-    autoresume = settings["autoresume"].as<int>() != 0;
+    if (!settings["autoresume"].isNull()) {
+      autoresume = settings["autoresume"].as<int>() != 0;
+    }
     ESP_LOGV("SsvcSettings", "Обновлен autoresume: %d", autoresume);
 
-    auto_mode = settings["auto_mode"].as<int>() != 0;
+    if (!settings["auto_mode"].isNull()) {
+      auto_mode = settings["auto_mode"].as<int>() != 0;
+    }
     ESP_LOGV("SsvcSettings", "Обновлен auto_mode: %d", auto_mode);
 
     if (settings["parallel"].is<JsonArray>()) {
@@ -1132,37 +1170,59 @@ void SsvcSettings::updateStateFromJson(const JsonObject& src) {
       ESP_LOGV("SsvcSettings", "Обновлен parallel_v3, всего %d элементов", parallel_v3.size());
     }
 
-    hearts_temp_shift = settings["hearts_temp_shift"].as<float>();
+    if (!settings["hearts_temp_shift"].isNull()) {
+      hearts_temp_shift = settings["hearts_temp_shift"].as<float>();
+    }
     ESP_LOGV("SsvcSettings", "Обновлен hearts_temp_shift: %f", hearts_temp_shift);
 
-    hearts_pause = settings["hearts_pause"].as<int>() != 0;
+    if (!settings["hearts_pause"].isNull()) {
+      hearts_pause = settings["hearts_pause"].as<int>() != 0;
+    }
     ESP_LOGV("SsvcSettings", "Обновлен hearts_pause: %d", hearts_pause);
 
-    tp2_shift = settings["tp2_shift"].as<float>();
+    if (!settings["tp2_shift"].isNull()) {
+      tp2_shift = settings["tp2_shift"].as<float>();
+    }
     ESP_LOGV("SsvcSettings", "Обновлен tp2_shift: %f", tp2_shift);
 
-    tp_filter = settings["tp_filter"].as<int>() != 0;
+    if (!settings["tp_filter"].isNull()) {
+      tp_filter = settings["tp_filter"].as<int>() != 0;
+    }
     ESP_LOGV("SsvcSettings", "Обновлен tp_filter: %d", tp_filter);
 
-    signal_tp1_control = settings["signal_tp1_control"].as<int>() != 0;
+    if (!settings["signal_tp1_control"].isNull()) {
+      signal_tp1_control = settings["signal_tp1_control"].as<int>() != 0;
+    }
     ESP_LOGV("SsvcSettings", "Обновлен signal_tp1_control: %d", signal_tp1_control);
 
-    signal_inverted = settings["signal_inverted"].as<int>() != 0;
+    if (!settings["signal_inverted"].isNull()) {
+      signal_inverted = settings["signal_inverted"].as<int>() != 0;
+    }
     ESP_LOGV("SsvcSettings", "Обновлен signal_inverted: %d", signal_inverted);
 
-    tp1_control_temp = settings["tp1_control_temp"].as<float>();
+    if (!settings["tp1_control_temp"].isNull()) {
+      tp1_control_temp = settings["tp1_control_temp"].as<float>();
+    }
     ESP_LOGV("SsvcSettings", "Обновлен tp1_control_temp: %f", tp1_control_temp);
 
-    tp1_control_start = settings["tp1_control_start"].as<int>() != 0;
+    if (!settings["tp1_control_start"].isNull()) {
+      tp1_control_start = settings["tp1_control_start"].as<int>() != 0;
+    }
     ESP_LOGV("SsvcSettings", "Обновлен tp1_control_start: %d", tp1_control_start);
 
-    stab_limit_time = settings["stab_limit_time"].as<int>();
+    if (!settings["stab_limit_time"].isNull()) {
+      stab_limit_time = settings["stab_limit_time"].as<int>();
+    }
     ESP_LOGV("SsvcSettings", "Обновлен stab_limit_time: %d", stab_limit_time);
 
-    stab_limit_finish = settings["stab_limit_finish"].as<int>() != 0;
+    if (!settings["stab_limit_finish"].isNull()) {
+      stab_limit_finish = settings["stab_limit_finish"].as<int>() != 0;
+    }
     ESP_LOGV("SsvcSettings", "Обновлен stab_limit_finish: %d", stab_limit_finish);
 
-    backlight = settings["backlight"].as<std::string>();
+    if (settings["backlight"].is<const char*>()) {
+      backlight = settings["backlight"].as<std::string>();
+    }
     ESP_LOGV("SsvcSettings", "Обновлен backlight: %s", backlight.c_str());
 
     if (settings["release_timer"].is<int>()) {

@@ -34,9 +34,25 @@
 
 	<div class="flex flex-col">
 		<!--
-			Отложенный пуск (start_delay) правится в шаге «Тело»: это одно поле
-			API, и два поля с одним `field` перетирали друг друга.
+			Отсрочка (start_delay) — пауза перед отбором голов: колонна работает
+			«на себя», пока T1 не стабилизируется. Относится к этапу голов, а не
+			к телу; в 0.2.10.0 поле было ошибочно перенесено в шаг «Тело».
 		-->
+		<SettingRow
+			label="Время отсрочки (стабилизация)"
+			field="start_delay"
+			hint="Отложенный пуск: контроллер ждёт это время перед отбором голов"
+		>
+			<div id="start_delay">
+				<TimeInput
+					bind:value={settings.start_delay}
+					step={API_LIMITS.start_delay.step}
+					min={API_LIMITS.start_delay.min}
+					max={API_LIMITS.start_delay.max}
+				/>
+			</div>
+		</SettingRow>
+
 		<SettingRow label="Таймер голов" field="heads_timer">
 			<div id="headsTimer">
 				<TimeInput
