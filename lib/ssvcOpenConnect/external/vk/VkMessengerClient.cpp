@@ -896,6 +896,9 @@ void VkMessengerClient::buildLiveStatusText(char* buf, const size_t cap, char* f
     RectificationProcess::Snapshot snap{};
     RectificationProcess::rectController().getSnapshot(snap);
     const RectificationProcess::Metrics& m = snap.metric;
+    // Тот же выбор, что в REST-телеметрии и Telegram: tpN_sap, если он есть.
+    const auto temps = RectificationParseUtils::selectTelemetryTemperatures(
+        m.common.tp1, m.tp1_sap, m.common.tp2, m.tp2_sap);
     if (ok && !m.type.empty()) {
         const std::string stageStr = RectificationProcess::translateRectificationStage(m.type);
         ok = append_bold_lit(kEtap, spans, ns, buf, n, cap, u16) &&
@@ -904,9 +907,9 @@ void VkMessengerClient::buildLiveStatusText(char* buf, const size_t cap, char* f
 
     if (ok) {
         ok = append_bold_lit(kTp1, spans, ns, buf, n, cap, u16) &&
-             append_snprintf_chunk(buf, n, cap, u16, " %.1f  ", m.common.tp1) &&
+             append_snprintf_chunk(buf, n, cap, u16, " %.1f  ", temps.tp1) &&
              append_bold_lit(kTp2, spans, ns, buf, n, cap, u16) &&
-             append_snprintf_chunk(buf, n, cap, u16, " %.1f\n", m.common.tp2);
+             append_snprintf_chunk(buf, n, cap, u16, " %.1f\n", temps.tp2);
     }
 
     if (ok) {
@@ -979,6 +982,9 @@ void VkMessengerClient::buildRectificationSummary(char* buf, const size_t cap, c
     RectificationProcess::Snapshot snap{};
     RectificationProcess::rectController().getSnapshot(snap);
     const RectificationProcess::Metrics& m = snap.metric;
+    // Тот же выбор, что в REST-телеметрии и Telegram: tpN_sap, если он есть.
+    const auto temps = RectificationParseUtils::selectTelemetryTemperatures(
+        m.common.tp1, m.tp1_sap, m.common.tp2, m.tp2_sap);
 
     static const char kNach[] = "Начало:";
     static const char kKon[] = "Конец:";
@@ -994,9 +1000,9 @@ void VkMessengerClient::buildRectificationSummary(char* buf, const size_t cap, c
     ok = ok && append_bold_lit(kEtap, spans, ns, buf, n, cap, u16) &&
          append_snprintf_chunk(buf, n, cap, u16, " %s\n", stageLabel) &&
          append_bold_lit(kTp1, spans, ns, buf, n, cap, u16) &&
-         append_snprintf_chunk(buf, n, cap, u16, " %.1f  ", m.common.tp1) &&
+         append_snprintf_chunk(buf, n, cap, u16, " %.1f  ", temps.tp1) &&
          append_bold_lit(kTp2, spans, ns, buf, n, cap, u16) &&
-         append_snprintf_chunk(buf, n, cap, u16, " %.1f\n", m.common.tp2);
+         append_snprintf_chunk(buf, n, cap, u16, " %.1f\n", temps.tp2);
 
     ok = ok && append_snprintf_chunk(buf, n, cap, u16, "Остановок: %u\n", static_cast<unsigned>(m.stops));
 
@@ -1021,7 +1027,7 @@ void VkMessengerClient::buildRectificationSummary(char* buf, const size_t cap, c
     if (!ok || n == 0) {
         snprintf(buf, cap,
                  "OpenConnect\nРектификация завершена\nНачало: %s\nКонец: %s\nTP1: %.1f TP2: %.1f\n",
-                 snap.startTime, snap.endTime, m.common.tp1, m.common.tp2);
+                 snap.startTime, snap.endTime, temps.tp1, temps.tp2);
         ns = 0;
     }
 
