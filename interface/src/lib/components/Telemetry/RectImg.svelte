@@ -601,9 +601,9 @@
 	/**
 	 * Давление на схеме куба: датчик BMP581 (тип "pressure") из /rest/sensor.
 	 *
-	 * Это абсолютное давление в кубе. Разрежение относительно атмосферы
-	 * OpenConnect считает сам (`common.relative_pressure`) и показывает в
-	 * шапке — на схеме под кубом остаётся показание самого датчика.
+	 * Это абсолютное давление в кубе. Избыток над атмосферным OpenConnect
+	 * считает сам (`common.relative_pressure`) и показывает в шапке — на схеме
+	 * под кубом остаётся показание самого датчика.
 	 */
 	const tankPressure = $derived.by((): SensorDetails | null => {
 		for (const sensorMap of Object.values(temperatureResponse ?? {})) {

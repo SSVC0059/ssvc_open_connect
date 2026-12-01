@@ -78,7 +78,7 @@
 	 * `common.mmhg` — это НЕ давление в кубе, а показание барометра на плате
 	 * SSVC0059, по которому SSVC пересчитывает `tp1_sap`/`tp2_sap` к нормальному
 	 * атмосферному давлению. Давление в кубе — отдельная величина
-	 * (`relative_pressure` / `tank_mmhg_act`), относительная к атмосферному.
+	 * (`relative_pressure` / `tank_mmhg_act`): избыток над атмосферным.
 	 *
 	 * Приходит строкой, поэтому приводим к числу и не показываем, если значение
 	 * не разобралось.
@@ -97,14 +97,15 @@
 	);
 
 	/**
-	 * Разрежение в кубе (`common.relative_pressure`), которое OpenConnect сам
-	 * измеряет через BMP581 и отправляет в SSVC как `tank_mmhg_act`.
+	 * Избыточное давление в кубе (`common.relative_pressure`), которое
+	 * OpenConnect сам измеряет через BMP581 и отправляет в SSVC как
+	 * `tank_mmhg_act`.
 	 *
 	 * В API 1.10 такого поля нет: SSVC его не присылает. Значение считается
-	 * прошивкой как «атмосферное (SSVC + поправка) − давление в кубе» и
-	 * появляется здесь только когда разрежение реально измерено.
+	 * прошивкой как «давление в кубе − атмосферное (SSVC + поправка)» и
+	 * появляется здесь только когда давление реально измерено.
 	 */
-	const tankVacuum = $derived.by((): number | null => {
+	const tankGauge = $derived.by((): number | null => {
 		const value = toNumber(telemetry?.common?.relative_pressure);
 		return value === null ? null : value;
 	});
@@ -210,7 +211,7 @@
 			add('preempt_cnt', 'Упреждающие снижения', t.preempt_cnt);
 		}
 		if (t.common.cfg_chgd) add('tts', 'Сохранение настроек через', `${t.common.tts ?? 0} с`);
-		// Диагностика передачи разрежения: что именно ушло в SSVC как
+		// Диагностика передачи давления: что именно ушло в SSVC как
 		// `tank_mmhg_act`. Без этой строки проверить отправку было нельзя.
 		if (tankMmhgActSent !== null) {
 			add(
@@ -434,11 +435,11 @@
 					</dd>
 				</div>
 			{/if}
-			{#if tankVacuum !== null}
+			{#if tankGauge !== null}
 				<div class="flex items-baseline gap-1.5">
-					<dt class="text-base-content/60 text-xs uppercase">Разрежение в кубе</dt>
+					<dt class="text-base-content/60 text-xs uppercase">Давление в кубе</dt>
 					<dd class="text-sm font-semibold tabular-nums">
-						{tankVacuum.toFixed(2).replace('.', ',')} мм рт. ст.
+						{tankGauge.toFixed(2).replace('.', ',')} мм рт. ст.
 					</dd>
 				</div>
 			{/if}
