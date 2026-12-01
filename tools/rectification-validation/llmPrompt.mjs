@@ -35,9 +35,13 @@ function compact(value, limit = 4000) {
 /**
  * Строит текст промпта. Вход — уже нормализованные данные, без сырого лога
  * (сырые строки попадают только как evidence в diff/отчёте).
+ *
+ * `plan`/`comparison` могут быть `null` (режим `--analysis-only`): тогда
+ * промпт просит разобрать сам журнал — стадии, события, аномалии, качество —
+ * без сравнения с планом и без выводов `model_error`.
  */
-export function buildPrompt({ runRecord, plan, comparison, runJson = {}, notes = '' }) {
-	return [
+export function buildPrompt({ runRecord, plan = null, comparison = null, runJson = {}, notes = '' }) {
+	const lines = [
 		'Ты — аналитик расхождений между планом ректификации и фактическим прогоном.',
 		'Задача: объяснить, где и почему факт расходится с планом, и какие гипотезы это подтверждают.',
 		'Запрещено: менять модель, предлагать «подогнать» константы под один прогон, утверждать причину без evidence.',
@@ -51,16 +55,51 @@ export function buildPrompt({ runRecord, plan, comparison, runJson = {}, notes =
 		'3. data_quality = invalid, если нет profile.json/run.json или лог битый; partial — если есть гэпы/стопы.',
 		'4. decisions: D1 (пар/верх колонны), D2 (hearts_finish_temp — ТД2 или куб), D4 (крепость хвостов) — confirm/revise/unknown ТОЛЬКО по данным этого прогона.',
 		'5. limitations — что проверить нельзя (один прогон, нет измеренных объёмов и т.п.).',
-		'',
-		`Прогон: ${compact({ run_id: runRecord.runId, version: runRecord.version, totals: runRecord.totals, stages: runRecord.stages.map((stage) => ({ code: stage.code, label: stage.label, durationSec: stage.durationSec, volumeMl: stage.volumeMl, flowMlh: stage.flowMlh, strengthAvg: stage.strengthAvg, td2End: stage.td2End, stops: stage.stops })) })}`,
+		''
+	];
+	if (!plan || !comparison) {
+		lines.push(
+			'6. Профиль и план не переданы: сравнивать не с чем. Разбирай сам журнал — стадии, события предекремента, аномалии, качество; решения D1/D2/D4 — по данным ТД и крепости куба.',
+			''
+		);
+	}
+	lines.push(
+		`Прогон: ${compact({
+			run_id: runRecord.runId,
+			version: runRecord.versionFull ?? runRecord.version,
+			stageMap: runRecord.stageMap,
+			stageMapSource: runRecord.stageMapSource,
+			totals: runRecord.totals,
+			events: runRecord.events,
+			stages: runRecord.stages.map((stage) => ({
+				code: stage.code,
+				label: stage.label,
+				durationSec: stage.durationSec,
+				volumeMl: stage.volumeMl,
+				volumeByCountersMl: stage.volumeByCountersMl,
+				flowMlh: stage.flowMlh,
+				cubeStrengthAvg: stage.cubeStrengthAvg,
+				cubeStrengthEnd: stage.cubeStrengthEnd,
+				td1CorrectionEnd: stage.td1CorrectionEnd,
+				td2CorrectionEnd: stage.td2CorrectionEnd,
+				stops: stage.stops
+			}))
+		})}`,
 		`Качество данных: ${compact(runRecord.quality)}`,
-		`План модели: ${compact(plan)}`,
-		`Расхождение: ${compact({ classification: comparison.classification, metrics: comparison.metrics, totals: comparison.totals, rows: comparison.rows, anomalies: comparison.anomalies })}`,
+		plan ? `План модели: ${compact(plan)}` : 'План модели: не передан.',
+		comparison
+			? `Расхождение: ${compact({
+					classification: comparison.classification,
+					metrics: comparison.metrics,
+					totals: comparison.totals,
+					rows: comparison.rows,
+					anomalies: comparison.anomalies
+				})}`
+			: 'Расхождение: не считалось (нет профиля или --analysis-only).',
 		notes ? `Заметки оператора: ${notes}` : 'Заметки оператора: нет.',
 		runJson.notes ? `Комментарий run.json: ${runJson.notes}` : ''
-	]
-		.filter(Boolean)
-		.join('\n');
+	);
+	return lines.filter(Boolean).join('\n');
 }
 
 /** Достаёт JSON из ответа модели (допускает ```json-блок). */
