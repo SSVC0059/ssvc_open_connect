@@ -138,7 +138,9 @@ describe('docs/calculator: расчёт на реальной странице',
 		expect(root?.getAttribute('data-calc-ready')).toBe('1');
 
 		expect(textOf(window.document, '[data-result="analytics.totalAS"]')).toBe('7200 мл');
-		expect(textOf(window.document, '[data-result="analytics.timers.total_process"]')).toBe('07:20:00');
+		// «Авто» подголовников теперь от мощности: 525 мл / 763 мл/ч ≈ 2400 с
+		// вместо 12600 с при фиксированных 150 мл/ч.
+		expect(textOf(window.document, '[data-result="analytics.timers.total_process"]')).toBe('04:30:00');
 		expect(textOf(window.document, '[data-result="analytics.fractions.headsMl"]')).toBe('225 мл');
 		expect(textOf(window.document, '[data-result="analytics.timers.total_process"]')).not.toBe('');
 		expect(textOf(window.document, '[data-result="analytics.oneCycleTime"]')).toMatch(/^\d{2}:\d{2}:\d{2}$/);
