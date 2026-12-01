@@ -14,6 +14,7 @@
 	import Step7 from '$lib/components/StartWizard/steps/WizardStep7.svelte';
 	import type { SsvcSettings } from '$lib/types/ssvc';
 	import { fetchSettings, getInfo, saveSettings, sendCommand } from '$lib/api/ssvcApi';
+	import { getActiveProfile, saveCurrentSettingsToProfile } from '$lib/api/Profiles';
 	import { normalizeSettingsForWizard } from '$lib/components/StartWizard/wizardDefaults';
 	import { formulaStartTempForMode } from '$lib/actions/rectificationRules';
 	import { deepDiff } from '$lib/utils/deepDiff';
@@ -162,6 +163,32 @@
 		modals.close();
 	};
 
+	/**
+	 * Переносит изменённые настройки в активный профиль.
+	 *
+	 * Без этого мастер менял только текущее состояние контроллера: при
+	 * загрузке профиль применяется заново (`applyActiveProfileObservers`) и
+	 * возвращает прежние значения — например, время отбора подголовников.
+	 * Сбой записи профиля не отменяет запуск: настройки уже применены.
+	 */
+	async function persistActiveProfile(): Promise<void> {
+		try {
+			const active = (await getActiveProfile()) as unknown as { id?: string } | null;
+			const id = active?.id;
+			if (id == null) return;
+
+			const persisted = await saveCurrentSettingsToProfile(String(id));
+			if (!persisted) {
+				notifications.warning(
+					'Настройки применены, но не сохранены в активный профиль: после перезагрузки вернётся прежнее значение',
+					7000
+				);
+			}
+		} catch (error) {
+			console.error('Не удалось сохранить настройки в активный профиль', error);
+		}
+	}
+
 	const submitSettings = async () => {
 		isLoading = true;
 		try {
@@ -188,6 +215,9 @@
 					notifications.error('Контроллер не применил настройки. Ректификация не запущена.', 7000);
 					return;
 				}
+				// Профиль хранит снимок настроек контроллера: сохраняем после
+				// успешной записи, иначе значение откатится при перезагрузке.
+				await persistActiveProfile();
 			}
 
 			const started = await sendCommand('start');

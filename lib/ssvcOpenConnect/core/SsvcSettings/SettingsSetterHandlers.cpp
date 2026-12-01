@@ -70,18 +70,30 @@ std::map<String, std::unique_ptr<ParamHandler>> createHandlers() {
                        })));
 
   // heads_timer
-  handlers.emplace("heads_timer",
-                   std::unique_ptr<UnsignedIntHandler>(new UnsignedIntHandler(
-                       [](SsvcSettings::Builder &b, const unsigned int v) {
-                         b.setHeadsTimer(v);
-                       })));
+  // Контракт UART API: 0…86400, кратно 300. Раньше проверялось только
+  // «целое ≥ 0», и значение вроде 1530 с уходило в SSVC — вне спецификации.
+  handlers.emplace(
+      "heads_timer",
+      std::unique_ptr<SingleIntHandler>(new SingleIntHandler(
+          [](SsvcSettings::Builder &b, const int v) {
+            b.setHeadsTimer(static_cast<unsigned int>(v));
+          },
+          0, static_cast<int>(SsvcUartApiSpec::HEADS_TIMER_MAX),
+          [](const int v) {
+            return SsvcUartApiSpec::isValidHeadsTimer(static_cast<unsigned int>(v));
+          })));
 
   // late_heads_timer
-  handlers.emplace("late_heads_timer",
-                   std::unique_ptr<UnsignedIntHandler>(new UnsignedIntHandler(
-                       [](SsvcSettings::Builder &b, const unsigned int v) {
-                         b.setLateHeadsTimer(v);
-                       })));
+  handlers.emplace(
+      "late_heads_timer",
+      std::unique_ptr<SingleIntHandler>(new SingleIntHandler(
+          [](SsvcSettings::Builder &b, const int v) {
+            b.setLateHeadsTimer(static_cast<unsigned int>(v));
+          },
+          0, static_cast<int>(SsvcUartApiSpec::HEADS_TIMER_MAX),
+          [](const int v) {
+            return SsvcUartApiSpec::isValidHeadsTimer(static_cast<unsigned int>(v));
+          })));
 
   // hearts_timer
   handlers.emplace("hearts_timer",

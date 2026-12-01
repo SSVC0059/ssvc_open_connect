@@ -66,6 +66,18 @@ TEST_CASE("SsvcUartApiSpec - IsValidDecrement") {
     CHECK_FALSE(SsvcUartApiSpec::isValidDecrement(101));
 }
 
+TEST_CASE("SsvcUartApiSpec - IsValidHeadsTimer") {
+    // Контракт: 0…86400, кратно 300. Обработчики SET используют эту проверку,
+    // поэтому некратное значение (например, 1530 с) отвергается с 400.
+    CHECK(SsvcUartApiSpec::isValidHeadsTimer(0));
+    CHECK(SsvcUartApiSpec::isValidHeadsTimer(300));
+    CHECK(SsvcUartApiSpec::isValidHeadsTimer(36000));
+    CHECK(SsvcUartApiSpec::isValidHeadsTimer(86400));
+    CHECK_FALSE(SsvcUartApiSpec::isValidHeadsTimer(301));
+    CHECK_FALSE(SsvcUartApiSpec::isValidHeadsTimer(1530));
+    CHECK_FALSE(SsvcUartApiSpec::isValidHeadsTimer(86401));
+}
+
 TEST_CASE("SsvcUartApiSpec - ParseSpeedParam") {
     float t;
     int p;

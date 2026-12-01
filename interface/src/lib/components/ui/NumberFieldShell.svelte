@@ -6,6 +6,10 @@
 	 * этих стилей, и они разошлись — у поля времени внутренний отступ был 8 px
 	 * против 2 px у числового, из-за чего поля в одной колонке имели разную
 	 * ширину текста.
+	 *
+	 * `repeatable` включает автоповтор при удержании: таймер шагов на телефоне
+	 * иначе приходится нажимать десятки раз (06:15:00 при шаге 300 с — это 75
+	 * нажатий «−»).
 	 */
 	import type { Snippet } from 'svelte';
 
@@ -13,20 +17,91 @@
 		onDecrement: () => void;
 		onIncrement: () => void;
 		disabled?: boolean;
+		/** Повторять действие, пока кнопка удерживается. */
+		repeatable?: boolean;
 		children: Snippet;
 	}
 
-	let { onDecrement, onIncrement, disabled = false, children }: Props = $props();
+	let { onDecrement, onIncrement, disabled = false, repeatable = false, children }: Props = $props();
+
+	/** Задержка до первого повтора и интервал последующих. */
+	const REPEAT_DELAY_MS = 450;
+	const REPEAT_INTERVAL_MS = 80;
+
+	let repeatDelay: ReturnType<typeof setTimeout> | null = null;
+	let repeatInterval: ReturnType<typeof setInterval> | null = null;
+	/**
+	 * Шаг уже сделан на `pointerdown`. Завершающий `click` того же нажатия
+	 * не должен добавить второй, поэтому он гасится здесь.
+	 */
+	let pointerHandled = false;
+
+	function stopRepeat(): void {
+		if (repeatDelay !== null) {
+			clearTimeout(repeatDelay);
+			repeatDelay = null;
+		}
+		if (repeatInterval !== null) {
+			clearInterval(repeatInterval);
+			repeatInterval = null;
+		}
+	}
+
+	/** Нажатие указателем: один шаг сразу, дальше — автоповтор. */
+	function press(action: () => void): void {
+		if (disabled) return;
+		pointerHandled = true;
+		action();
+		if (!repeatable) return;
+
+		stopRepeat();
+		repeatDelay = setTimeout(() => {
+			repeatDelay = null;
+			repeatInterval = setInterval(action, REPEAT_INTERVAL_MS);
+		}, REPEAT_DELAY_MS);
+	}
+
+	/** Клик без указателя (Enter/Space на кнопке) — обычный одиночный шаг. */
+	function handleClick(action: () => void): void {
+		if (pointerHandled) {
+			pointerHandled = false;
+			return;
+		}
+		if (!disabled) action();
+	}
+
+	// Уход со страницы или потеря указателя не должны оставить таймер жить.
+	$effect(() => () => stopRepeat());
 </script>
 
 <div class="number-input-wrapper">
-	<button class="control-button" type="button" onclick={onDecrement} {disabled} aria-label="Уменьшить">
+	<button
+		class="control-button"
+		type="button"
+		onclick={() => handleClick(onDecrement)}
+		onpointerdown={() => press(onDecrement)}
+		onpointerup={stopRepeat}
+		onpointerleave={stopRepeat}
+		onpointercancel={stopRepeat}
+		{disabled}
+		aria-label="Уменьшить"
+	>
 		−
 	</button>
 	<div class="input-unit-container">
 		{@render children()}
 	</div>
-	<button class="control-button" type="button" onclick={onIncrement} {disabled} aria-label="Увеличить">
+	<button
+		class="control-button"
+		type="button"
+		onclick={() => handleClick(onIncrement)}
+		onpointerdown={() => press(onIncrement)}
+		onpointerup={stopRepeat}
+		onpointerleave={stopRepeat}
+		onpointercancel={stopRepeat}
+		{disabled}
+		aria-label="Увеличить"
+	>
 		+
 	</button>
 </div>
@@ -86,6 +161,9 @@
 		align-items: center;
 		justify-content: center;
 		line-height: 1;
+		/* Удержание кнопки не должно выделять текст и тянуть скролл страницы. */
+		touch-action: none;
+		user-select: none;
 	}
 
 	.control-button:hover:not(:disabled) {
