@@ -96,7 +96,8 @@ hide:
 <header class="calc-fraction-head"><h3>Подголовники</h3><label class="calc-switch"><input type="checkbox" data-path="late_heads.enabled"> включены</label></header>
 <div class="calc-fraction-body">
 <div class="calc-field"><label for="calc-late-percent">Доля, % от АС</label><input id="calc-late-percent" class="calc-input" data-path="late_heads.percent" type="number" step="0.5" inputmode="decimal"></div>
-<div class="calc-field"><label for="calc-late-flow">Скорость, мл/ч</label><input id="calc-late-flow" class="calc-input" data-path="late_heads.targetFlowMlh" type="number" step="1" placeholder="Авто" inputmode="numeric"></div>
+<div class="calc-field"><label for="calc-late-flow">Скорость, мл/ч</label><input id="calc-late-flow" class="calc-input" data-path="late_heads.targetFlowMlh" type="number" step="1" placeholder="Авто (КПН≈15)" inputmode="numeric"></div>
+<div class="calc-field"><label for="calc-late-kpn">Целевой КПН подголовников</label><input id="calc-late-kpn" class="calc-input" data-path="late_heads.targetRefluxRatio" type="number" step="0.5" min="0" placeholder="15" inputmode="decimal"></div>
 </div>
 <p class="calc-issue-slot" data-issue-for="late_heads.percent" aria-live="polite"></p>
 <dl class="calc-fraction-results">
@@ -104,6 +105,7 @@ hide:
 <div><dt>Скорость</dt><dd><span data-result="analytics.flows.late_heads"></span><span class="calc-strike" data-result="analytics.refluxRatio.late_heads"></span></dd></div>
 <div><dt>Время</dt><dd data-result="analytics.timers.late_heads"></dd></div>
 </dl>
+<p class="calc-hint">Авто: скорость = объём пара при текущей мощности ÷ (КПН + 1) — меньше мощность, медленнее отбор. Ориентир по литературе: 300–1000 мл/ч для колонн 1,5–2″ при 1,5–3 кВт; КПН 10–20 — медленная промывка насадки, 5–8 — ближе к скорости тела. Диаметр колонны модель не учитывает: он ограничивает мощность по захлёбу, а не отбор.</p>
 </article>
 <article class="calc-fraction">
 <header class="calc-fraction-head"><h3>Тело</h3></header>
