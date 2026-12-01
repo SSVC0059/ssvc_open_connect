@@ -86,7 +86,7 @@ curl -X POST http://DEVICE_IP/rest/commands \
   "status": "accepted",
   "command": "start",
   "commandId": 43,
-  "warnings": ["XKC-25: датчик не откалиброван, старт разрешён"]
+  "warnings": ["Датчик уровня #1 (DI1, Приёмная ёмкость 1) не откалиброван — работа датчика не проверена"]
 }
 ```
 

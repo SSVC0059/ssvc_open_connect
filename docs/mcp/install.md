@@ -26,11 +26,16 @@ docker run -d --name ssvc-mcp --restart unless-stopped \
 ```
 
 Порт публикуется только на петлевой адрес хоста: наружу сервис выставляется через
-reverse-proxy с TLS (§ «Обратный прокси»), а не прямым пробросом на все интерфейсы.
+reverse-proxy с TLS ([reverse-proxy](../develop/reverse-proxy.md)), а не прямым пробросом на все интерфейсы.
 
 Внутри образа уже заданы `SSVC_MCP_BIND=0.0.0.0` и `SSVC_MCP_PORT=8080`, запуск — от непривилегированного
 пользователя, журналы и скачанные файлы — в `/app/logs` (том обязателен, иначе данные исчезнут с
 контейнером).
+
+!!! warning "Адрес прослушивания при docker compose"
+    В образце `.env` стоит `SSVC_MCP_BIND=127.0.0.1` — так безопаснее для запуска без Docker.
+    В контейнере этот адрес означает «только внутри контейнера», и опубликованный порт работать
+    не будет. Поэтому в compose адрес принудительно переопределяется: `SSVC_MCP_BIND: 0.0.0.0`.
 
 ### docker compose
 
@@ -39,8 +44,13 @@ services:
   mcp:
     image: ghcr.io/ssvc0059/ssvc_open_connect/mcp:1.0.0
     restart: unless-stopped
+    environment:
+      # Внутри контейнера слушаем все интерфейсы: иначе адрес из .env
+      # (SSVC_MCP_BIND=127.0.0.1) сделает сервис недоступным с хоста.
+      SSVC_MCP_BIND: 0.0.0.0
     ports:
-      - "8080:8080"
+      # Наружу порт не открываем: снаружи — только через reverse-proxy с TLS.
+      - "127.0.0.1:8080:8080"
     env_file: .env
     volumes:
       - ./logs:/app/logs
@@ -84,6 +94,8 @@ sha256sum -c ssvc-openconnect-mcp-1.0.0.tgz.sha256
 если при ручном запуске не отмечен флажком prerelease. Prerelease-сборки не затрагивают тег `latest`.
 
 ## Из исходников
+
+Нужен **Node.js 22 или новее** (как в `package.json`, поле `engines`).
 
 ```bash
 git clone https://github.com/SSVC0059/ssvc_open_connect.git
