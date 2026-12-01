@@ -77,3 +77,55 @@ test('main: успешный прогон фикстуры → 0 и отчёт �
 	assert.equal(code, 0);
 	assert.ok(fs.existsSync(path.join(outDir, 'report.md')));
 });
+
+test('runValidation: несколько CSV в каталоге → ошибка со списком', () => {
+	const runDir = tempDir();
+	fs.copyFileSync(path.join(RUN_DIR, 'log.csv'), path.join(runDir, 'a.csv'));
+	fs.copyFileSync(path.join(RUN_DIR, 'log.csv'), path.join(runDir, 'b.csv'));
+	fs.copyFileSync(path.join(RUN_DIR, 'profile.json'), path.join(runDir, 'profile.json'));
+
+	assert.throws(() => runValidation({ runDir, outDir: tempDir() }), /несколько CSV: a\.csv, b\.csv/);
+});
+
+test('runValidation: --analysis-only без профиля строит отчёт и не сравнивает', () => {
+	const runDir = tempDir();
+	fs.copyFileSync(path.join(RUN_DIR, 'log.csv'), path.join(runDir, 'log.csv'));
+	const outDir = tempDir();
+	const { comparison, runRecord, paths } = runValidation({ runDir, outDir, analysisOnly: true });
+
+	assert.equal(comparison, null, 'сравнения с планом нет');
+	assert.equal(runRecord.quality.profileMissing, true);
+	assert.equal(runRecord.stageMapSource, 'inferred');
+	// Синтетическая фикстура не похожа на реальный лог (средняя стадия длинная),
+	// поэтому проверяем только то, что карта выведена и покрывает все коды;
+	// сами правила вывода — в normalize.test.mjs.
+	assert.deepEqual(Object.keys(runRecord.stageMap).sort(), ['1', '2', '3']);
+	const report = fs.readFileSync(paths.reportPath, 'utf-8');
+	assert.ok(report.includes('analysis_only'));
+	assert.ok(!report.includes('## Сравнение по стадиям'));
+});
+
+test('runValidation: --stage-map без профиля — карта из CLI имеет приоритет и валидируется', () => {
+	const runDir = tempDir();
+	fs.copyFileSync(path.join(RUN_DIR, 'log.csv'), path.join(runDir, 'log.csv'));
+
+	const { runRecord } = runValidation({
+		runDir,
+		outDir: tempDir(),
+		analysisOnly: true,
+		stageMapOverride: '{"1":"heads","2":"late_heads","3":"hearts"}'
+	});
+	assert.equal(runRecord.stageMapSource, 'cli');
+	assert.deepEqual(runRecord.stageMap, { 1: 'heads', 2: 'late_heads', 3: 'hearts' });
+
+	assert.throws(
+		() =>
+			runValidation({
+				runDir,
+				outDir: tempDir(),
+				analysisOnly: true,
+				stageMapOverride: '{"1":"heads"}'
+			}),
+		/не покрывает коды из лога: 2, 3/
+	);
+});

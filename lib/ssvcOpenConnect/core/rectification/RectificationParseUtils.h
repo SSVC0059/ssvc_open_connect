@@ -134,32 +134,35 @@ inline TelemetryTemperatures selectTelemetryTemperatures(
 }
 
 /**
- * Разрежение в кубе по абсолютным давлениям, мм рт. ст.
+ * Избыточное давление в кубе над атмосферным, мм рт. ст.
  *
  * `common.mmhg` от SSVC — показание барометра на его плате, то есть
- * АТМОСФЕРНОЕ давление. В кубе давление ниже атмосферного, поэтому
- * разрежение — это разность «атмосферное − куб», а не наоборот.
+ * АТМОСФЕРНОЕ давление. `tank_mmhg` и `tank_mmhg_act` в протоколе SSVC —
+ * поправка, которую контроллер ПРИБАВЛЯЕТ к атмосферному давлению при
+ * пересчёте температуры кипения: в changelog SSVC прямо сказано «к
+ * атмосферному давлению добавляется значение параметра "Давление в кубе"».
+ * Это gauge-величина: при кипении давление в кубе выше атмосферного на
+ * гидравлическое сопротивление колонны, диапазон протокола 0…50 мм рт. ст.
  *
- * Прежняя формула считала `куб − атмосферное`: результат всегда был
- * отрицательным, при отправке зажимался в 0, и SSVC получал
- * `tank_mmhg_act=0.0` — то есть терял заданное в профиле разрежение до
- * перезагрузки (по протоколу `tank_mmhg_act` перекрывает `tank_mmhg`).
+ * Поэтому избыточное давление — это разность «куб − атмосферное», а не
+ * наоборот. Отрицательный результат (датчик ниже барометра, шум) протоколом
+ * не предусмотрен и зажимается в 0.
  *
  * @param atmosphereMmhg атмосферное давление с калибровочной поправкой; ≤ 0 — неизвестно
  * @param tankMmhg       абсолютное давление в кубе; ≤ 0 — датчик не дал данных
  * @param outMmhg        результат, зажатый в [0, 50] по пределам протокола
- * @return true, если разрежение измерено (оба входа валидны)
+ * @return true, если избыточное давление измерено (оба входа валидны)
  */
-inline bool computeVacuumMmhg(const float atmosphereMmhg, const float tankMmhg, float& outMmhg) {
+inline bool computeTankGaugeMmhg(const float atmosphereMmhg, const float tankMmhg, float& outMmhg) {
   constexpr float kMinMmhg = 0.0f;
   constexpr float kMaxMmhg = 50.0f;
   if (!(atmosphereMmhg > kMinMmhg) || !(tankMmhg > kMinMmhg)) {
     outMmhg = 0.0f;
     return false;
   }
-  const float vacuum = atmosphereMmhg - tankMmhg;
-  // Избыточное давление в кубе протоколом не предусмотрено: для SSVC это 0.
-  outMmhg = vacuum < kMinMmhg ? kMinMmhg : (vacuum > kMaxMmhg ? kMaxMmhg : vacuum);
+  const float gauge = tankMmhg - atmosphereMmhg;
+  // Ниже атмосферного протокол не описывает: для SSVC это 0.
+  outMmhg = gauge < kMinMmhg ? kMinMmhg : (gauge > kMaxMmhg ? kMaxMmhg : gauge);
   return true;
 }
 

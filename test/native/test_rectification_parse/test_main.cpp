@@ -97,50 +97,56 @@ TEST_CASE("RectificationParseUtils - EventToDescription") {
     CHECK(eventToDescription(Event::REMOTE_STOP).find("остановки") != std::string::npos);
 }
 
-TEST_CASE("RectificationParseUtils - ComputeVacuumMmhg sign") {
-    float vacuum = 0.0f;
+TEST_CASE("RectificationParseUtils - ComputeTankGaugeMmhg sign") {
+    float gauge = 0.0f;
 
-    // Разрежение: в кубе давление НИЖЕ атмосферного, результат положительный.
-    // Прежняя формула (куб − атмосфера) давала здесь -0.9 и зажималась в 0,
-    // из-за чего в SSVC уходил tank_mmhg_act=0.0.
-    REQUIRE(computeVacuumMmhg(758.6f, 757.7f, vacuum));
-    CHECK(vacuum == doctest::Approx(0.9f).epsilon(0.001));
+    // `tank_mmhg` в протоколе SSVC — поправка, которую он ПРИБАВЛЯЕТ к
+    // атмосферному давлению перед пересчётом температуры кипения. В рабочем
+    // режиме давление в кубе выше атмосферного на сопротивление колонны,
+    // поэтому результат положительный: 759.5 − 758.6 = 0.9.
+    REQUIRE(computeTankGaugeMmhg(758.6f, 759.5f, gauge));
+    CHECK(gauge == doctest::Approx(0.9f).epsilon(0.001));
 
-    // Атмосферное давление в кубе: разрежения нет.
-    REQUIRE(computeVacuumMmhg(758.6f, 758.6f, vacuum));
-    CHECK(vacuum == doctest::Approx(0.0f).epsilon(0.001));
+    // Давление в кубе равно атмосферному: поправка 0.
+    REQUIRE(computeTankGaugeMmhg(758.6f, 758.6f, gauge));
+    CHECK(gauge == doctest::Approx(0.0f).epsilon(0.001));
 }
 
-TEST_CASE("RectificationParseUtils - ComputeVacuumMmhg calibration offset") {
-    float vacuum = 0.0f;
+TEST_CASE("RectificationParseUtils - ComputeTankGaugeMmhg calibration offset") {
+    float gauge = 0.0f;
 
     // Поправка барометра входит в атмосферное давление до вычитания:
-    // 757.7 (SSVC) + 0.9 (поправка) - 750.0 (куб) = 8.6
-    REQUIRE(computeVacuumMmhg(757.7f + 0.9f, 750.0f, vacuum));
-    CHECK(vacuum == doctest::Approx(8.6f).epsilon(0.001));
+    // 750.0 (куб) − (757.7 (SSVC) + 0.9 (поправка)) = −8.6 → 0 (зажим)
+    REQUIRE(computeTankGaugeMmhg(757.7f + 0.9f, 750.0f, gauge));
+    CHECK(gauge == doctest::Approx(0.0f).epsilon(0.001));
+
+    // Обратный случай: куб выше скорректированного атмосферного.
+    // 760.0 − (757.7 + 0.9) = 1.4
+    REQUIRE(computeTankGaugeMmhg(757.7f + 0.9f, 760.0f, gauge));
+    CHECK(gauge == doctest::Approx(1.4f).epsilon(0.001));
 }
 
-TEST_CASE("RectificationParseUtils - ComputeVacuumMmhg invalid inputs") {
-    float vacuum = 123.0f;
+TEST_CASE("RectificationParseUtils - ComputeTankGaugeMmhg invalid inputs") {
+    float gauge = 123.0f;
 
     // Нет показаний датчика в кубе или барометра — измерение не состоялось.
-    CHECK_FALSE(computeVacuumMmhg(758.6f, 0.0f, vacuum));
-    CHECK(vacuum == doctest::Approx(0.0f));
-    CHECK_FALSE(computeVacuumMmhg(0.0f, 750.0f, vacuum));
-    CHECK_FALSE(computeVacuumMmhg(-1.0f, 750.0f, vacuum));
-    CHECK_FALSE(computeVacuumMmhg(758.6f, -1.0f, vacuum));
+    CHECK_FALSE(computeTankGaugeMmhg(758.6f, 0.0f, gauge));
+    CHECK(gauge == doctest::Approx(0.0f));
+    CHECK_FALSE(computeTankGaugeMmhg(0.0f, 750.0f, gauge));
+    CHECK_FALSE(computeTankGaugeMmhg(-1.0f, 750.0f, gauge));
+    CHECK_FALSE(computeTankGaugeMmhg(758.6f, -1.0f, gauge));
 }
 
-TEST_CASE("RectificationParseUtils - ComputeVacuumMmhg clamps to protocol range") {
-    float vacuum = 0.0f;
+TEST_CASE("RectificationParseUtils - ComputeTankGaugeMmhg clamps to protocol range") {
+    float gauge = 0.0f;
 
-    // Избыточное давление в кубе протоколом не предусмотрено — нижняя граница 0, а не минус.
-    REQUIRE(computeVacuumMmhg(750.0f, 760.0f, vacuum));
-    CHECK(vacuum == doctest::Approx(0.0f));
+    // Ниже атмосферного протокол не описывает — нижняя граница 0, а не минус.
+    REQUIRE(computeTankGaugeMmhg(760.0f, 750.0f, gauge));
+    CHECK(gauge == doctest::Approx(0.0f));
 
     // Верхняя граница поля tank_mmhg_act — 50 мм рт. ст.
-    REQUIRE(computeVacuumMmhg(758.0f, 700.0f, vacuum));
-    CHECK(vacuum == doctest::Approx(50.0f));
+    REQUIRE(computeTankGaugeMmhg(700.0f, 758.0f, gauge));
+    CHECK(gauge == doctest::Approx(50.0f));
 }
 
 TEST_CASE("RectificationParseUtils - SelectTelemetryTemperatures") {
