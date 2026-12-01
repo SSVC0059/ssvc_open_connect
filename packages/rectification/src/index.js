@@ -62,6 +62,7 @@ import {
     FORMULA_START_TEMP_DEFAULT,
     FORMULA_START_TEMP_MIN,
     HEARTS_TARGET_REFLUX_DEFAULT,
+    LATE_HEADS_TARGET_REFLUX_DEFAULT,
     OPEN_MAX,
     OPEN_STEP,
     PRODUCT_STRENGTH,
@@ -227,7 +228,10 @@ export function createDefaultProfile() {
         late_heads: {
             percent: 7,
             enabled: true,
-            targetFlowMlh: 150
+            // «Авто»: скорость из мощности, а не фиксированные 150 мл/ч —
+            // привязка к нагреву, как у тела (см. LATE_HEADS_TARGET_REFLUX_DEFAULT).
+            targetFlowMlh: 0,
+            targetRefluxRatio: LATE_HEADS_TARGET_REFLUX_DEFAULT
         },
         hearts: {
             percent: 75,
@@ -922,7 +926,16 @@ function buildPlan(source) {
         // «отбор»: объём подголовников без фактического отбора не вычитается.
         const targetInvalid = lateTargetFlow !== undefined && lateTargetFlow !== null &&
             (!Number.isFinite(lateTargetFlow) || lateTargetFlow < 0);
-        const autoFlow = Number.isFinite(bw_late) && bw_late > 0 ? bw_late * 0.1 : 0;
+        // «Авто» подголовников привязан к мощности, как и у тела (D5): отбор
+        // `объём конденсата / (R + 1)`. Раньше брался 10 % клапана 3 — это не
+        // физика, а произвольный дефолт оборудования: при смене клапана менялся
+        // план, а при смене мощности — нет. R настраивается
+        // (`late_heads.targetRefluxRatio`), по умолчанию 15.
+        const rawLateTargetR = lateHeads.targetRefluxRatio;
+        const lateTargetR = Number.isFinite(rawLateTargetR) && rawLateTargetR > 0
+            ? rawLateTargetR
+            : LATE_HEADS_TARGET_REFLUX_DEFAULT;
+        const autoFlow = (physicsTop.volVaporPerHour * 1000) / (lateTargetR + 1);
         const candidateFlow = Number.isFinite(lateTargetFlow) && lateTargetFlow > 0
             ? lateTargetFlow
             : autoFlow;

@@ -112,6 +112,12 @@ export const ISSUE_CODES = Object.freeze({
      */
     HEARTS_TARGET_R_RANGE: 'HEARTS_TARGET_R_RANGE',
     /**
+     * Целевое ФЧ подголовников (`late_heads.targetRefluxRatio`) для режима
+     * «Авто» — `≤ 0` или нечисловое. При явной `targetFlowMlh` поле не
+     * используется и не проверяется. Отдельный код от тела: поля разных стадий.
+     */
+    LATE_HEADS_TARGET_R_RANGE: 'LATE_HEADS_TARGET_R_RANGE',
+    /**
      * Крепость хвостов не может быть получена: `tails.strengthPct` вне диапазона
      * 0…100 % об. (error) или `ssvcSettings.tails_temp` в рабочем диапазоне, но
      * при 100 °C и выше не даёт положительной крепости (warning).
@@ -427,6 +433,26 @@ export function validateProfileInput(profile, issues = []) {
                 ISSUE_CODES.HEARTS_TARGET_R_RANGE,
                 'hearts.targetRefluxRatio',
                 `Целевое ФЧ тела для режима «Авто» должно быть числом > 0; получено ${formatValue(targetR)}`
+            );
+        }
+    }
+
+    // То же для подголовников: «Авто» выводит скорость из мощности и целевого
+    // ФЧ, поэтому невалидное ФЧ не должно подменяться дефолтом молча.
+    const lateHeadsFraction = asObject(source.late_heads);
+    const manualLateHeadsFlow = lateHeadsFraction.targetFlowMlh;
+    const lateHeadsAuto = !(Number.isFinite(manualLateHeadsFlow) && manualLateHeadsFlow > 0);
+    if (lateHeadsFraction.enabled && lateHeadsAuto) {
+        const targetR = lateHeadsFraction.targetRefluxRatio;
+        if (
+            targetR !== undefined &&
+            targetR !== null &&
+            (!Number.isFinite(targetR) || targetR <= 0)
+        ) {
+            push(
+                ISSUE_CODES.LATE_HEADS_TARGET_R_RANGE,
+                'late_heads.targetRefluxRatio',
+                `Целевое ФЧ подголовников для режима «Авто» должно быть числом > 0; получено ${formatValue(targetR)}`
             );
         }
     }
