@@ -78,7 +78,20 @@ describe('docs/calculator: разметка и контракт', () => {
 		for (const step of ['step-1', 'step-2', 'step-3', 'step-4']) {
 			expect(markup).toContain(`id="${step}"`);
 			expect(markup).toContain(`href="#${step}"`);
+			// Шаг берётся из data-step-link, а не из href: Material переписывает
+			// href в абсолютный URL, и разбор адреса ломал переключение.
+			expect(markup).toContain(`data-step-link="${step}"`);
 		}
+	});
+
+	it('пошаговый режим: виден только первый шаг, остальные скрыты', () => {
+		expect(markup).toContain('id="step-1" aria-labelledby="step-1-title">');
+		for (const step of ['step-2', 'step-3', 'step-4']) {
+			expect(markup).toMatch(new RegExp(`id="${step}"[^>]*\\shidden`));
+		}
+		expect(markup).toContain('data-step-prev');
+		expect(markup).toContain('data-step-next');
+		expect(markup).toContain('data-step-progress');
 	});
 
 	it('есть sticky-сводка и живые регионы для предупреждений', () => {

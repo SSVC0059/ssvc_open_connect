@@ -5,7 +5,8 @@ import { DistillationCycleModel, createDefaultProfile } from '$lib/actions/Disti
 import {
 	minHysteresisFor,
 	predecLabel,
-	predecState
+	predecState,
+	predecWillWork
 } from '$lib/actions/rectificationRules.ts';
 
 /**
@@ -33,6 +34,63 @@ function getCalcRoot() {
 	return document.querySelector(CALC_ROOT_SELECTOR);
 }
 
+/** Шаги расчёта: один виден за раз. Порядок совпадает с разметкой. */
+const CALC_STEP_IDS = ['step-1', 'step-2', 'step-3', 'step-4'];
+const CALC_STEP_TITLES = ['Сырьё', 'Оборудование', 'Фракции', 'Проверка'];
+
+/**
+ * Показать шаг `index` (0-based): остальные секции скрываются.
+ *
+ * Раньше все четыре секции шли подряд, и страница растягивалась на несколько
+ * экранов: человек не понимал, с чего начать и куда смотреть. Пошаговый режим
+ * повторяет мастер редактора профиля — там так же.
+ */
+function showCalcStep(index) {
+	const root = getCalcRoot();
+	if (!root) return;
+	const clamped = Math.max(0, Math.min(CALC_STEP_IDS.length - 1, index));
+
+	CALC_STEP_IDS.forEach((id, i) => {
+		const section = root.querySelector(`#${id}`);
+		if (section) section.hidden = i !== clamped;
+	});
+
+	root.querySelectorAll('[data-step-link]').forEach((link, i) => {
+		const active = i === clamped;
+		link.classList.toggle('is-active', active);
+		if (active) link.setAttribute('aria-current', 'step');
+		else link.removeAttribute('aria-current');
+	});
+
+	const progress = root.querySelector('[data-step-progress]');
+	if (progress) {
+		progress.textContent = `Шаг ${clamped + 1} из ${CALC_STEP_IDS.length}: ${CALC_STEP_TITLES[clamped]}`;
+	}
+
+	const prev = root.querySelector('[data-step-prev]');
+	if (prev) prev.disabled = clamped === 0;
+
+	const next = root.querySelector('[data-step-next]');
+	if (next) {
+		const last = clamped === CALC_STEP_IDS.length - 1;
+		next.textContent = last ? 'К началу ↑' : 'Далее →';
+		next.dataset.stepTarget = last ? 'first' : 'next';
+	}
+
+	root.dataset.calcStep = String(clamped + 1);
+}
+
+/** Текущий номер шага (0-based) по видимой секции. */
+function currentCalcStep() {
+	const root = getCalcRoot();
+	if (!root) return 0;
+	const visible = CALC_STEP_IDS.findIndex((id) => {
+		const section = root.querySelector(`#${id}`);
+		return section && !section.hidden;
+	});
+	return visible < 0 ? 0 : visible;
+}
+
 function getValueByPath(obj, path) {
 	return path.split(/[.\[\]]+/).filter(Boolean).reduce((acc, key) => acc?.[key], obj);
 }
@@ -45,6 +103,21 @@ function setValueByPath(obj, path, value) {
 		return acc[key];
 	}, obj);
 	lastObj[lastKey] = value;
+}
+
+/**
+ * Записать значение в поле по `data-path` и синхронизировать модель.
+ *
+ * Нужно кнопкам быстрого исправления: они меняют поле не вводом пользователя,
+ * а программно. Событие `input` не отправляем — оно пометило бы ввод как
+ * «живой» и стёрло парное поле (см. `bindDelegatedInputOnce`).
+ */
+function setFieldValue(root, path, value) {
+	const el = root.querySelector(`[data-path="${path}"]`);
+	if (!el) return;
+	if (el.type === 'checkbox') el.checked = !!value;
+	else el.value = String(value);
+	if (activeDefaultParams) setValueByPath(activeDefaultParams, path, value);
 }
 
 const formatTime = (s) => {
@@ -151,6 +224,9 @@ function initCalculator() {
 			if (path.endsWith('avgFactor')) return `${Math.round(value * 100)} %`;
 			return `${value.toFixed(1)} °C`;
 		}
+		if (path === 'ssvcSettings.start_delay') {
+			return formatTime(value);
+		}
 		if (/^ssvcSettings\.(heads|late_heads|hearts|tails)\.0$/.test(path)) {
 			return `${Number(value).toFixed(2)} с`;
 		}
@@ -254,6 +330,35 @@ function initCalculator() {
 				}
 			});
 
+			// Зачёркнутая «конечная» скорость нужна только когда она отличается от
+			// рабочей. Если снижения нет, дубль «183 мл/ч 183 мл/ч» только путает.
+			r.querySelectorAll('.calc-strike').forEach((el) => {
+				const row = el.closest('dd');
+				const base = row ? row.querySelector('[data-result]:not(.calc-strike)') : null;
+				const same = base && base.textContent.trim() === el.textContent.trim();
+				el.hidden = !el.textContent.trim() || same;
+			});
+
+			// «Средняя скорость» совпадает с рабочей, когда снижения не было:
+			// отдельная строка «2500 мл/ч» рядом с «2500 мл/ч» ничего не сообщает.
+			r.querySelectorAll('[data-hide-if-same]').forEach((row) => {
+				const [a, b] = String(row.dataset.hideIfSame)
+					.split('|')
+					.map((p) => getValueByPath(profile, p));
+				row.hidden = a !== undefined && a !== null && Math.round(Number(a)) === Math.round(Number(b));
+			});
+
+			// Подписи вкладок фракций: процент и отметка, если фракция выключена.
+			r.querySelectorAll('[data-fraction-percent]').forEach((el) => {
+				const key = el.dataset.fractionPercent;
+				const enabled = currentParams[key]?.enabled !== false;
+				const percent = currentParams[key]?.percent;
+				el.textContent = enabled
+					? `${(Number(percent) || 0).toFixed(1).replace('.', ',')} %`
+					: 'выкл.';
+				el.closest('[data-fraction-tab]')?.classList.toggle('is-off', !enabled);
+			});
+
 			renderIssues(profile);
 
 			const totalPercent =
@@ -280,12 +385,69 @@ function initCalculator() {
 						min === null ? '—' : min.toFixed(2).replace('.', ',');
 					message = `Предекремент не сработает: при ${predecLabel(predec)} нужен гистерезис не меньше ${minText} °C.`;
 				} else if (currentParams.ssvcSettings.formula === 2 && predec === 0) {
+					// Режим работает и без предекремента — SmartModule его не требует.
+					// Предупреждаем только об отсутствии упреждения.
 					message =
-						'«Авто 92+» не сработает без предекремента: включите предекремент или выберите обычную формулу.';
+						'«Авто 92+» без предекремента: скорость не снижается заранее, первая ступенька будет резкой.';
 				}
 				// Живой регион остаётся в DOM: пустой блок скрыт стилем :empty, поэтому
 				// появление текста объявляется скринридером без перевода фокуса.
 				protectionWarning.textContent = message;
+			}
+
+			// То же предупреждение рядом с полями предекремента — чтобы исправлять
+			// сразу на месте, а не искать на шаге «Проверка». Повторяет поведение
+			// мастера профиля: текст + кнопка быстрого исправления.
+			const predecWarning = document.getElementById('calc-predec-warning');
+			if (predecWarning) {
+				const predec = Number(currentParams.ssvcSettings.predec) || 0;
+				const hyst = Number(currentParams.ssvcSettings.hyst) || 0;
+				const formula = Number(currentParams.ssvcSettings.formula) || 0;
+				const works = predecWillWork(predec, hyst);
+				const minHyst = minHysteresisFor(predec);
+
+				let text = '';
+				/** Кнопки быстрого исправления: `{ id, label }`. */
+				const fixes = [];
+
+				if (formula === 2 && !works) {
+					// Режим не ломается — предупреждаем только об отсутствии
+					// упреждения. SmartModule не требует предекремента для «Авто 92+».
+					text = predec === 0
+						? '«Авто 92+» без предекремента: скорость не снижается заранее, первая ступенька будет резкой.'
+						: 'Предекремент не сработает при таком гистерезисе — авто-снижение начнётся только у самой остановки.';
+					if (predec === 0) {
+						fixes.push({ id: 'enable-predec', label: `Включить предекремент ${predecLabel(7)}` });
+					} else if (minHyst !== null) {
+						fixes.push({
+							id: 'raise-hyst',
+							label: `Поднять гистерезис до ${minHyst.toFixed(2).replace('.', ',')} °C`,
+						});
+					}
+				} else if (predec > 0 && !works && minHyst !== null) {
+					text = `Предекремент не сработает: при ${predecLabel(predec)} нужен гистерезис не меньше ${minHyst.toFixed(2).replace('.', ',')} °C.`;
+					fixes.push({
+						id: 'raise-hyst',
+						label: `Поднять гистерезис до ${minHyst.toFixed(2).replace('.', ',')} °C`,
+					});
+				}
+
+				predecWarning.replaceChildren();
+				if (text) {
+					const msg = document.createElement('span');
+					msg.textContent = text;
+					predecWarning.appendChild(msg);
+					fixes.forEach((fix) => {
+						const btn = document.createElement('button');
+						btn.type = 'button';
+						btn.className = 'calc-fix-btn';
+						// Действие храним в data-атрибуте, а не в замыкании: узел
+						// пересоздаётся при каждом пересчёте, и обработчик на нём терялся.
+						btn.dataset.fix = fix.id;
+						btn.textContent = fix.label;
+						predecWarning.appendChild(btn);
+					});
+				}
 			}
 		} catch (e) {
 			console.error('Ошибка расчета:', e);
@@ -303,6 +465,10 @@ function initCalculator() {
 	});
 
 	updateUI();
+
+	// Всегда начинаем с первого шага: и при первом заходе, и после «Сбросить всё».
+	// Иначе после сброса человек оставался на «Проверке» с пустыми полями.
+	showCalcStep(0);
 
 	// Сигнал для e2e и для отладки: поля уже привязаны к модели.
 	root.dataset.calcReady = '1';
@@ -360,9 +526,176 @@ function bindResetButtonOnce() {
 	});
 }
 
+/** Показать одну панель фракции и снять выделение с остальных вкладок. */
+function activateFractionTab(root, key) {
+	root.querySelectorAll('[data-fraction-tab]').forEach((tab) => {
+		const active = tab.dataset.fractionTab === key;
+		tab.classList.toggle('is-active', active);
+		tab.setAttribute('aria-selected', active ? 'true' : 'false');
+		tab.tabIndex = active ? 0 : -1;
+	});
+	root.querySelectorAll('[data-fraction-panel]').forEach((panel) => {
+		panel.hidden = panel.dataset.fractionPanel !== key;
+	});
+}
+
+/**
+ * Вкладки фракций. Делегирование на document: Material после instant-navigation
+ * пересоздаёт страницу, а обработчик остаётся один (как у полей и «Сбросить»).
+ */
+let fractionTabsBound = false;
+
+function bindFractionTabsOnce() {
+	if (fractionTabsBound) return;
+	fractionTabsBound = true;
+
+	document.addEventListener('click', (e) => {
+		const tab = e.target?.closest?.('[data-fraction-tab]');
+		if (!tab) return;
+		const root = getCalcRoot();
+		if (!root?.contains(tab)) return;
+		e.preventDefault();
+		activateFractionTab(root, tab.dataset.fractionTab);
+	});
+
+	// Стрелки влево/вправо — обычное поведение вкладок для клавиатуры.
+	document.addEventListener('keydown', (e) => {
+		const tab = e.target?.closest?.('[data-fraction-tab]');
+		if (!tab) return;
+		if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+		const root = getCalcRoot();
+		if (!root?.contains(tab)) return;
+		const tabs = [...root.querySelectorAll('[data-fraction-tab]')];
+		const index = tabs.indexOf(tab);
+		const next = e.key === 'ArrowRight'
+			? (index + 1) % tabs.length
+			: (index - 1 + tabs.length) % tabs.length;
+		e.preventDefault();
+		activateFractionTab(root, tabs[next].dataset.fractionTab);
+		tabs[next].focus();
+	});
+}
+
+/**
+ * Навигация по шагам: ссылки в шапке, кнопки «Назад»/«Далее».
+ *
+ * Делегирование на document по той же причине, что и у остальных обработчиков:
+ * после instant-navigation Material пересоздаёт разметку, а слушатель остаётся
+ * один и продолжает работать.
+ */
+let stepNavBound = false;
+
+function bindStepNavOnce() {
+	if (stepNavBound) return;
+	stepNavBound = true;
+
+	document.addEventListener('click', (e) => {
+		const link = e.target?.closest?.('[data-step-link]');
+		const prev = e.target?.closest?.('[data-step-prev]');
+		const next = e.target?.closest?.('[data-step-next]');
+		if (!link && !prev && !next) return;
+
+		const root = getCalcRoot();
+		if (!root) return;
+
+		if (link) {
+			if (!root.contains(link)) return;
+			e.preventDefault();
+			// Шаг берём из data-step-link: Material переписывает href в абсолютный
+			// URL (http://host/calculator/#step-3), и разбор href ломался.
+			const index = CALC_STEP_IDS.indexOf(link.dataset.stepLink);
+			if (index >= 0) showCalcStep(index);
+			// Прокрутка к началу шага: иначе после перехода остаёшься в середине
+			// страницы и не видишь, что содержимое сменилось.
+			const section = root.querySelector(`#${CALC_STEP_IDS[Math.max(index, 0)]}`);
+			if (section) section.scrollIntoView({ block: 'start', behavior: 'smooth' });
+			return;
+		}
+
+		if (prev) {
+			if (!root.contains(prev)) return;
+			e.preventDefault();
+			showCalcStep(currentCalcStep() - 1);
+			scrollToCalcTop(root);
+			return;
+		}
+
+		if (next) {
+			if (!root.contains(next)) return;
+			e.preventDefault();
+			if (next.dataset.stepTarget === 'first') {
+				showCalcStep(0);
+			} else {
+				showCalcStep(currentCalcStep() + 1);
+			}
+			scrollToCalcTop(root);
+		}
+	});
+
+	// Стрелки влево/вправо переключают шаги, если фокус не в поле ввода.
+	document.addEventListener('keydown', (e) => {
+		if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+		const tag = document.activeElement?.tagName;
+		if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+		const root = getCalcRoot();
+		if (!root || !root.contains(document.activeElement)) return;
+		if (document.activeElement?.closest?.('[data-fraction-tab]')) return;
+		e.preventDefault();
+		showCalcStep(currentCalcStep() + (e.key === 'ArrowRight' ? 1 : -1));
+	});
+}
+
+/** Прокрутить к шапке калькулятора с учётом закреплённого рельса шагов. */
+function scrollToCalcTop(root) {
+	const steps = root.querySelector('.calc-rail') || root;
+	steps.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+
+/**
+ * Кнопки быстрого исправления у полей предекремента.
+ *
+ * Делегирование на document, а не обработчик на самой кнопке: блок
+ * предупреждения пересобирается при каждом пересчёте (`replaceChildren`),
+ * и обработчик на узле терялся бы вместе с ним.
+ */
+let quickFixBound = false;
+
+function bindQuickFixOnce() {
+	if (quickFixBound) return;
+	quickFixBound = true;
+
+	document.addEventListener('click', (e) => {
+		const btn = e.target?.closest?.('.calc-fix-btn');
+		if (!btn) return;
+		const root = getCalcRoot();
+		if (!root?.contains(btn)) return;
+		e.preventDefault();
+
+		if (btn.dataset.fix === 'enable-predec') {
+			setFieldValue(root, 'ssvcSettings.predec', 7);
+			const min = minHysteresisFor(7);
+			const current = Number(root.querySelector('[data-path="ssvcSettings.hyst"]')?.value) || 0;
+			if (min !== null && current < min) {
+				setFieldValue(root, 'ssvcSettings.hyst', min);
+			}
+		} else if (btn.dataset.fix === 'raise-hyst') {
+			const predec = Number(root.querySelector('[data-path="ssvcSettings.predec"]')?.value) || 0;
+			const min = minHysteresisFor(predec);
+			if (min !== null) setFieldValue(root, 'ssvcSettings.hyst', min);
+		}
+
+		// `runUpdate`, а не `updateUI`: вторая объявлена внутри `initCalculator`
+		// и здесь не видна. `runUpdate` — та же функция, сохранённая при init.
+		runUpdate();
+	});
+}
+
 function scheduleBoot() {
 	bindDelegatedInputOnce();
 	bindResetButtonOnce();
+	bindFractionTabsOnce();
+	bindStepNavOnce();
+	bindQuickFixOnce();
 
 	if (typeof document$ !== 'undefined' && document$.subscribe) {
 		document$.subscribe(() => {
