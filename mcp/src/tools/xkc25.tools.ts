@@ -67,9 +67,9 @@ export const ocXkc25Calibrate = defineTool({
       .number()
       .int()
       .min(0)
-      .max(3)
+      .max(2)
       .describe(
-        'Номер слота датчика, целое 0..3. Возьмите index из oc_get_xkc25_status. ' +
+        'Номер слота датчика, целое 0..2 (в прошивке три слота). Возьмите index из oc_get_xkc25_status. ' +
           'Проверяется локально до запроса к контроллеру.',
       ),
     step: z

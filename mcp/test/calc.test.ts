@@ -288,11 +288,13 @@ test('oc_calculate_plan: formula_start_temp — плоский аргумент,
   assert.equal(schema.safeParse({ volume_l: 18, strength_pct: 40, predec: 9 }).success, false);
 });
 
-test('oc_calculate_plan: decrement=100 — error DECREMENT_RANGE, не 0-секундный этап', async (t) => {
+test('oc_calculate_plan: decrement=100 допустим по контракту SSVC, 101 — ошибка', async (t) => {
   const testCtx = await makeTestContext([]);
   t.after(() => testCtx.cleanup());
 
-  const payload = payloadOf(
+  // Контракт SSVC: целое 0…100 включительно (`SET decrement=101` — ошибочный).
+  // На план декремент не влияет, поэтому 100 не должно делать профиль невыполнимым.
+  const atLimit = payloadOf(
     await runTool(calcTools()[0], testCtx.ctx, {
       volume_l: 10,
       strength_pct: 40,
@@ -302,15 +304,31 @@ test('oc_calculate_plan: decrement=100 — error DECREMENT_RANGE, не 0-сек�
     }),
   );
 
-  assert.equal(payload.feasible, false);
+  assert.equal(atLimit.feasible, true, JSON.stringify(atLimit.issues));
   assert.ok(
-    payload.issues.some(
+    !atLimit.issues.some((issue: { code: string }) => issue.code === 'DECREMENT_RANGE'),
+    JSON.stringify(atLimit.issues),
+  );
+  assert.ok(atLimit.plan.timers_sec.hearts > 0, 'этап тела не должен стать 0-секундным');
+
+  const overLimit = payloadOf(
+    await runTool(calcTools()[0], testCtx.ctx, {
+      volume_l: 10,
+      strength_pct: 40,
+      formula: 1,
+      decrement: 101,
+      formula_start_temp: 84,
+    }),
+  );
+
+  assert.equal(overLimit.feasible, false);
+  assert.ok(
+    overLimit.issues.some(
       (issue: { code: string; severity: string }) =>
         issue.code === 'DECREMENT_RANGE' && issue.severity === 'error',
     ),
-    JSON.stringify(payload.issues),
+    JSON.stringify(overLimit.issues),
   );
-  assert.ok(payload.plan.timers_sec.hearts > 0, 'этап тела не должен стать 0-секундным');
 });
 
 test('oc_calculate_plan: heads_final=120 — error HEADS_FINAL_RANGE, пара не отдаётся', async (t) => {

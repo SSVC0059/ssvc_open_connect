@@ -142,7 +142,8 @@
 		<div class="alert alert-warning alert-soft alert-horizontal items-start" role="alert">
 			<div class="flex flex-col items-start gap-2">
 				<p class="text-sm leading-snug">
-					Авто 92+ не сработает без предекремента: режим включается после первого предекремента.
+					Авто 92+ без предекремента: скорость не снижается заранее — первая ступенька
+					сработает в момент остановки и будет резкой.
 				</p>
 				{#if predecAvailable}
 					<button type="button" class="btn btn-warning btn-xs" onclick={enablePredec}>
