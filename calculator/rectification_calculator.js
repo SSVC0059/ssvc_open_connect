@@ -138,13 +138,13 @@ function formulaSpeedFactor(td2, mode, formulaStart, firstPredecTd2, predecWorks
   if (mode !== 1 && mode !== 2) {
     return 1;
   }
-  if (mode === 2 && !predecWorks) {
+  if (mode === 2 && !predecWorks && formulaStart >= FORMULA_END_TEMP) {
     return 1;
   }
   if (formulaStart >= FORMULA_END_TEMP) {
     return 1;
   }
-  const holdUntil = mode === 2 ? Math.max(formulaStart, firstPredecTd2) : formulaStart;
+  const holdUntil = mode === 2 && predecWorks ? Math.max(formulaStart, firstPredecTd2) : formulaStart;
   if (td2 <= holdUntil) {
     return 1;
   }
@@ -185,7 +185,7 @@ function simulateHearts({
   }
   const steps = 240;
   const stepMl = plannedMl / steps;
-  const holdUntil = formulaMode === 2 ? Math.max(formulaStart, firstPredecTd2) : formulaStart;
+  const holdUntil = formulaMode === 2 && predecWorks ? Math.max(formulaStart, firstPredecTd2) : formulaStart;
   let totalASml = startTotalASml;
   let volumeL = startVolumeL;
   let drawnMl = 0;
@@ -197,7 +197,7 @@ function simulateHearts({
     const volumeMid = volumeL - stepMl / 2e3;
     const strength = volumeMid > 0 ? Math.max(0.1, asMid / (volumeMid * 1e3) * 100) : 0;
     const td2 = calculateBoilingTemp(strength);
-    if (formulaMode === 2 && td2 > holdUntil) {
+    if (formulaMode === 2 && predecWorks && td2 > holdUntil) {
       holdReached = true;
     }
     const factor = formulaSpeedFactor(
@@ -237,7 +237,7 @@ function buildFormulaAnalytics({
   }
   const active = mode === 1 || mode === 2 && predecWorks;
   const stepActual = mode === 2 && active && holdReached === true;
-  const holdUntil = mode === 2 ? Math.max(formulaStart, firstPredecTd2) : formulaStart;
+  const holdUntil = mode === 2 && predecWorks ? Math.max(formulaStart, firstPredecTd2) : formulaStart;
   let initialDropPct = 0;
   if (stepActual && formulaStart < FORMULA_END_TEMP) {
     const factorAtHold = clamp(
@@ -362,7 +362,7 @@ const ISSUE_CODES = Object.freeze({
    * «мёртвые» секунды в таймер голов не добавляются.
    */
   RELEASE_INCOMPLETE: "RELEASE_INCOMPLETE",
-  /** Декремент вне диапазона 0…<100 % (при 100 % формула даёт логарифм нуля). */
+  /** Декремент вне диапазона 0…100 % (контракт SSVC: 100 допустим, 101 — ошибка). */
   DECREMENT_RANGE: "DECREMENT_RANGE",
   /** `formula_start_temp` вне контракта SSVC 84…100 °C при включённой формуле. */
   FORMULA_START_RANGE: "FORMULA_START_RANGE",
@@ -374,9 +374,14 @@ const ISSUE_CODES = Object.freeze({
    */
   FORMULA_START_ASSUMED: "FORMULA_START_ASSUMED",
   /**
-   * `formula = 2` («авто 92+») включена, но предекремент не работает
-   * (выключен или гистерезис меньше минимального): режим не активируется,
-   * скорость тела постоянна.
+   * `formula = 2` («авто 92+») включена, но предекремент не сработает:
+   * выключен или гистерезис меньше минимального.
+   *
+   * Режим при этом работает — SmartModule не требует предекремента для
+   * «Авто 92+» (на странице режима условие одно: ТД1 приблизилась к
+   * гистерезису). Но без предекремента нет упреждения: снижение начнётся
+   * не заранее, а в момент срабатывания защиты. Предупреждение об этом,
+   * а не о нерабочем режиме.
    */
   FORMULA_AUTO_MODE: "FORMULA_AUTO_MODE",
   /** `heads_final` больше `min(периода голов, OPEN_MAX)` или не число. */
@@ -520,11 +525,11 @@ function validateProfileInput(profile, issues = []) {
   }
   const decrement = settings.decrement;
   if (decrement !== void 0 && decrement !== null) {
-    if (!Number.isFinite(decrement) || decrement < 0 || decrement >= 100) {
+    if (!Number.isFinite(decrement) || decrement < 0 || decrement > 100) {
       push(
         ISSUE_CODES.DECREMENT_RANGE,
         "ssvcSettings.decrement",
-        `Декремент должен быть числом 0…<100 %; получено ${formatValue(decrement)}`
+        `Декремент должен быть числом 0…100 %; получено ${formatValue(decrement)}`
       );
     }
   }
@@ -1255,7 +1260,7 @@ function buildPlan(source) {
     if (formula === 2 && !predecWorks) {
       planIssues.push(createIssue(
         ISSUE_CODES.FORMULA_AUTO_MODE,
-        "formula=2 («авто 92+») не активируется: нужен работающий предекремент (0,07 °C при гистерезисе ≥ 0,12 °C, 0,13 °C — ≥ 0,18 °C). Скорость тела постоянна, как при formula=0",
+        "«Авто 92+» без предекремента: скорость не снижается заранее — первая ступенька сработает в момент остановки и будет резкой. Для упреждения включите предекремент (0,07 °C при гистерезисе ≥ 0,12 °C, 0,13 °C — ≥ 0,18 °C)",
         { severity: "warning", field: "ssvcSettings.formula" }
       ));
     }
