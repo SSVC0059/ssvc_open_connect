@@ -15,7 +15,7 @@
         <link rel="canonical" href="https://SSVC0059.github.io/ssvc_open_connect/develop/frontend/frontend/">
       
       
-        <link rel="prev" href="../../../ssvc-serial-protocol/develop/Readme/">
+        <link rel="prev" href="../layout-guide/">
       
       
         <link rel="next" href="../styling/">
@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../../media/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -56,6 +56,8 @@
     
     
       <link rel="stylesheet" href="../../../assets/_mkdocstrings.css">
+    
+      <link rel="stylesheet" href="../../../calculator/calculator.css">
     
     <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
@@ -247,7 +249,7 @@
           
   
   
-  Подготовка
+  Начало работы
 
         </a>
       </li>
@@ -263,11 +265,11 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../../usage/get_started/" class="md-tabs__link">
+        <a href="../../../usage/telemetry/" class="md-tabs__link">
           
   
   
-  Первый запуск
+  Эксплуатация
 
         </a>
       </li>
@@ -283,11 +285,11 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../../usage/interfaces/uart/" class="md-tabs__link">
+        <a href="../../../hardware/" class="md-tabs__link">
           
   
   
-  Периферия
+  Оборудование
 
         </a>
       </li>
@@ -307,7 +309,7 @@
   
     
   
-  Калькулятор ректификации
+  Калькулятор
 
       </a>
     </li>
@@ -322,11 +324,11 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../../preparation/controller/" class="md-tabs__link">
+        <a href="../../../faq/faq/" class="md-tabs__link">
           
   
   
-  Платы и готовые модули
+  Справка
 
         </a>
       </li>
@@ -339,55 +341,18 @@
   
   
   
-    <li class="md-tabs__item">
-      <a href="../../../faq/faq/" class="md-tabs__link">
-        
-  
-  
     
-  
-  FAQ
-
-      </a>
-    </li>
-  
-
-      
-        
-  
-  
-  
-  
-    <li class="md-tabs__item">
-      <a href="../../../glossary/" class="md-tabs__link">
-        
-  
-  
     
+      <li class="md-tabs__item">
+        <a href="../../../mcp/" class="md-tabs__link">
+          
   
-  Глоссарий
+  
+  MCP-сервер
 
-      </a>
-    </li>
-  
-
-      
-        
-  
-  
-  
-  
-    <li class="md-tabs__item">
-      <a href="../../../info/changelog/" class="md-tabs__link">
-        
-  
-  
+        </a>
+      </li>
     
-  
-  Список изменений
-
-      </a>
-    </li>
   
 
       
@@ -405,7 +370,7 @@
           
   
   
-  Для разработчиков
+  Разработчикам
 
         </a>
       </li>
@@ -502,17 +467,13 @@
     
       
       
-        
-      
     
     
     <li class="md-nav__item md-nav__item--nested">
       
         
         
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
         
           
           <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
@@ -522,7 +483,7 @@
   <span class="md-ellipsis">
     
   
-    Подготовка
+    Начало работы
   
 
     
@@ -538,7 +499,7 @@
             <span class="md-nav__icon md-icon"></span>
             
   
-    Подготовка
+    Начало работы
   
 
           </label>
@@ -558,7 +519,7 @@
   <span class="md-ellipsis">
     
   
-    Прошивка контроллера под OS Windows
+    Драйвер USB-UART
   
 
     
@@ -586,7 +547,7 @@
   <span class="md-ellipsis">
     
   
-    Скачивание релиза SSVC Open Connect
+    Какую прошивку выбрать
   
 
     
@@ -614,7 +575,7 @@
   <span class="md-ellipsis">
     
   
-    Автоматическая установка актуальной версии
+    Установка через браузер
   
 
     
@@ -642,7 +603,7 @@
   <span class="md-ellipsis">
     
   
-    Автоматическая установка актуальной версии
+    Установка из файла
   
 
     
@@ -670,7 +631,91 @@
   <span class="md-ellipsis">
     
   
-    Прошивка через Adafruit WebSerial ESPTool
+    Ручная прошивка (WebSerial)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../usage/get_started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Первое подключение
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../usage/interface-map/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Карта веб-интерфейса
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../usage/profiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Профили ректификации
   
 
     
@@ -703,17 +748,13 @@
     
       
       
-        
-      
     
     
     <li class="md-nav__item md-nav__item--nested">
       
         
         
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
         
           
           <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
@@ -723,7 +764,7 @@
   <span class="md-ellipsis">
     
   
-    Первый запуск
+    Эксплуатация
   
 
     
@@ -739,7 +780,7 @@
             <span class="md-nav__icon md-icon"></span>
             
   
-    Первый запуск
+    Эксплуатация
   
 
           </label>
@@ -752,14 +793,232 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../usage/get_started/" class="md-nav__link">
+      <a href="../../../usage/telemetry/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Начало работы с контроллером
+    Телеметрия и управление
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../usage/ssvc-settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Настройки SSVC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../usage/thresholds/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Пороги тревог и зоны
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../usage/logs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Журналы ректификаций
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../usage/diagnostics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Диагностика и коды ошибок
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../usage/maintenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Обслуживание и обновление
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_7" id="__nav_3_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Уведомления
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Уведомления
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../usage/messengers/telegram/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Telegram
   
 
     
@@ -787,7 +1046,7 @@
   <span class="md-ellipsis">
     
   
-    Уведомления VK
+    ВКонтакте
   
 
     
@@ -796,6 +1055,14 @@
   
 
       </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -820,17 +1087,13 @@
     
       
       
-        
-      
     
     
     <li class="md-nav__item md-nav__item--nested">
       
         
         
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
         
           
           <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
@@ -840,7 +1103,7 @@
   <span class="md-ellipsis">
     
   
-    Периферия
+    Оборудование
   
 
     
@@ -856,7 +1119,7 @@
             <span class="md-nav__icon md-icon"></span>
             
   
-    Периферия
+    Оборудование
   
 
           </label>
@@ -869,14 +1132,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../usage/interfaces/uart/" class="md-nav__link">
+      <a href="../../../hardware/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Подключение к SSVC по UART
+    Поддерживаемое оборудование
   
 
     
@@ -896,187 +1159,11 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../../usage/interfaces/power/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Питание контроллера
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../usage/interfaces/ds18b20/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Датчик температуры DS18B20
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../usage/interfaces/bmp581/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Датчик давления BMP581 (I²C)
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../usage/interfaces/rgb_led/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Подключение адресного светодиода
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../hardware/ds3231-rtc/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Часы реального времени DS3231 (I2C)
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../calculator/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Калькулятор ректификации
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
     
     
     
     
       
-      
-        
       
     
     
@@ -1084,19 +1171,17 @@
       
         
         
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_2" >
         
           
-          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_2" id="__nav_4_2_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-    Платы и готовые модули
+    Платы
   
 
     
@@ -1107,12 +1192,12 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_6">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_2">
             <span class="md-nav__icon md-icon"></span>
             
   
-    Платы и готовые модули
+    Платы
   
 
           </label>
@@ -1158,20 +1243,16 @@
     
       
       
-        
-      
     
     
     <li class="md-nav__item md-nav__item--nested">
       
         
         
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6_2" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_2_2" >
         
           
-          <label class="md-nav__link" for="__nav_6_2" id="__nav_6_2_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_2_2" id="__nav_4_2_2_label" tabindex="0">
             
   
   
@@ -1189,8 +1270,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_2_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_6_2">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_4_2_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_2_2">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1304,20 +1385,16 @@
     
       
       
-        
-      
     
     
     <li class="md-nav__item md-nav__item--nested">
       
         
         
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6_3" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_2_3" >
         
           
-          <label class="md-nav__link" for="__nav_6_3" id="__nav_6_3_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_2_3" id="__nav_4_2_3_label" tabindex="0">
             
   
   
@@ -1335,8 +1412,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_3_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_6_3">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_4_2_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_2_3">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1388,7 +1465,7 @@
   <span class="md-ellipsis">
     
   
-    Модуль для установки на DIN рейку
+    DIN-версия
   
 
     
@@ -1416,7 +1493,269 @@
   <span class="md-ellipsis">
     
   
-    Модуль для установки внутри ящика
+    Внутренняя версия
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_3" id="__nav_4_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Датчики и подключение
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Датчики и подключение
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../usage/interfaces/uart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    UART к SSVC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../usage/interfaces/power/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Питание
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../usage/interfaces/ds18b20/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DS18B20 (температура)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../usage/interfaces/bmp581/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    BMP581 (давление)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../usage/interfaces/xkc25/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    XKC-25 (уровень)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../usage/interfaces/rgb_led/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    RGB-светодиод
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../hardware/ds3231-rtc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DS3231 (часы)
   
 
     
@@ -1452,14 +1791,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../../faq/faq/" class="md-nav__link">
+      <a href="../../../calculator/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    FAQ
+    Калькулятор
   
 
     
@@ -1474,6 +1813,84 @@
     
       
       
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Справка
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Справка
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../faq/faq/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Частые вопросы (FAQ)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
   
   
   
@@ -1498,9 +1915,10 @@
     </li>
   
 
-    
-      
-      
+              
+            
+              
+                
   
   
   
@@ -1525,43 +1943,44 @@
     </li>
   
 
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
     
       
       
   
   
-    
   
   
-  
     
     
     
     
       
-        
-        
-      
-      
-        
       
     
     
-    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--nested">
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
         
           
-          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="">
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-    Для разработчиков
+    MCP-сервер
   
 
     
@@ -1572,12 +1991,242 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_10">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
             <span class="md-nav__icon md-icon"></span>
             
   
-    Для разработчиков
+    MCP-сервер
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../mcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Обзор
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../mcp/install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Установка и обновление
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../mcp/connect/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Подключение клиентов
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../mcp/configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Настройка
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../mcp/tools/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Инструменты
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../mcp/troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Диагностика
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Разработчикам
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Разработчикам
   
 
           </label>
@@ -1597,7 +2246,7 @@
   <span class="md-ellipsis">
     
   
-    Для разработчиков
+    Обзор раздела
   
 
     
@@ -1625,7 +2274,7 @@
   <span class="md-ellipsis">
     
   
-    Манифест архитектуры: IoT-проект на базе ESP32SvelteKit
+    Архитектура и манифест
   
 
     
@@ -1702,6 +2351,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Проверка расчёта
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../docs-previews/" class="md-nav__link">
         
   
@@ -1709,7 +2386,7 @@
   <span class="md-ellipsis">
     
   
-    Превью документации из pull request
+    Превью документации
   
 
     
@@ -1737,7 +2414,35 @@
   <span class="md-ellipsis">
     
   
-    Мониторинг I2C и алертинг (прошивка)
+    Мониторинг I2C
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reverse-proxy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Обратный прокси
   
 
     
@@ -1763,23 +2468,16 @@
     
       
       
-        
-          
-          
-        
-      
     
     
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--nested">
       
         
         
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_10_7" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_9" >
         
           
-          <label class="md-nav__link" for="__nav_10_7" id="__nav_10_7_label" tabindex="">
+          <label class="md-nav__link" for="__nav_8_9" id="__nav_8_9_label" tabindex="0">
             
   
   
@@ -1797,8 +2495,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_7_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_10_7">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_9">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2088,6 +2786,62 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/events/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    События WebSocket (/ws/events)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api/security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Безопасности (JWT)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2166,21 +2920,16 @@
     
       
       
-        
-          
-          
-        
-      
     
     
-    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10_10" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_12" checked>
         
           
-          <label class="md-nav__link" for="__nav_10_10" id="__nav_10_10_label" tabindex="">
+          <label class="md-nav__link" for="__nav_8_12" id="__nav_8_12_label" tabindex="0">
             
   
   
@@ -2198,8 +2947,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_10_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_10_10">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_12_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_8_12">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2208,6 +2957,34 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../layout-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Справочник по разметке и стилям
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -2276,10 +3053,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#mixins" class="md-nav__link">
+  <a href="#_1" class="md-nav__link">
     <span class="md-ellipsis">
       
-        ✨ Миксины (Mixins)
+        ✨ Миксины
       
     </span>
   </a>
@@ -2290,7 +3067,7 @@
   <a href="#i" class="md-nav__link">
     <span class="md-ellipsis">
       
-        ⚙️ I. Настройки и Элементы Форм
+        ⚙️ I. Настройки и элементы форм
       
     </span>
   </a>
@@ -2305,6 +3082,56 @@
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="🧭 II. Вкладки (Tabs) и Навигация">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#ocssvc" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Вкладки /oc/ssvc
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#octelemetry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Титульная страница /oc/telemetry
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#oclogs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Страница /oc/logs — журналы ректификации
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#system-network-wifi-user" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Остальные экраны: /system, /network, /wifi, /user
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -2341,6 +3168,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#vi" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🧪 VI. Калькулятор и редактор профилей
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2365,6 +3203,34 @@
     
   
     Стратегия стилей (Tailwind + DaisyUI)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../telemetry-schematic-redesign-prompt/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Промт: редизайн схемы телеметрии
   
 
     
@@ -2420,10 +3286,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#mixins" class="md-nav__link">
+  <a href="#_1" class="md-nav__link">
     <span class="md-ellipsis">
       
-        ✨ Миксины (Mixins)
+        ✨ Миксины
       
     </span>
   </a>
@@ -2434,7 +3300,7 @@
   <a href="#i" class="md-nav__link">
     <span class="md-ellipsis">
       
-        ⚙️ I. Настройки и Элементы Форм
+        ⚙️ I. Настройки и элементы форм
       
     </span>
   </a>
@@ -2449,6 +3315,56 @@
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="🧭 II. Вкладки (Tabs) и Навигация">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#ocssvc" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Вкладки /oc/ssvc
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#octelemetry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Титульная страница /oc/telemetry
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#oclogs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Страница /oc/logs — журналы ректификации
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#system-network-wifi-user" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Остальные экраны: /system, /network, /wifi, /user
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -2485,6 +3401,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#vi" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        🧪 VI. Калькулятор и редактор профилей
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -2507,94 +3434,90 @@
 
 <div><h1 id="scss">📑 SCSS Классы и Компоненты Пользовательского Интерфейса</h1>
 <p><strong>Стратегия стилей:</strong> основа интерфейса — <strong>Tailwind + DaisyUI</strong>; новый код пишем на них. SCSS используется для легаси и исключений (сложные миксины, анимации). Подробно: <a href="../styling/">styling.md</a>.</p>
+<p><strong>Практическая шпаргалка</strong> (токены, брейкпоинты, готовые паттерны, грабли, чек-лист): <a href="../layout-guide/">layout-guide.md</a>. Начинать перевод страницы на новый стиль стоит с неё — здесь описан конкретный экран и история решений.</p>
 <p>Данный документ описывает основные SCSS-классы и миксины, используемые для построения интерфейса приложения (в т.ч. в ходе постепенной миграции). Стили основаны на концепции <strong>Glassmorphism</strong> и включают адаптивные решения для мобильных устройств, а также поддержку <strong>Темной темы (Dark Mode)</strong>.</p>
+<blockquote>
+<p><strong>С 2026-11-30 все экраны бокового меню переведены на плоскую разметку</strong>
+(Tailwind + DaisyUI, без стеклянных карточек). Glassmorphism в интерфейсе
+больше не используется; упоминания <code>glassmorphism</code> и <code>.settings-container</code>
+ниже сохранены как история решений и описание того, что удалено. Актуальные
+примитивы — <a href="../layout-guide/">layout-guide.md §4</a>, точка входа глобальных
+стилей — <code>src/lib/styles/open-connect-main.scss</code>.</p>
+</blockquote>
 <p><strong>Удалённые SCSS-модули (см. <a href="../styling/">styling.md</a>):</strong> файлы <code>_buttons.scss</code>, <code>_modals.scss</code>, <code>_tabs.scss</code>, <code>_inputs.scss</code> удалены. Стили кнопок (<code>.btn</code>, <code>.btn-primary</code> и т.д.), полей ввода (<code>.input-field</code>, <code>.input-label</code> и т.д.) и модалок задаются в <strong><code>+layout.svelte</code></strong> (<code>:global(...)</code>) и в компонентах; стили вкладок — локально в <code>oc/settings/Settings.svelte</code> и <code>oc/ssvc/Settings.svelte</code>. Классы в таблицах ниже по-прежнему актуальны, изменился только источник (не отдельные SCSS-файлы).</p>
 <hr>
-<h2 id="mixins">✨ Миксины (Mixins)</h2>
+<h2 id="_1">✨ Миксины</h2>
+<p><strong>Миксинов больше нет.</strong> Файл <code>src/lib/styles/base/_mixins.scss</code> удалён:
+<code>glassmorphism</code>, <code>flex-center</code>, <code>transition-all</code>, <code>compact-points</code> и
+<code>parameter-container</code> обслуживали стеклянные карточки, а <code>dark-theme-color</code> был
+пустым no-op (цвета задаёт <code>[data-theme='business']</code> в <code>app.css</code>). <code>@include</code>
+в проекте не осталось ни одного — всё заменено утилитами Tailwind.</p>
+<hr>
+<h2 id="i">⚙️ I. Настройки и элементы форм</h2>
+<p><strong>Глобальных <code>settings-*</code> классов больше нет.</strong> Из 18 SCSS-файлов (1416 строк)
+осталось пять файлов на 144 строки:</p>
 <table>
 <thead>
 <tr>
-<th style="text-align: left;">Миксин</th>
-<th style="text-align: left;">Назначение</th>
-<th style="text-align: left;">Используемые файлы</th>
+<th style="text-align: left;">Файл</th>
+<th style="text-align: left;">Что в нём</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td style="text-align: left;"><code>@mixin glassmorphism</code></td>
-<td style="text-align: left;">Применяет базовые стили <strong>стекломорфизма</strong> к элементу: фон с прозрачностью (<code>var(--glass-background)</code>), рамка (<code>var(--glass-border)</code>) и тень (<code>var(--glass-shadow)</code>).</td>
-<td style="text-align: left;"><code>mixins.scss</code></td>
+<td style="text-align: left;"><code>base/_variables.scss</code></td>
+<td style="text-align: left;">Брейкпоинты Sass, выровненные по Tailwind</td>
 </tr>
 <tr>
-<td style="text-align: left;"><code>@mixin flex-center</code></td>
-<td style="text-align: left;">Утилитарный миксин для <strong>центрирования</strong> содержимого по вертикали и горизонтали.</td>
-<td style="text-align: left;"><code>mixins.scss</code></td>
+<td style="text-align: left;"><code>layout/_settings-grid.scss</code></td>
+<td style="text-align: left;"><code>.settings-section</code> — только аварийная форма профиля (<code>?wizard=0</code>)</td>
 </tr>
 <tr>
-<td style="text-align: left;"><code>@mixin transition-all</code></td>
-<td style="text-align: left;">Применяет общую переменную для <strong>плавных переходов</strong> (<code>var(--transition)</code>).</td>
-<td style="text-align: left;"><code>mixins.scss</code></td>
+<td style="text-align: left;"><code>themes/_responsive.scss</code></td>
+<td style="text-align: left;">Адаптивность <code>.settings-section</code> и <code>.input-wrapper</code></td>
 </tr>
 <tr>
-<td style="text-align: left;"><code>@mixin dark-theme-color</code></td>
-<td style="text-align: left;">Устанавливает цвет текста <code>var(--primary-200)</code> и других элементов специально <strong>для темной темы</strong>.</td>
-<td style="text-align: left;"><code>mixins.scss</code></td>
+<td style="text-align: left;"><code>components/_settings-page-mobile.scss</code></td>
+<td style="text-align: left;">Вертикальные секции <code>SettingsMobileScroll</code> на узком экране</td>
 </tr>
 <tr>
-<td style="text-align: left;"><code>@mixin compact-points</code></td>
-<td style="text-align: left;">Определяет стили для <strong>компактного отображения списков данных/точек</strong> (например, параметров) в виде таблицы с адаптивной сеткой.</td>
-<td style="text-align: left;"><code>mixins.scss</code></td>
+<td style="text-align: left;"><code>open-connect-main.scss</code></td>
+<td style="text-align: left;">Точка входа: перечисляет четыре модуля выше</td>
 </tr>
 </tbody>
 </table>
-<hr>
-<h2 id="i">⚙️ I. Настройки и Элементы Форм</h2>
+<p>Удалены: <code>.settings-container</code> (стекло), <code>.settings-panel</code>, <code>.settings-grid</code>,
+<code>.settings-item</code>, <code>.settings-group</code>, <code>.settings-description</code>, <code>.settings-title</code>,
+<code>.settings-value</code>, <code>.valve-table</code>, <code>.valve-card</code>, <code>.sensor-card</code>,
+<code>.sensors-grid</code>, <code>.zone-panel</code>, <code>.wizard*</code>, <code>.modal-*</code>, <code>.loading-container</code>,
+<code>.error-container</code>, <code>.read-only</code>.</p>
+<p>Живые легаси-классы (осознанно оставлены):</p>
 <table>
 <thead>
 <tr>
 <th style="text-align: left;">Класс</th>
-<th style="text-align: left;">Назначение</th>
+<th style="text-align: left;">Где и почему</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td style="text-align: left;"><code>.settings-container</code></td>
-<td style="text-align: left;"><strong>Основной контейнер карточек настроек</strong> (вкладки <code>/oc/settings</code>, <code>/network</code>). Использует <code>glassmorphism</code>, растягивается по высоте содержимого без внутренней прокрутки (скролл у страницы).</td>
+<td style="text-align: left;"><code>.input-field</code>, <code>.input-label</code>, <code>.input-wrapper</code></td>
+<td style="text-align: left;">Аварийная форма профиля (<code>?wizard=0</code>), <code>ProfileSelector</code>, <code>NumberInput</code>/<code>TimeInput</code></td>
 </tr>
 <tr>
-<td style="text-align: left;"><code>.settings-panel</code></td>
-<td style="text-align: left;">Блок внутри настроек для группировки информации, стилизованный под полупрозрачную панель.</td>
+<td style="text-align: left;"><code>.values-container</code>, <code>.value-*</code>, <code>.edit-button</code></td>
+<td style="text-align: left;">Модалки правки <code>SsvcSettings/EditNumbersModal</code>, <code>EditTimeModal</code>; на <code>button.edit-button</code> завязаны unit-тесты</td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>.settings-section</code></td>
-<td style="text-align: left;"><strong>Отдельный раздел</strong> внутри панели настроек с заголовком и нижней границей.</td>
-</tr>
-<tr>
-<td style="text-align: left;"><code>.settings-item</code></td>
-<td style="text-align: left;">Строка для одной настройки: обеспечивает выравнивание метки и элемента управления по горизонтали (<code>justify-content: space-between</code>).</td>
-</tr>
-<tr>
-<td style="text-align: left;"><code>.settings-grid</code></td>
-<td style="text-align: left;">Контейнер для <strong>одно-/двухколоночной сетки</strong> панелей настроек в зависимости от брейкпоинта.</td>
-</tr>
-<tr>
-<td style="text-align: left;"><code>.input-field</code></td>
-<td style="text-align: left;"><strong>Универсальное поле ввода</strong> с базовыми стилями, эффектом фокуса и стилями для темной темы.</td>
-</tr>
-<tr>
-<td style="text-align: left;"><code>.toggle-container</code> / <code>.toggle-slider</code></td>
-<td style="text-align: left;">Контейнеры для создания <strong>кастомного переключателя/тумблера</strong> (вкл/выкл) с поддержкой состояний <code>:checked</code> и <code>:disabled</code>.</td>
-</tr>
-<tr>
-<td style="text-align: left;"><code>.error-message</code> / <code>.range-error</code></td>
-<td style="text-align: left;">Стили для отображения <strong>сообщений об ошибках валидации</strong>.</td>
-</tr>
-<tr>
-<td style="text-align: left;"><code>.settings-description</code></td>
-<td style="text-align: left;">Маленький текст серого цвета для <strong>пояснения настройки</strong>.</td>
+<td style="text-align: left;">Аварийная форма профиля</td>
 </tr>
 </tbody>
 </table>
+<p>Переменные <code>--radius-sm/md/lg</code> переименованы в <code>--app-radius-*</code>: Tailwind 4
+объявляет собственные <code>--radius-*</code> в <code>@layer base</code>, и совпадение имён
+инвертировало его шкалу — <code>rounded-lg</code> (1rem) становился больше <code>rounded-xl</code>
+(0.75rem).</p>
 <hr>
 <h2 id="ii-tabs">🧭 II. Вкладки (Tabs) и Навигация</h2>
 <table>
@@ -2623,6 +3546,375 @@
 </tr>
 </tbody>
 </table>
+<h3 id="ocssvc">Вкладки <code>/oc/ssvc</code></h3>
+<p>С 2026-11-26 все четыре вкладки переведены на ту же разметку, что «Профили» и
+«Оборудование»: без <code>.settings-container</code> и <code>.settings-item</code>. <code>Settings.svelte</code>
+держит список <code>FLAT_TABS</code> — переведённые вкладки рендерятся без карточки-обёртки
+(новым вкладкам достаточно добавить id в этот набор).</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Что</th>
+<th style="text-align: left;">Где</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Каркас «Общих»: список разделов слева, поля справа</td>
+<td style="text-align: left;"><code>$lib/components/SsvcSettings/GeneralSettings.svelte</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">«Клапаны»: шапка с одной кнопкой «Изменить» на тройку <code>valve_bw</code></td>
+<td style="text-align: left;"><code>$lib/components/SsvcSettings/ValveBandwidth.svelte</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">«Параметры отбора»: четыре этапа, у каждого своя пара и своя кнопка</td>
+<td style="text-align: left;"><code>$lib/components/SsvcSettings/SpeedSettings.svelte</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">«Параллельный отбор»: пары клапанов и таблица точек <code>parallel_v3</code></td>
+<td style="text-align: left;"><code>$lib/components/SsvcSettings/ParallelValve.svelte</code>, <code>EditParallelV3.svelte</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Признак поддержки параллельного отбора (вкладка <strong>и</strong> меню)</td>
+<td style="text-align: left;"><code>$lib/utils/parallelSupport.ts</code> → <code>hasParallelSettings()</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Строка настройки (подпись, значение, подсказка)</td>
+<td style="text-align: left;"><code>$lib/components/SsvcSettings/SettingRow.svelte</code> — якорь <code>data-setting="&lt;поле&gt;"</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Сводка порогов и предупреждения</td>
+<td style="text-align: left;"><code>$lib/components/SsvcSettings/ProcessProtectionPanel.svelte</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Правка числа и времени</td>
+<td style="text-align: left;"><code>EditNumbersModal.svelte</code>, <code>EditTimeModal.svelte</code> — DaisyUI-диалог</td>
+</tr>
+</tbody>
+</table>
+<p>Правила:</p>
+<ul>
+<li><strong>Навигация по разделам — только на <code>lg+</code>.</strong> На узком экране разделы идут
+  подряд: списком секций уже управляет <code>SettingsMobileScroll</code> на уровне страницы,
+  вложенный список был бы вторым меню тех же настроек.</li>
+<li><strong>Строка настройки — <code>SettingRow</code></strong>, а не <code>.settings-item</code>: подпись <code>text-sm</code>,
+  значение справа, подсказка отдельной строкой во всю ширину.</li>
+<li><strong>Справочные значения показываются текстом</strong> («Включено» / «Выключено»), а не
+  неактивным <code>toggle</code>: выключенный тумблер читается как «можно включить».</li>
+<li><strong>Числа — в русской записи</strong> (<code>0,12</code>), через <code>formatValue</code> у <code>EditNumbersModal</code>;
+  время — <code>formatDuration</code> (<code>01:00:00</code>), температура — <code>formatTemp</code>.</li>
+<li><strong>Одна модалка на составное поле.</strong> <code>valve_bw</code> — тройка, которую контроллер
+  принимает одним <code>PUT</code>; отдельные карандаши у строк означали бы три запроса и
+  промежуточные состояния. Поэтому правка — в шапке, а строки только показывают
+  значения (<code>formatFlow</code> → «10 000 мл/ч»).</li>
+<li><strong>Отдельная модалка на каждый этап.</strong> В «Параметрах отбора» <code>heads</code>,
+  <code>late_heads</code>, <code>hearts</code>, <code>tails</code> — четыре независимых поля API, каждое со своей
+  парой <code>[время открытия, период]</code>. Общая модалка отправила бы лишние три поля,
+  поэтому кнопка правки своя у каждого этапа, а <code>data-setting</code> равен имени поля.</li>
+<li><strong><code>showValue={false}</code> скрывает и единицы:</strong> значения рисует вызывающий экран,
+  иначе рядом с подписью висело бы «мл/ч мл/ч мл/ч».</li>
+<li><strong>Поддержка параллельного отбора — один предикат.</strong> <code>hasParallelSettings()</code>
+  смотрит на фактическое наличие <code>parallel</code> / <code>parallel_v1</code> / <code>parallel_v3</code> в
+  ответе <code>/rest/settings</code>: <code>SsvcSettings::fillSettings</code> пропускает пустые
+  кортежи, поэтому версия прошивки и ветка (<code>late_heads</code> / <code>tails</code>) — не
+  критерий. Вкладка и пункт левого меню спрашивают одно и то же, иначе меню
+  ведёт на скрытый раздел. До ответа контроллера меню пункт показывает, при
+  ошибке сети — тоже (не прячем по сетевому сбою).</li>
+<li><strong>Сохранение не меняется:</strong> те же <code>onSave(field, value)</code> → <code>PUT /rest/settings</code>.</li>
+</ul>
+<h3 id="octelemetry">Титульная страница <code>/oc/telemetry</code></h3>
+<p>С 2026-11-26 телеметрия переложена на ту же плоскую разметку: стеклянные
+карточки и <code>height: 81vh</code> убраны, секции разделены заголовками капсом и тонкими
+линиями.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Что</th>
+<th style="text-align: left;">Где</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Каркас: строка состояния + три колонки</td>
+<td style="text-align: left;"><code>src/routes/oc/telemetry/Ssvc.svelte</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Управление процессом</td>
+<td style="text-align: left;"><code>$lib/components/Telemetry/Control.svelte</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Строка этапа отбора</td>
+<td style="text-align: left;"><code>$lib/components/Telemetry/ValveParameters.svelte</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Датчики по зонам</td>
+<td style="text-align: left;"><code>$lib/components/Telemetry/ThermalSensors.svelte</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Схема колонны (SVG)</td>
+<td style="text-align: left;"><code>$lib/components/Telemetry/RectImg.svelte</code></td>
+</tr>
+</tbody>
+</table>
+<p>Правила:</p>
+<ul>
+<li><strong>Колонки только на <code>lg+</code></strong>, схема в центре получает остаток ширины:
+  <code>lg:grid-cols-[15rem_minmax(0,1fr)_13rem]</code>, с <code>xl</code> — <code>17rem / 14rem</code>,
+  с <code>2xl</code> — <code>20rem / 16rem</code>. Боковые фиксированы, потому что при <code>1fr</code> они
+  забирали 526 px из 1230 доступных (кнопки и профиль тянулись на всю ширину),
+  а при <code>auto</code> схема схлопывала центр до ширины содержимого. Левой колонке
+  нужно больше места: в ней строки датчиков с длинными подписями, которые при
+  <code>12rem</code> обрезались многоточием. Ширину самой схемы ограничивает
+  <code>max-width: calc((100dvh - 11.5rem) * 0.98)</code> — иначе <code>width: 100%</code> раздувал
+  высоту за экран.</li>
+<li><strong>Датчики — строки «наименование слева, значение справа».</strong> Раньше это были
+  чипы в потоке: длинная подпись («Трубка связи с атмосферой») не помещалась
+  рядом с показанием и переносила его на новую строку. Теперь строка — флекс
+  <code>label / spacer / value</code>: подпись обрезается с многоточием только когда места
+  действительно нет (полный текст в <code>title</code>), значение не переносится. Иконка
+  зоны слева, у зоны с несколькими датчиками к названию добавлен хвост адреса.</li>
+<li><strong>Никакой вложенной прокрутки.</strong> Внутри страницы нет ни одного
+  <code>overflow-y: auto</code> — прокручивается только сама страница. Ранее левая колонка
+  скроллилась отдельно, это оказалось неудобно: две прокрутки на одном экране.</li>
+<li><strong>Колонки не растягиваются по высоте</strong> (<code>items-start</code>). Растягивание
+  (<code>items-stretch</code>) давало пустые панели под коротким содержимым: колонка с
+  «Параметрами работы» держала всю высоту схемы и оставалась пустой на сотни
+  пикселей.</li>
+<li><strong>Заголовок этапа не дублируется над схемой.</strong> Он уже есть в строке
+  состояния сверху; отдельная строка над схемой давала пустую полосу под собой
+  и отнимала высоту.</li>
+<li><strong>Ширина боковых колонок задана по брейкпоинтам:</strong>
+  <code>lg 15rem / xl 17rem / 2xl 20rem</code> слева и <code>13 / 14 / 16rem</code> справа. При <code>1fr</code>
+  они занимали 526 px из 1230 доступных: кнопки и профиль тянулись на всю
+  ширину. Левой колонке нужно больше места — в ней строки датчиков с длинными
+  подписями («Трубка связи с атмосферой»), которые при 12rem обрезались
+  многоточием. Фиксированные размеры ещё и убирают прыжки при
+  появлении/исчезновении строк.</li>
+<li><strong>Схема объёмная и почти квадратная (viewBox 1000×1020)</strong>, поэтому она
+  занимает ширину центральной колонки и по высоте доходит до низа окна. Прежняя
+  портретная 280×470 упиралась в высоту и оставляла поля по бокам.</li>
+<li><strong>Высота схемы — остаток окна:</strong> ширина выводится из доступной высоты
+  (<code>min(100%, calc((100dvh - 11.5rem) * 0.980392))</code>), а не задаётся напрямую.
+  Проверено на 1280×720 (5 px до низа), 1440×900 (21), 1920×1080 (35),
+  2560×1440 (29) — прокрутки нет ни по одной оси.</li>
+<li><strong>Патрубки отбора заканчиваются над устьем ёмкости</strong> с просветом
+  (<code>PRODUCT_OUTLET_GAP = 16</code>). Раньше труба уходила ниже плоскости горловины и
+  скрывалась под ней — читалось так, будто патрубок уходит за ёмкость.</li>
+<li><strong>Блок «Приёмные ёмкости» удалён.</strong> Переключатель «Все / Только заполненные
+  / Скрыть» дублировал индикаторы, которые и так нарисованы на самой схеме.
+  Панель была абсолютным оверлеем и на Full HD перекрывала колонну.</li>
+<li><strong>Порядок этапов задан явно</strong> — головы → подголовники → тело → хвосты.
+  <code>telemetry.volume</code> приходит объектом, и порядок ключей в JSON произвольный:
+  на экране «Тело» оказывалось между «Головами» и «Подголовниками». Состав
+  зависит от ветки прошивки: <code>late_heads</code> — подголовники вместо хвостов,
+  <code>tails</code> — наоборот; признак берётся из наличия ключа в ответе.</li>
+<li><strong>Блок «Отбор по этапам» скрыт, пока отбор не начался.</strong> При первом запуске
+  все объёмы нулевые — строки занимали место и поджимали схему. Условие
+  показа: хотя бы один ненулевой объём или активный этап.</li>
+<li><strong>Параметры работы — строками «подпись — значение»</strong>, а не сеткой из трёх
+  колонок: длинное «Время старта» (дата и время) распирало свою колонку, и
+  подписи соседних полей отрывались от значений.</li>
+<li><strong>Пустые строки не показываются.</strong> Правило одно на весь блок: <code>undefined</code>,
+  нулевая длительность (<code>0:00:00</code>, <code>00:00</code>), нулевой счётчик стопов и <code>alc = 0</code>
+  не создают строку; если содержательных строк не осталось — блок скрывается
+  целиком. Иначе при первом запуске «Параметры работы» выглядели заполненными,
+  но без данных.</li>
+<li><strong>Время окончания (<code>end_time</code>) показывается</strong> — прошивка отдаёт его только
+  после завершения процесса (<code>RectificationProcess::writeTelemetryTo</code>), и
+  раньше в интерфейсе поля не было вовсе: по окончании оставалась одна дата
+  старта.</li>
+<li><strong>Правая колонка — по содержимому</strong> (<code>xl:grid-cols-[…_auto_auto]</code>, <code>dl.w-fit</code>).
+  Растянутая колонка давала полосу 80–154 px между подписью и значением;
+  теперь промежуток определяет самое длинное значение.</li>
+<li><strong>Горизонтальные отступы на телефоне</strong> (<code>px-3</code> в <code>+page.svelte</code>): обёртка
+  других страниц использует <code>mx-0</code>, но у них внутри карточки со своим
+  padding, а телеметрия — плоская разметка, и без <code>px-3</code> схема упиралась в
+  края экрана.</li>
+<li><strong>Датчики уровня (XKC-25) показываются словами</strong> «заполнено» / «пусто», а не
+  числом <code>1,0</code>: сырое значение читалось как показание температуры и выглядело
+  ошибкой.</li>
+<li><strong><code>receiver_tank_1…3</code> — зоны прошивки</strong> (<code>SensorZone::RECEIVER_TANK_1…3</code>).
+  Их добавили в <code>getZoneDescription</code>, иначе ключ попадал в «не известная» и
+  висел на экране сырым.</li>
+<li>На узком экране колонки идут подряд и прокручивается страница — это обычное
+  поведение для телефона, вложенный скролл там неудобен.</li>
+<li><strong>Порог <code>xl</code>, а не <code>lg</code>:</strong> при 1024…1279 открытое меню (320 px) оставляет
+  центру ~120 px, и схема схлопывается в ноль.</li>
+<li><strong>Подписи — HTML-слой, а не <code>&lt;text&gt;</code> в SVG.</strong> Числа и названия лежат
+  абсолютными блоками в процентах от полотна (<code>.labels</code>), поэтому текст
+  масштабируется вместе с интерфейсом, перекрашивается темой и не мылится.
+  В SVG остаётся только геометрия.</li>
+<li><strong>Два режима подписей по container-query.</strong> Шире 800 px — чипы с выносками
+  рядом с аппаратами; уже — номера на сцене и компактные пары
+  «номер — значение» под ней. На 400 px подписи иначе перекрывали установку.</li>
+<li><strong>Обвязка соответствует установке.</strong> Колонна и дефлегматор — один аппарат
+  (рубашка надета на верхнюю часть колонны, труба проходит её насквозь); три
+  узла отбора на разных высотах со своими клапанами; рубашки охлаждения на
+  дефлегматоре и на доохладителе включены последовательно; в кубе — спираль
+  ТЭНа и фланец с выводом.</li>
+<li><strong>Цвет — только токены темы</strong>, смешанные через <code>color-mix()</code>: свет и тень
+  металла считаются от <code>base-content</code>, поэтому объём читается и в <code>corporate</code>,
+  и в <code>business</code> без отдельных наборов цветов.</li>
+<li><strong>Полоса датчиков — чипы в одну строку</strong>: значение крупно, последние 4 знака
+  адреса приглушённо, полный адрес и пороги — в <code>title</code>. Двухстрочные чипы
+  растягивали полосу вдвое и отнимали высоту у схемы.</li>
+<li><strong>Масштаб интерфейса на больших мониторах</strong> — в <code>app.css</code> корневой шрифт
+  растёт на <code>1920px</code> (18 px), <code>2560px</code> (20 px) и <code>3200px</code> (22 px). Вся вёрстка
+  в rem, поэтому типографика, отступы, кнопки и схема увеличиваются
+  согласованно; до 1920 px поведение прежнее. Без этого на 2K интерфейс
+  занимал четверть экрана.</li>
+<li><strong>Датчик подписывается полным адресом.</strong> Обрезка до 4 символов давала «A1B2»
+  и делала датчики одной зоны неразличимыми.</li>
+<li><strong>Незнакомая зона показывается ключом</strong> (<code>deflegmator</code>), а не текстом
+  «не известная»: <code>getZoneDescription</code> отдаёт эту строку для любого
+  неописанного ключа, и она скрывала, что реально пришло от прошивки.
+  <code>unknown</code> — отдельное состояние, показывается как «Без зоны».</li>
+<li><strong>Красная кнопка аварийной остановки — локальные классы, не <code>btn-error</code>.</strong>
+  Глобальный <code>.btn</code> в <code>+layout.svelte</code> задаёт <code>background: none; border: none</code>,
+  из-за чего DaisyUI-модификаторы (<code>btn-error</code>, <code>btn-outline</code>) здесь не дают
+  фона. Так же оформлены «Настройки этапа».</li>
+<li><strong>Числа — в русской записи:</strong> температуры и давление проходят через
+  <code>.replace('.', ',')</code>, чтобы не смешивать форматы в одном экране.</li>
+</ul>
+<h3 id="oclogs">Страница <code>/oc/logs</code> — журналы ректификации</h3>
+<p>С 2026-11-30 экран переведён с стеклянной панели на ту же плоскую разметку, что
+телеметрия и <code>/oc/ssvc</code>: <code>.logs-page</code> / <code>.glassmorphism</code> / <code>.logs-panel</code> и весь
+SCSS компонента удалены, остались только утилиты.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Что</th>
+<th style="text-align: left;">Где</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Экран целиком: состояние, прогресс, список файлов</td>
+<td style="text-align: left;"><code>src/routes/oc/logs/RectificationLogs.svelte</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Отступы страницы</td>
+<td style="text-align: left;"><code>src/routes/oc/logs/+page.svelte</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">REST-клиент журналов</td>
+<td style="text-align: left;"><code>$lib/api/ssvcApi.ts</code> — <code>refreshLogList</code>, <code>fetchLogStatus</code>, <code>startLogDownload</code>, <code>downloadLog</code>, <code>cancelLogDownload</code></td>
+</tr>
+</tbody>
+</table>
+<p>Правила:</p>
+<ul>
+<li><strong>Список файлов живёт отдельно от снимка передачи.</strong> Ответ <code>202</code> на файл
+  содержит только <code>total/received</code>, без <code>files</code>. Пока список рисовался из
+  <code>logStatus</code>, он исчезал на время скачивания — вместе со строкой, которую
+  пользователь выбрал. Теперь <code>logFiles</code> + <code>listLoaded</code> хранятся отдельно, а
+  «На контроллере нет сохранённых журналов» отличается от «список ещё не
+  получен».</li>
+<li><strong>Собственной прокрутки у списка нет.</strong> Раньше у <code>.logs-grid</code> был
+  <code>max-height: 22rem; overflow-y: auto</code> — вторая полоса прокрутки внутри
+  страницы (layout-guide §6.5). Прокручивается страница, поэтому ширина
+  колонки ограничена <code>max-w-3xl</code>: иначе строка на Full HD растягивалась на
+  тысячу пикселей между именем файла и «Скачать» (§5.1), а обрезка одного
+  списка разъезжалась с кнопкой «Обновить».</li>
+<li><strong>Заголовок не дублируется.</strong> <code>page.data.title</code> уже выводит статусбар,
+  поэтому <code>&lt;h1&gt;</code> на экране — <code>sr-only</code>: он нужен только для структуры
+  документа (§6.7).</li>
+<li><strong>Файлы — строки-кнопки, а не плитка.</strong> Плитка <code>repeat(auto-fill, minmax(9rem, 1fr))</code>
+  ломала длинные имена и не давала места для действия; строка <code>имя / Скачать</code>
+  держит <code>tabular-nums</code> и не прыгает при появлении счетчика.</li>
+<li><strong>Состояния операции — отдельной строкой над списком</strong>: получение списка,
+  приём файла с <code>progress</code> и <code>получено / всего · %</code>, сохранение, «Журнал
+  сохранён», «Загрузка отменена», ошибка. Нулевой размер не создаёт строку
+  «0 / 0» (§5.4).</li>
+<li><strong>Во время передачи кнопка «Обновить» заменяется на «Отменить»</strong>, а чужие
+  файлы в списке становятся <code>disabled</code>: параллельная передача на контроллере
+  запрещена (<code>log_transfer_busy</code>).</li>
+<li><strong>Кнопки:</strong> «Обновить» — <code>btn btn-primary btn-sm</code>, «Отменить» — <code>btn-ghost</code>
+  (§5.6). Ошибки — <code>alert alert-error alert-soft</code>, баннер версии API —
+  <code>alert-warning alert-soft</code>; цвета берутся из темы, а не из
+  <code>var(--error-color, #c62828)</code>.</li>
+<li><strong>Ошибка backend показывается как есть.</strong> Коды (<code>err_nf</code>, <code>err_mnt</code>,
+  <code>timeout</code>, <code>log_transfer_busy</code>) переводятся <code>LOG_ERROR_MESSAGES</code>; неизвестный
+  код выводится строкой, а не прячется.</li>
+</ul>
+<h3 id="system-network-wifi-user">Остальные экраны: <code>/system</code>, <code>/network</code>, <code>/wifi</code>, <code>/user</code></h3>
+<p>С 2026-11-30 на плоскую разметку переведены все страницы бокового меню.
+Стеклянные карточки (<code>.settings-container</code> / <code>-panel</code> / <code>-grid</code>), шестиугольные
+маски иконок и <code>overflow: hidden</code> в них больше не используются.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Что</th>
+<th style="text-align: left;">Где</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Вкладки системы: статус, монитор, дамп, обновление</td>
+<td style="text-align: left;"><code>src/routes/system/+page.svelte</code> → <code>SystemStatusTab</code>, <code>SystemMetricsTab</code>, <code>SystemCoredumpTab</code>, <code>SystemUpdateTab</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Сеть: MQTT и NTP</td>
+<td style="text-align: left;"><code>src/routes/network/+page.svelte</code> → <code>MqttSettings</code>, <code>NtpSettings</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">WiFi: статус и точка доступа</td>
+<td style="text-align: left;"><code>src/routes/wifi/+page.svelte</code> → <code>StaSettings</code>, <code>ApSettings</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Пользователи и JWT</td>
+<td style="text-align: left;"><code>src/routes/user/+page.svelte</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Общие примитивы</td>
+<td style="text-align: left;"><code>ui/SectionHeading.svelte</code>, <code>ui/StatusRow.svelte</code>, <code>ui/TabbedPage.svelte</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Точка входа глобальных стилей</td>
+<td style="text-align: left;"><code>lib/styles/open-connect-main.scss</code></td>
+</tr>
+</tbody>
+</table>
+<p>Правила:</p>
+<ul>
+<li><strong>Логика вкладок — в одном месте.</strong> <code>TabbedPage</code> держит <code>?tab=&lt;id&gt;</code>,
+  восстановление выбранной вкладки из URL и мобильный список разделов. До этого
+  такие же <code>$effect</code> были скопированы в <code>/system</code>, <code>/oc/settings</code> и <code>/oc/ssvc</code>,
+  и поведение расходилось: одна страница сбрасывала неизвестный <code>tab</code>, другая
+  молча показывала первую вкладку.</li>
+<li><strong>Старые адреса остались рабочими.</strong> <code>/system/status</code>, <code>/system/metrics</code>,
+  <code>/system/coredump</code>, <code>/system/update</code>, <code>/wifi/sta</code>, <code>/wifi/ap</code> — тонкие
+  обёртки над теми же вкладками: закладки не ломаются, а второй копии разметки
+  больше нет.</li>
+<li><strong>Показания — строки, а не плитка карточек.</strong> Иконка <code>size-4</code>, подпись
+  <code>text-base-content/60 text-sm</code>, значение <code>text-sm font-semibold tabular-nums</code>.
+  Прежняя сетка с <code>mask mask-hexagon</code> повторяла одно оформление на каждое поле и
+  на телефоне растягивалась в столбик.</li>
+<li><strong>Состояние — бейджем</strong> (<code>badge-success</code> / <code>badge-error</code> / <code>badge-ghost</code>), а
+  не цветом иконки: бейдж читается и без иконки и не зависит от маски.</li>
+<li><strong>Заголовки страниц приходят из <code>+page.ts</code></strong> (<code>title</code>): <code>page.data.title</code>
+  выводит статусбар. У <code>/system</code> и <code>/wifi</code> его не было, и в статусбаре висело
+  имя приложения.</li>
+<li><strong>Кнопки-иконки обязаны иметь <code>aria-label</code> и <code>title</code></strong> — при переводе
+  добавлены всем, включая переключатель видимости пароля в <code>InputPassword</code>.</li>
+<li><strong>Разрушительные кнопки — локальный класс, не <code>btn-error</code>:</strong> глобальный
+  <code>.btn</code> в <code>+layout.svelte</code> задаёт <code>background: none</code> (§6.1).</li>
+<li><strong>Раскрытие секции — в её заголовке.</strong> На двухколоночных экранах
+  (<code>/wifi</code>, <code>/network</code>) кнопки «Показать настройки» стояли внизу колонок и
+  разъезжались по высоте: у станции четыре строки, у точки доступа три. Кнопки
+  переехали в <code>SectionHeading</code> (<code>expanded</code> + <code>onToggle</code>), состояние держат
+  страницы. Выравнивать колонки по высоте нельзя — под короткой оставалась бы
+  пустая полоса (§6.6). Подробно — layout-guide §4.7.</li>
+<li><strong>Меню повторяет вкладки.</strong> Пункт <code>Open Connect → Оборудование</code> ведёт на
+  <code>/oc/settings?tab=hardware</code>: вкладка была в коде, но в меню её не было, и
+  раздел был недостижим из навигации.</li>
+<li><strong>Длинные списки сворачиваются.</strong> В «Обновлении системы» сразу видны
+  <code>RECENT_RELEASES = 5</code> последних релизов, остальные — в <code>details</code>
+  «Ранее вышедшие релизы». Раньше на десктопе печатались все, и вкладка
+  растягивалась на несколько экранов. Ширина карточки — вся вкладка: <code>w-3/4</code>
+  и <code>max-w-3xl</code> оставляли пустые поля в пол-экрана.</li>
+</ul>
 <hr>
 <h2 id="iii-wizard">💬 III. Модальные Окна и Wizard (Мастер Настройки)</h2>
 <table>
@@ -2635,7 +3927,7 @@
 <tbody>
 <tr>
 <td style="text-align: left;"><code>.modal-dialog</code> / <code>.modal-content</code></td>
-<td style="text-align: left;">Основные стили для <strong>модального окна</strong>: центрирование, фон с блюром, контент-блок с <code>glassmorphism</code>.</td>
+<td style="text-align: left;">Легаси-стили модального окна с <code>glassmorphism</code>. В новом коде не используются: диалоги собираются на DaisyUI (<code>bg-base-100</code>, <code>rounded-2xl</code>, <code>shadow-2xl</code>, оверлей <code>bg-black/40 backdrop-blur-sm</code>), см. <code>ThresholdCalculatorModal.svelte</code> и <code>EditNumbersModal.svelte</code>.</td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>.modal-body</code></td>
@@ -2661,41 +3953,30 @@
 </table>
 <hr>
 <h2 id="iv">🌡️ IV. Датчики и Управление Зонами</h2>
+<p><strong>Удалено при миграции.</strong> Классы <code>.sensors-main-container</code>, <code>.zone-panel</code>,
+<code>.sensors-grid</code>, <code>.sensor-card</code>, <code>.temperature-bar-compact</code>, <code>.warning-marker</code>,
+<code>.critical-marker</code>, <code>.threshold-editor</code> и файлы <code>_sensors-view.scss</code>,
+<code>_sensor-card.scss</code> больше не существуют: датчики собираются утилитами в
+<code>OCSettings/SensorsSettings.svelte</code> и <code>OCSettings/SensorCard.svelte</code>.</p>
 <table>
 <thead>
 <tr>
-<th style="text-align: left;">Класс</th>
-<th style="text-align: left;">Назначение</th>
+<th style="text-align: left;">Что</th>
+<th style="text-align: left;">Где</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td style="text-align: left;"><code>.sensors-main-container</code></td>
-<td style="text-align: left;">Контейнер страницы, отображающей все зоны и датчики.</td>
+<td style="text-align: left;">Список зон и датчиков</td>
+<td style="text-align: left;"><code>$lib/components/OCSettings/SensorsSettings.svelte</code> — сетка <code>repeat(auto-fit, minmax(17rem, 1fr))</code></td>
 </tr>
 <tr>
-<td style="text-align: left;"><code>.zone-panel</code></td>
-<td style="text-align: left;">Панель, представляющая <strong>отдельную зону</strong> (например, "Теплые полы", "Бассейн").</td>
+<td style="text-align: left;">Карточка датчика, пороги, зона</td>
+<td style="text-align: left;"><code>$lib/components/OCSettings/SensorCard.svelte</code></td>
 </tr>
 <tr>
-<td style="text-align: left;"><code>.sensors-grid</code></td>
-<td style="text-align: left;"><strong>Адаптивная сетка</strong> для отображения карточек датчиков внутри зоны.</td>
-</tr>
-<tr>
-<td style="text-align: left;"><code>.sensor-card</code></td>
-<td style="text-align: left;"><strong>Карточка отдельного датчика</strong> (например, DS18B20), отображающая его адрес, текущую температуру и настройки.</td>
-</tr>
-<tr>
-<td style="text-align: left;"><code>.temperature-bar-compact</code></td>
-<td style="text-align: left;"><strong>Визуальный индикатор</strong> (шкала) для отображения текущей температуры и порогов.</td>
-</tr>
-<tr>
-<td style="text-align: left;"><code>.warning-marker</code> / <code>.critical-marker</code></td>
-<td style="text-align: left;">Маркеры на шкале, указывающие на пороговые значения (предупреждение/критический).</td>
-</tr>
-<tr>
-<td style="text-align: left;"><code>.threshold-editor</code></td>
-<td style="text-align: left;">Компонент для <strong>редактирования пороговых значений</strong> температуры.</td>
+<td style="text-align: left;">Датчики в телеметрии</td>
+<td style="text-align: left;"><code>$lib/components/Telemetry/ThermalSensors.svelte</code> — строки «наименование / значение»</td>
 </tr>
 </tbody>
 </table>
@@ -2711,22 +3992,83 @@
 <tbody>
 <tr>
 <td style="text-align: left;"><code>.btn</code> / <code>.btn-primary</code> / <code>.btn-success</code></td>
-<td style="text-align: left;">Базовые стили для <strong>кнопок</strong> и их модификаторов (основной, успешное действие и т.д.).</td>
+<td style="text-align: left;">Базовые стили для <strong>кнопок</strong> и их модификаторов (источник — <code>:global</code> в <code>+layout.svelte</code>).</td>
 </tr>
 <tr>
-<td style="text-align: left;"><code>.loading-container</code> / <code>.loading-spinner</code></td>
-<td style="text-align: left;">Стили для <strong>состояний загрузки</strong> (отображение текста и анимированного спиннера).</td>
+<td style="text-align: left;"><code>.loading</code> (DaisyUI)</td>
+<td style="text-align: left;">Спиннер вместо легаси <code>.loading-container</code> / <code>.loading-spinner</code>: <code>&lt;span class="loading loading-spinner loading-sm"&gt;</code>.</td>
 </tr>
 <tr>
-<td style="text-align: left;"><code>.error-container</code></td>
-<td style="text-align: left;">Контейнер для отображения <strong>сообщений об ошибках</strong> (например, при загрузке данных).</td>
-</tr>
-<tr>
-<td style="text-align: left;"><code>.disabled-overlay</code></td>
-<td style="text-align: left;">Полупрозрачное наложение, которое <strong>блокирует взаимодействие</strong> с компонентом, когда он отключен (например, для компонента Telegram).</td>
+<td style="text-align: left;"><code>.alert alert-error</code> (DaisyUI)</td>
+<td style="text-align: left;">Сообщения об ошибках вместо легаси <code>.error-container</code>.</td>
 </tr>
 </tbody>
-</table></div>
+</table>
+<p><strong>Удалено при миграции:</strong> <code>.loading-container</code>, <code>.loading-text</code>,
+<code>.error-container</code>, <code>.disabled-overlay</code> — их стили жили в неназначаемом ни
+одному компоненту <code>_sensors-view.scss</code>, то есть классы уже ничего не делали.
+Состояния загрузки и ошибок теперь на DaisyUI (<code>loading</code>, <code>alert</code>).</p>
+<hr>
+<h2 id="vi">🧪 VI. Калькулятор и редактор профилей</h2>
+<p>С версии <strong>0.2.10.0</strong> редактор профиля ректификации открывается <strong>4-шаговым мастером по умолчанию</strong>
+(меню <strong>SSVC → Open Connect → Профили</strong> → редактирование). Прежняя форма осталась аварийным
+путём: <code>?wizard=0</code> (например, <code>http://device/oc/settings?wizard=0</code>). Удалять её сразу
+рискованно: в ней живёт часть сценариев сохранения, хотя вкладка «Реле OC» доступна
+и в мастере.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Что</th>
+<th style="text-align: left;">Где</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Каркас мастера</td>
+<td style="text-align: left;"><code>src/lib/components/profiles/calculator/ProfileCalculator.svelte</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Шаги</td>
+<td style="text-align: left;"><code>CalculatorStepSource.svelte</code>, <code>CalculatorStepEquipment.svelte</code>, <code>CalculatorStepFractions.svelte</code>, <code>CalculatorStepReview.svelte</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Подписи и единицы</td>
+<td style="text-align: left;"><code>calculatorLabels.ts</code> — источник для мастера и просмотрщика профиля</td>
+</tr>
+<tr>
+<td style="text-align: left;">Поля, шаги, маппинг <code>issues</code></td>
+<td style="text-align: left;"><code>calculatorSchema.ts</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Черновик и derived-результат</td>
+<td style="text-align: left;"><code>calculatorState.svelte.ts</code>, <code>calculatorDraft.ts</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Фокус полей</td>
+<td style="text-align: left;"><code>calculatorFocus.ts</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Сохранение</td>
+<td style="text-align: left;"><code>calculatorSave.ts</code> — payload без <code>analytics</code>; устаревшие <code>virtual_bw_*</code> вычищаются</td>
+</tr>
+<tr>
+<td style="text-align: left;">Старая форма</td>
+<td style="text-align: left;">ветка <code>?wizard=0</code> в <code>ProfileEditor.svelte</code></td>
+</tr>
+</tbody>
+</table>
+<p>Правила, которые нельзя нарушать:</p>
+<ul>
+<li><strong>Вычисляемое — только чтение.</strong> Открытие клапанов, таймеры, объёмы и КПН выводятся как
+  текст; редактируются только входы (сырьё, клапаны, проценты, режимы).</li>
+<li><strong>Доли — <code>% от АС</code></strong> для всех фракций; для хвостов отдельно задаётся крепость (D4).</li>
+<li><strong>Один КПН</strong> на стадию (<code>analytics.kpn</code>), второго «флегмового числа» нет.</li>
+<li><strong>Сохранение чистое:</strong> <code>analytics</code> не попадает в профиль, <code>heads_timer</code> — без стабилизации,
+  <code>start_delay</code> выводится из стабилизации.</li>
+<li><strong>Docs-калькулятор</strong> (<code>docs/calculator/index.md</code>) использует ту же модель и те же подписи;
+  тест <code>interface/tests/DistillationCycleModel.compiled.test.ts</code> читает реальную разметку
+  страницы, а не свою копию.</li>
+</ul></div>
 
 
 
@@ -2867,7 +4209,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.instant", "navigation.instant.prefetch", "navigation.tracking", "navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.expand", "navigation.top", "toc.follow", "content.code.copy"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.instant", "navigation.instant.prefetch", "navigation.tracking", "navigation.tabs", "navigation.tabs.sticky", "navigation.top", "toc.follow", "content.code.copy"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
     
     
       <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>

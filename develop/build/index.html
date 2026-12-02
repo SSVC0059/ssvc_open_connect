@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../media/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -56,6 +56,8 @@
     
     
       <link rel="stylesheet" href="../../assets/_mkdocstrings.css">
+    
+      <link rel="stylesheet" href="../../calculator/calculator.css">
     
     <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
@@ -247,7 +249,7 @@
           
   
   
-  Подготовка
+  Начало работы
 
         </a>
       </li>
@@ -263,11 +265,11 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../usage/get_started/" class="md-tabs__link">
+        <a href="../../usage/telemetry/" class="md-tabs__link">
           
   
   
-  Первый запуск
+  Эксплуатация
 
         </a>
       </li>
@@ -283,11 +285,11 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../usage/interfaces/uart/" class="md-tabs__link">
+        <a href="../../hardware/" class="md-tabs__link">
           
   
   
-  Периферия
+  Оборудование
 
         </a>
       </li>
@@ -307,7 +309,7 @@
   
     
   
-  Калькулятор ректификации
+  Калькулятор
 
       </a>
     </li>
@@ -322,11 +324,11 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../preparation/controller/" class="md-tabs__link">
+        <a href="../../faq/faq/" class="md-tabs__link">
           
   
   
-  Платы и готовые модули
+  Справка
 
         </a>
       </li>
@@ -339,55 +341,18 @@
   
   
   
-    <li class="md-tabs__item">
-      <a href="../../faq/faq/" class="md-tabs__link">
-        
-  
-  
     
-  
-  FAQ
-
-      </a>
-    </li>
-  
-
-      
-        
-  
-  
-  
-  
-    <li class="md-tabs__item">
-      <a href="../../glossary/" class="md-tabs__link">
-        
-  
-  
     
+      <li class="md-tabs__item">
+        <a href="../../mcp/" class="md-tabs__link">
+          
   
-  Глоссарий
+  
+  MCP-сервер
 
-      </a>
-    </li>
-  
-
-      
-        
-  
-  
-  
-  
-    <li class="md-tabs__item">
-      <a href="../../info/changelog/" class="md-tabs__link">
-        
-  
-  
+        </a>
+      </li>
     
-  
-  Список изменений
-
-      </a>
-    </li>
   
 
       
@@ -405,7 +370,7 @@
           
   
   
-  Для разработчиков
+  Разработчикам
 
         </a>
       </li>
@@ -502,17 +467,13 @@
     
       
       
-        
-      
     
     
     <li class="md-nav__item md-nav__item--nested">
       
         
         
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
         
           
           <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
@@ -522,7 +483,7 @@
   <span class="md-ellipsis">
     
   
-    Подготовка
+    Начало работы
   
 
     
@@ -538,7 +499,7 @@
             <span class="md-nav__icon md-icon"></span>
             
   
-    Подготовка
+    Начало работы
   
 
           </label>
@@ -558,7 +519,7 @@
   <span class="md-ellipsis">
     
   
-    Прошивка контроллера под OS Windows
+    Драйвер USB-UART
   
 
     
@@ -586,7 +547,7 @@
   <span class="md-ellipsis">
     
   
-    Скачивание релиза SSVC Open Connect
+    Какую прошивку выбрать
   
 
     
@@ -614,7 +575,7 @@
   <span class="md-ellipsis">
     
   
-    Автоматическая установка актуальной версии
+    Установка через браузер
   
 
     
@@ -642,7 +603,7 @@
   <span class="md-ellipsis">
     
   
-    Автоматическая установка актуальной версии
+    Установка из файла
   
 
     
@@ -670,7 +631,91 @@
   <span class="md-ellipsis">
     
   
-    Прошивка через Adafruit WebSerial ESPTool
+    Ручная прошивка (WebSerial)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/get_started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Первое подключение
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/interface-map/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Карта веб-интерфейса
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/profiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Профили ректификации
   
 
     
@@ -703,17 +748,13 @@
     
       
       
-        
-      
     
     
     <li class="md-nav__item md-nav__item--nested">
       
         
         
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
         
           
           <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
@@ -723,7 +764,7 @@
   <span class="md-ellipsis">
     
   
-    Первый запуск
+    Эксплуатация
   
 
     
@@ -739,7 +780,7 @@
             <span class="md-nav__icon md-icon"></span>
             
   
-    Первый запуск
+    Эксплуатация
   
 
           </label>
@@ -752,14 +793,232 @@
   
   
     <li class="md-nav__item">
-      <a href="../../usage/get_started/" class="md-nav__link">
+      <a href="../../usage/telemetry/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Начало работы с контроллером
+    Телеметрия и управление
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/ssvc-settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Настройки SSVC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/thresholds/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Пороги тревог и зоны
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/logs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Журналы ректификаций
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/diagnostics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Диагностика и коды ошибок
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/maintenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Обслуживание и обновление
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_7" id="__nav_3_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Уведомления
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Уведомления
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/messengers/telegram/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Telegram
   
 
     
@@ -787,7 +1046,7 @@
   <span class="md-ellipsis">
     
   
-    Уведомления VK
+    ВКонтакте
   
 
     
@@ -796,6 +1055,14 @@
   
 
       </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -820,17 +1087,13 @@
     
       
       
-        
-      
     
     
     <li class="md-nav__item md-nav__item--nested">
       
         
         
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
         
           
           <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
@@ -840,7 +1103,7 @@
   <span class="md-ellipsis">
     
   
-    Периферия
+    Оборудование
   
 
     
@@ -856,7 +1119,7 @@
             <span class="md-nav__icon md-icon"></span>
             
   
-    Периферия
+    Оборудование
   
 
           </label>
@@ -869,14 +1132,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../usage/interfaces/uart/" class="md-nav__link">
+      <a href="../../hardware/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Подключение к SSVC по UART
+    Поддерживаемое оборудование
   
 
     
@@ -896,187 +1159,11 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../usage/interfaces/power/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Питание контроллера
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../usage/interfaces/ds18b20/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Датчик температуры DS18B20
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../usage/interfaces/bmp581/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Датчик давления BMP581 (I²C)
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../usage/interfaces/rgb_led/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Подключение адресного светодиода
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../hardware/ds3231-rtc/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Часы реального времени DS3231 (I2C)
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../calculator/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Калькулятор ректификации
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
     
     
     
     
       
-      
-        
       
     
     
@@ -1084,19 +1171,17 @@
       
         
         
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_2" >
         
           
-          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_2" id="__nav_4_2_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-    Платы и готовые модули
+    Платы
   
 
     
@@ -1107,12 +1192,12 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_6">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_2">
             <span class="md-nav__icon md-icon"></span>
             
   
-    Платы и готовые модули
+    Платы
   
 
           </label>
@@ -1158,20 +1243,16 @@
     
       
       
-        
-      
     
     
     <li class="md-nav__item md-nav__item--nested">
       
         
         
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6_2" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_2_2" >
         
           
-          <label class="md-nav__link" for="__nav_6_2" id="__nav_6_2_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_2_2" id="__nav_4_2_2_label" tabindex="0">
             
   
   
@@ -1189,8 +1270,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_2_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_6_2">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_4_2_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_2_2">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1304,20 +1385,16 @@
     
       
       
-        
-      
     
     
     <li class="md-nav__item md-nav__item--nested">
       
         
         
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6_3" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_2_3" >
         
           
-          <label class="md-nav__link" for="__nav_6_3" id="__nav_6_3_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_2_3" id="__nav_4_2_3_label" tabindex="0">
             
   
   
@@ -1335,8 +1412,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_3_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_6_3">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_4_2_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_2_3">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1388,7 +1465,7 @@
   <span class="md-ellipsis">
     
   
-    Модуль для установки на DIN рейку
+    DIN-версия
   
 
     
@@ -1416,7 +1493,269 @@
   <span class="md-ellipsis">
     
   
-    Модуль для установки внутри ящика
+    Внутренняя версия
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_3" id="__nav_4_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Датчики и подключение
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Датчики и подключение
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/interfaces/uart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    UART к SSVC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/interfaces/power/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Питание
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/interfaces/ds18b20/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DS18B20 (температура)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/interfaces/bmp581/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    BMP581 (давление)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/interfaces/xkc25/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    XKC-25 (уровень)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/interfaces/rgb_led/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    RGB-светодиод
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hardware/ds3231-rtc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DS3231 (часы)
   
 
     
@@ -1452,14 +1791,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../faq/faq/" class="md-nav__link">
+      <a href="../../calculator/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    FAQ
+    Калькулятор
   
 
     
@@ -1474,6 +1813,84 @@
     
       
       
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Справка
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Справка
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../faq/faq/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Частые вопросы (FAQ)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
   
   
   
@@ -1498,9 +1915,10 @@
     </li>
   
 
-    
-      
-      
+              
+            
+              
+                
   
   
   
@@ -1525,43 +1943,44 @@
     </li>
   
 
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
     
       
       
   
   
-    
   
   
-  
     
     
     
     
       
-        
-        
-      
-      
-        
       
     
     
-    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--nested">
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
         
           
-          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="">
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-    Для разработчиков
+    MCP-сервер
   
 
     
@@ -1572,12 +1991,242 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_10">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
             <span class="md-nav__icon md-icon"></span>
             
   
-    Для разработчиков
+    MCP-сервер
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../mcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Обзор
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../mcp/install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Установка и обновление
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../mcp/connect/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Подключение клиентов
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../mcp/configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Настройка
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../mcp/tools/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Инструменты
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../mcp/troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Диагностика
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Разработчикам
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Разработчикам
   
 
           </label>
@@ -1597,7 +2246,7 @@
   <span class="md-ellipsis">
     
   
-    Для разработчиков
+    Обзор раздела
   
 
     
@@ -1625,7 +2274,7 @@
   <span class="md-ellipsis">
     
   
-    Манифест архитектуры: IoT-проект на базе ESP32SvelteKit
+    Архитектура и манифест
   
 
     
@@ -1717,6 +2366,45 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#cors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CORS: когда включать
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="CORS: когда включать">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Какие заголовки отдаются
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#preflight" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Preflight и проверка
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#docsfirmware" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1751,7 +2439,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#_3" class="md-nav__link">
+  <a href="#_4" class="md-nav__link">
     <span class="md-ellipsis">
       
         Логика категорий на странице флешера
@@ -1779,7 +2467,7 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#_4" class="md-nav__link">
+  <a href="#_5" class="md-nav__link">
     <span class="md-ellipsis">
       
         Триггеры
@@ -1812,10 +2500,49 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#_5" class="md-nav__link">
+  <a href="#_6" class="md-nav__link">
     <span class="md-ellipsis">
       
         Версия в сборке
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Локальный предпросмотр документации
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Локальный предпросмотр документации">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#mkdocs-serve" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Почему скрипт, а не просто mkdocs serve
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Как проверить, что слежение включено
       
     </span>
   </a>
@@ -1871,6 +2598,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Проверка расчёта
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../docs-previews/" class="md-nav__link">
         
   
@@ -1878,7 +2633,7 @@
   <span class="md-ellipsis">
     
   
-    Превью документации из pull request
+    Превью документации
   
 
     
@@ -1906,7 +2661,35 @@
   <span class="md-ellipsis">
     
   
-    Мониторинг I2C и алертинг (прошивка)
+    Мониторинг I2C
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reverse-proxy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Обратный прокси
   
 
     
@@ -1932,23 +2715,16 @@
     
       
       
-        
-          
-          
-        
-      
     
     
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--nested">
       
         
         
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_10_7" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_9" >
         
           
-          <label class="md-nav__link" for="__nav_10_7" id="__nav_10_7_label" tabindex="">
+          <label class="md-nav__link" for="__nav_8_9" id="__nav_8_9_label" tabindex="0">
             
   
   
@@ -1966,8 +2742,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_7_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_10_7">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_9">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2257,6 +3033,62 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/events/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    События WebSocket (/ws/events)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Безопасности (JWT)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2333,23 +3165,16 @@
     
       
       
-        
-          
-          
-        
-      
     
     
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+    <li class="md-nav__item md-nav__item--nested">
       
         
         
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_10_10" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_12" >
         
           
-          <label class="md-nav__link" for="__nav_10_10" id="__nav_10_10_label" tabindex="">
+          <label class="md-nav__link" for="__nav_8_12" id="__nav_8_12_label" tabindex="0">
             
   
   
@@ -2367,8 +3192,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_10_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_10_10">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_12_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_12">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2377,6 +3202,34 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../frontend/layout-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Справочник по разметке и стилям
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -2421,6 +3274,34 @@
     
   
     Стратегия стилей (Tailwind + DaisyUI)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../frontend/telemetry-schematic-redesign-prompt/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Промт: редизайн схемы телеметрии
   
 
     
@@ -2487,6 +3368,45 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#cors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        CORS: когда включать
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="CORS: когда включать">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Какие заголовки отдаются
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#preflight" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Preflight и проверка
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#docsfirmware" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2521,7 +3441,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#_3" class="md-nav__link">
+  <a href="#_4" class="md-nav__link">
     <span class="md-ellipsis">
       
         Логика категорий на странице флешера
@@ -2549,7 +3469,7 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#_4" class="md-nav__link">
+  <a href="#_5" class="md-nav__link">
     <span class="md-ellipsis">
       
         Триггеры
@@ -2582,10 +3502,49 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#_5" class="md-nav__link">
+  <a href="#_6" class="md-nav__link">
     <span class="md-ellipsis">
       
         Версия в сборке
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Локальный предпросмотр документации
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Локальный предпросмотр документации">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#mkdocs-serve" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Почему скрипт, а не просто mkdocs serve
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Как проверить, что слежение включено
       
     </span>
   </a>
@@ -2621,9 +3580,80 @@
 <h2 id="_2">Локальная сборка</h2>
 <div class="highlight"><pre><span></span><code>pio<span class="w"> </span>run
 </code></pre></div>
-<p>Сборка по всем целям (8m, 8m-secure, 16m, 16m-secure):</p>
-<div class="highlight"><pre><span></span><code>pio<span class="w"> </span>run<span class="w"> </span>-e<span class="w"> </span>esp32-s3-devkitc-1-8m<span class="w"> </span>-e<span class="w"> </span>esp32-s3-devkitc-1-8m-secure<span class="w"> </span>-e<span class="w"> </span>esp32-s3-devkitc-1-16m<span class="w"> </span>-e<span class="w"> </span>esp32-s3-devkitc-1-16m-secure
+<p>Сборка по всем целям (8m, 8m-secure, 16m, 16m-secure, kincony-kc868-a6, kincony-kc868-a6-secure):</p>
+<div class="highlight"><pre><span></span><code>pio<span class="w"> </span>run<span class="w"> </span>-e<span class="w"> </span>esp32-s3-devkitc-1-8m<span class="w"> </span>-e<span class="w"> </span>esp32-s3-devkitc-1-8m-secure<span class="w"> </span><span class="se">\</span>
+<span class="w">       </span>-e<span class="w"> </span>esp32-s3-devkitc-1-16m<span class="w"> </span>-e<span class="w"> </span>esp32-s3-devkitc-1-16m-secure<span class="w"> </span><span class="se">\</span>
+<span class="w">       </span>-e<span class="w"> </span>kincony-kc868-a6<span class="w"> </span>-e<span class="w"> </span>kincony-kc868-a6-secure
 </code></pre></div>
+<p><code>pio run</code> без <code>-e</code> собирает только среду из <code>default_envs</code> (<code>esp32-s3-devkitc-1-16m</code>).</p>
+<h2 id="cors">CORS: когда включать</h2>
+<p>CORS (Cross-Origin Resource Sharing) нужен только доверенному стороннему
+браузерному клиенту — странице на другом origin, которой нужно читать <code>/rest/*</code>
+устройства напрямую. Веб-интерфейс прошивки работает с того же origin, поэтому по
+умолчанию CORS <strong>выключен</strong>: заголовок <code>Access-Control-Allow-Origin</code> разрешает
+любой открытой в браузере странице обращаться к API устройства, и это ослабляет
+защиту от вредоносных страниц. Обычные сборки CORS не включают.</p>
+<p>Включение — разовая осознанная правка сборки, без изменения <code>platformio.ini</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="nv">PLATFORMIO_BUILD_FLAGS</span><span class="o">=</span><span class="s2">"-DENABLE_CORS"</span><span class="w"> </span>pio<span class="w"> </span>run<span class="w"> </span>-e<span class="w"> </span>esp32-s3-devkitc-1-8m
+</code></pre></div>
+<p>Отдельных <code>*-cors</code> сред в <code>platformio.ini</code> намеренно нет: ни веб-интерфейсу (тот
+же origin), ни MCP-серверу (это процесс, а не браузер) CORS не нужен, а лишняя
+среда в списке сборок провоцирует «включить на всякий случай». Флаг добавляется
+только на конкретный прогон, поэтому в обычных сборках кода CORS нет вовсе.</p>
+<h3 id="_3">Какие заголовки отдаются</h3>
+<p>При <code>ENABLE_CORS</code> заголовки добавляются к каждому ответу:</p>
+<table>
+<thead>
+<tr>
+<th>Заголовок</th>
+<th>Значение</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Access-Control-Allow-Origin</code></td>
+<td><code>CORS_ORIGIN</code> (по умолчанию <code>*</code>)</td>
+</tr>
+<tr>
+<td><code>Access-Control-Allow-Methods</code></td>
+<td><code>GET, POST, PUT, DELETE, OPTIONS</code></td>
+</tr>
+<tr>
+<td><code>Access-Control-Allow-Headers</code></td>
+<td><code>Accept, Content-Type, Authorization</code></td>
+</tr>
+<tr>
+<td><code>Access-Control-Allow-Credentials</code></td>
+<td><code>true</code> только при явном <code>CORS_ORIGIN</code>; при <code>*</code> не отдаётся</td>
+</tr>
+</tbody>
+</table>
+<p><code>Access-Control-Allow-Origin: *</code> и <code>Access-Control-Allow-Credentials: true</code>
+несовместимы по Fetch-спеке — браузер отклоняет такой ответ. Поэтому при
+дефолтном <code>*</code> credentials отключены. Клиенту с Bearer-токеном в заголовке
+<code>Authorization</code> этого достаточно; cookies (или HTTP-auth) требуют явного origin:</p>
+<div class="highlight"><pre><span></span><code><span class="c1">; в build_flags своей среды, например вместо дефолтного "*"</span>
+<span class="na">-D CORS_ORIGIN</span><span class="o">=</span><span class="s">\"https://app.example\"</span>
+</code></pre></div>
+<h3 id="preflight">Preflight и проверка</h3>
+<p>OPTIONS на <code>/rest/*</code> обрабатывается одним обработчиком: <code>204 No Content</code> без тела
+и без аутентификации (preflight браузера не несёт <code>Authorization</code>, иначе он не
+смог бы пройти). Заголовки CORS при этом добавляются как обычно. Проверка
+preflight вручную:</p>
+<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-i<span class="w"> </span>-X<span class="w"> </span>OPTIONS<span class="w"> </span>http://DEVICE_IP/rest/oc/snapshot
+</code></pre></div>
+<p>Ожидается <code>HTTP/1.1 204 No Content</code> и заголовки <code>Access-Control-Allow-Origin</code>,
+<code>Access-Control-Allow-Methods</code>, <code>Access-Control-Allow-Headers</code>. Обычный запрос:</p>
+<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-i<span class="w"> </span>http://DEVICE_IP/rest/oc/info<span class="w"> </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer TOKEN"</span>
+</code></pre></div>
+<p>В его ответе должны быть те же CORS-заголовки.</p>
+<div class="admonition note">
+<p class="admonition-title">CORS не открывает API в интернет</p>
+<p>CORS — только браузерная политика. Доступ к API из интернета по-прежнему
+требует TLS-прокси (reverse proxy) и токена: <code>-cors</code> не делает устройство
+доступным снаружи и не заменяет аутентификацию. Не включайте CORS в обычных
+сборках.</p>
+</div>
 <h2 id="docsfirmware">Скрипты обновления docs/firmware</h2>
 <p>Скрипты копируют <code>*_webflash.bin</code> в <code>docs/firmware/</code>, создают JSON-манифесты и обновляют <code>manifest_index.json</code> для страницы флешера.</p>
 <h3 id="update_firmware_docspy">update_firmware_docs.py</h3>
@@ -2672,7 +3702,7 @@
 <p>Логика manifest_index:
 - Если есть <code>release_meta.json</code> (от <code>--github</code>): использует stable/test из него; версии новее тестовой попадают в секцию <code>local</code>.
 - Иначе: stable = предпоследняя версия, test = последняя.</p>
-<h3 id="_3">Логика категорий на странице флешера</h3>
+<h3 id="_4">Логика категорий на странице флешера</h3>
 <table>
 <thead>
 <tr>
@@ -2702,7 +3732,7 @@
 <hr>
 <h2 id="ci-github-actions">CI (GitHub Actions)</h2>
 <p>Workflow: <code>.github/workflows/firmware.yaml</code></p>
-<h3 id="_4">Триггеры</h3>
+<h3 id="_5">Триггеры</h3>
 <ul>
 <li><code>push</code> в любую ветку</li>
 <li><code>push</code> тега <code>v*</code> (например <code>v0.2.6.1</code>)</li>
@@ -2753,7 +3783,7 @@
 <tr>
 <td>build</td>
 <td>после frontend, native</td>
-<td>Сборка по 4 окружениям (matrix)</td>
+<td>Сборка по 6 окружениям (matrix): 4 devkit + 2 kincony</td>
 </tr>
 <tr>
 <td>create-release</td>
@@ -2768,7 +3798,7 @@
 <tr>
 <td>update-docs-firmware</td>
 <td>при теге <code>v*</code></td>
-<td>Обновление docs/firmware и push в main</td>
+<td>Обновление docs/firmware: PR в очередь слияния, при запрете — прямой push в main</td>
 </tr>
 </tbody>
 </table>
@@ -2778,18 +3808,55 @@
 <li>Checkout <code>main</code></li>
 <li>Скачивание артефактов сборки в <code>all-artifacts/</code> (структура: <code>all-artifacts/firmware-esp32-s3-devkitc-1-8m/</code>, …)</li>
 <li>Запуск: <code>python scripts/docs/update_firmware_docs.py all-artifacts 0-2-6-1</code></li>
-<li>Коммит и push <code>docs/firmware/</code></li>
+<li>Коммит в ветку <code>bot/docs-firmware-&lt;тег&gt;-run-&lt;id&gt;</code> и попытка открыть PR в <code>main</code></li>
+<li>Если PR создать нельзя (организация запрещает Actions создавать PR) — шаг предупреждает и публикует ветку напрямую в <code>main</code>; иначе PR уходит в очередь слияния с авто-слиянием</li>
 </ol>
+<div class="admonition note">
+<p class="admonition-title">Почему два пути</p>
+<p>В организации SSVC0059 политика запрещает GitHub Actions создавать pull request.
+Без запасного пути job падал на шаге <code>gh pr create</code>, хотя прошивка уже
+опубликована в релизе; <code>docs/firmware/</code> при этом не обновлялся. Прямой push
+правилами <code>main</code> не запрещён (там только <code>deletion</code>, <code>non_fast_forward</code> и
+<code>merge_queue</code>), поэтому он и выбран запасным вариантом.</p>
+</div>
 <p>Скрипт ищет <code>*_webflash.bin</code> в <code>all-artifacts/</code> (включая подпапки), копирует в <code>docs/firmware/</code>, создаёт JSON-манифесты и <code>manifest_index.json</code>.</p>
 <div class="admonition note">
 <p class="admonition-title">release_meta.json</p>
 <p>При запуске из CI <code>release_meta.json</code> не обновляется (используется <code>all-artifacts</code>, а не <code>--github</code>). Категории stable/test берутся из существующего <code>release_meta.json</code> или из логики по версиям.</p>
 </div>
-<h3 id="_5">Версия в сборке</h3>
+<h3 id="_6">Версия в сборке</h3>
 <ul>
 <li>При теге <code>v0.2.6.1</code> → версия <code>0-2-6-1</code></li>
 <li>При PR → версия <code>pr-{sha8}</code></li>
-</ul></div>
+</ul>
+<hr>
+<h2 id="_7">Локальный предпросмотр документации</h2>
+<p>Запускайте через скрипт:</p>
+<div class="highlight"><pre><span></span><code><span class="p">.\</span><span class="n">scripts</span><span class="p">\</span><span class="n">docs</span><span class="p">\</span><span class="n">docs_serve</span><span class="p">.</span><span class="n">ps1</span>          <span class="c"># Windows</span>
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>./scripts/docs/docs_serve.sh<span class="w">           </span><span class="c1"># Linux, macOS, Git Bash</span>
+./scripts/docs/docs_serve.sh<span class="w"> </span><span class="m">8010</span><span class="w">      </span><span class="c1"># другой порт</span>
+</code></pre></div>
+<p>Адрес по умолчанию — <code>http://127.0.0.1:8000/ssvc_open_connect/</code>. Страница
+пересобирается и перезагружается сама при сохранении файла в <code>docs/</code> или правке
+<code>mkdocs.yml</code>.</p>
+<h3 id="mkdocs-serve">Почему скрипт, а не просто <code>mkdocs serve</code></h3>
+<p>В Click 8.3 изменился разбор опций с одинаковым именем, и это ломает живое
+обновление MkDocs. В <code>mkdocs</code> 1.6 у <code>--livereload</code> и <code>--no-livereload</code> одно
+внутреннее имя <code>livereload</code>, и теперь по умолчанию побеждает значение второй
+опции — <code>False</code>. Слежение за файлами молча выключается: сервер отвечает, но
+правки не подхватывает.</p>
+<p>Скрипт передаёт <code>--livereload</code> явно — на любой версии Click это даёт верное
+значение. Откатывать Click не нужно.</p>
+<p>Если запускаете вручную, добавляйте флаг:</p>
+<div class="highlight"><pre><span></span><code>mkdocs<span class="w"> </span>serve<span class="w"> </span>--livereload
+</code></pre></div>
+<h3 id="_8">Как проверить, что слежение включено</h3>
+<p>В выводе должна быть строка:</p>
+<div class="highlight"><pre><span></span><code>INFO -  [12:27:18] Watching paths for changes: 'docs', 'mkdocs.yml'
+</code></pre></div>
+<p><strong>Нет этой строки — значит выключено.</strong> Строка <code>Serving on …</code> сама по себе
+ничего не доказывает: сервер поднимается и без слежения.</p></div>
 
 
 
@@ -2927,7 +3994,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.instant", "navigation.instant.prefetch", "navigation.tracking", "navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.expand", "navigation.top", "toc.follow", "content.code.copy"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.instant", "navigation.instant.prefetch", "navigation.tracking", "navigation.tabs", "navigation.tabs.sticky", "navigation.top", "toc.follow", "content.code.copy"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
     
     
       <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>

@@ -25,11 +25,11 @@
       
       
       <link rel="icon" href="../../media/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
-        <title>Автоматическая установка актуальной версии - SSVC Open Connect</title>
+        <title>Установка из файла - SSVC Open Connect</title>
       
     
     
@@ -56,6 +56,8 @@
     
     
       <link rel="stylesheet" href="../../assets/_mkdocstrings.css">
+    
+      <link rel="stylesheet" href="../../calculator/calculator.css">
     
     <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
@@ -117,7 +119,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Автоматическая установка актуальной версии
+              Установка из файла
             
           </span>
         </div>
@@ -249,7 +251,7 @@
           
   
   
-  Подготовка
+  Начало работы
 
         </a>
       </li>
@@ -265,11 +267,11 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../usage/get_started/" class="md-tabs__link">
+        <a href="../../usage/telemetry/" class="md-tabs__link">
           
   
   
-  Первый запуск
+  Эксплуатация
 
         </a>
       </li>
@@ -285,11 +287,11 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../usage/interfaces/uart/" class="md-tabs__link">
+        <a href="../../hardware/" class="md-tabs__link">
           
   
   
-  Периферия
+  Оборудование
 
         </a>
       </li>
@@ -309,7 +311,7 @@
   
     
   
-  Калькулятор ректификации
+  Калькулятор
 
       </a>
     </li>
@@ -324,11 +326,11 @@
     
     
       <li class="md-tabs__item">
-        <a href="../controller/" class="md-tabs__link">
+        <a href="../../faq/faq/" class="md-tabs__link">
           
   
   
-  Платы и готовые модули
+  Справка
 
         </a>
       </li>
@@ -341,55 +343,18 @@
   
   
   
-    <li class="md-tabs__item">
-      <a href="../../faq/faq/" class="md-tabs__link">
-        
-  
-  
     
-  
-  FAQ
-
-      </a>
-    </li>
-  
-
-      
-        
-  
-  
-  
-  
-    <li class="md-tabs__item">
-      <a href="../../glossary/" class="md-tabs__link">
-        
-  
-  
     
+      <li class="md-tabs__item">
+        <a href="../../mcp/" class="md-tabs__link">
+          
   
-  Глоссарий
+  
+  MCP-сервер
 
-      </a>
-    </li>
-  
-
-      
-        
-  
-  
-  
-  
-    <li class="md-tabs__item">
-      <a href="../../info/changelog/" class="md-tabs__link">
-        
-  
-  
+        </a>
+      </li>
     
-  
-  Список изменений
-
-      </a>
-    </li>
   
 
       
@@ -405,7 +370,7 @@
           
   
   
-  Для разработчиков
+  Разработчикам
 
         </a>
       </li>
@@ -507,8 +472,6 @@
         
       
       
-        
-      
     
     
     <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
@@ -525,7 +488,7 @@
   <span class="md-ellipsis">
     
   
-    Подготовка
+    Начало работы
   
 
     
@@ -541,7 +504,7 @@
             <span class="md-nav__icon md-icon"></span>
             
   
-    Подготовка
+    Начало работы
   
 
           </label>
@@ -561,7 +524,7 @@
   <span class="md-ellipsis">
     
   
-    Прошивка контроллера под OS Windows
+    Драйвер USB-UART
   
 
     
@@ -589,7 +552,7 @@
   <span class="md-ellipsis">
     
   
-    Скачивание релиза SSVC Open Connect
+    Какую прошивку выбрать
   
 
     
@@ -617,7 +580,7 @@
   <span class="md-ellipsis">
     
   
-    Автоматическая установка актуальной версии
+    Установка через браузер
   
 
     
@@ -647,6 +610,24 @@
         
       
       
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Установка из файла
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
       <a href="./" class="md-nav__link md-nav__link--active">
         
   
@@ -654,7 +635,7 @@
   <span class="md-ellipsis">
     
   
-    Автоматическая установка актуальной версии
+    Установка из файла
   
 
     
@@ -663,6 +644,69 @@
   
 
       </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Какой файл брать
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Как прошить
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#secure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Про варианты (Secure)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#-" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Если что-то пошло не так
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
       
     </li>
   
@@ -683,7 +727,91 @@
   <span class="md-ellipsis">
     
   
-    Прошивка через Adafruit WebSerial ESPTool
+    Ручная прошивка (WebSerial)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/get_started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Первое подключение
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/interface-map/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Карта веб-интерфейса
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/profiles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Профили ректификации
   
 
     
@@ -716,17 +844,13 @@
     
       
       
-        
-      
     
     
     <li class="md-nav__item md-nav__item--nested">
       
         
         
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
         
           
           <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
@@ -736,7 +860,7 @@
   <span class="md-ellipsis">
     
   
-    Первый запуск
+    Эксплуатация
   
 
     
@@ -752,7 +876,7 @@
             <span class="md-nav__icon md-icon"></span>
             
   
-    Первый запуск
+    Эксплуатация
   
 
           </label>
@@ -765,14 +889,232 @@
   
   
     <li class="md-nav__item">
-      <a href="../../usage/get_started/" class="md-nav__link">
+      <a href="../../usage/telemetry/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Начало работы с контроллером
+    Телеметрия и управление
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/ssvc-settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Настройки SSVC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/thresholds/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Пороги тревог и зоны
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/logs/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Журналы ректификаций
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/diagnostics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Диагностика и коды ошибок
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/maintenance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Обслуживание и обновление
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_7" id="__nav_3_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Уведомления
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Уведомления
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/messengers/telegram/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Telegram
   
 
     
@@ -800,7 +1142,7 @@
   <span class="md-ellipsis">
     
   
-    Уведомления VK
+    ВКонтакте
   
 
     
@@ -809,6 +1151,14 @@
   
 
       </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
     </li>
   
 
@@ -833,17 +1183,13 @@
     
       
       
-        
-      
     
     
     <li class="md-nav__item md-nav__item--nested">
       
         
         
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4" >
         
           
           <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
@@ -853,7 +1199,7 @@
   <span class="md-ellipsis">
     
   
-    Периферия
+    Оборудование
   
 
     
@@ -869,7 +1215,7 @@
             <span class="md-nav__icon md-icon"></span>
             
   
-    Периферия
+    Оборудование
   
 
           </label>
@@ -882,14 +1228,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../usage/interfaces/uart/" class="md-nav__link">
+      <a href="../../hardware/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    Подключение к SSVC по UART
+    Поддерживаемое оборудование
   
 
     
@@ -909,187 +1255,11 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../../usage/interfaces/power/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Питание контроллера
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../usage/interfaces/ds18b20/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Датчик температуры DS18B20
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../usage/interfaces/bmp581/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Датчик давления BMP581 (I²C)
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../usage/interfaces/rgb_led/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Подключение адресного светодиода
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../hardware/ds3231-rtc/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Часы реального времени DS3231 (I2C)
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../calculator/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Калькулятор ректификации
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
     
     
     
     
       
-      
-        
       
     
     
@@ -1097,19 +1267,17 @@
       
         
         
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_2" >
         
           
-          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_2" id="__nav_4_2_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-    Платы и готовые модули
+    Платы
   
 
     
@@ -1120,12 +1288,12 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_6">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_2">
             <span class="md-nav__icon md-icon"></span>
             
   
-    Платы и готовые модули
+    Платы
   
 
           </label>
@@ -1171,20 +1339,16 @@
     
       
       
-        
-      
     
     
     <li class="md-nav__item md-nav__item--nested">
       
         
         
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6_2" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_2_2" >
         
           
-          <label class="md-nav__link" for="__nav_6_2" id="__nav_6_2_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_2_2" id="__nav_4_2_2_label" tabindex="0">
             
   
   
@@ -1202,8 +1366,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_2_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_6_2">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_4_2_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_2_2">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1317,20 +1481,16 @@
     
       
       
-        
-      
     
     
     <li class="md-nav__item md-nav__item--nested">
       
         
         
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6_3" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_2_3" >
         
           
-          <label class="md-nav__link" for="__nav_6_3" id="__nav_6_3_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_4_2_3" id="__nav_4_2_3_label" tabindex="0">
             
   
   
@@ -1348,8 +1508,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_6_3_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_6_3">
+        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_4_2_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_2_3">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -1401,7 +1561,7 @@
   <span class="md-ellipsis">
     
   
-    Модуль для установки на DIN рейку
+    DIN-версия
   
 
     
@@ -1429,7 +1589,269 @@
   <span class="md-ellipsis">
     
   
-    Модуль для установки внутри ящика
+    Внутренняя версия
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_4_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_4_3" id="__nav_4_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Датчики и подключение
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_4_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Датчики и подключение
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/interfaces/uart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    UART к SSVC
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/interfaces/power/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Питание
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/interfaces/ds18b20/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DS18B20 (температура)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/interfaces/bmp581/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    BMP581 (давление)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/interfaces/xkc25/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    XKC-25 (уровень)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/interfaces/rgb_led/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    RGB-светодиод
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../hardware/ds3231-rtc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DS3231 (часы)
   
 
     
@@ -1465,14 +1887,14 @@
   
   
     <li class="md-nav__item">
-      <a href="../../faq/faq/" class="md-nav__link">
+      <a href="../../calculator/" class="md-nav__link">
         
   
   
   <span class="md-ellipsis">
     
   
-    FAQ
+    Калькулятор
   
 
     
@@ -1487,6 +1909,84 @@
     
       
       
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Справка
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Справка
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../faq/faq/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Частые вопросы (FAQ)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
   
   
   
@@ -1511,9 +2011,10 @@
     </li>
   
 
-    
-      
-      
+              
+            
+              
+                
   
   
   
@@ -1538,6 +2039,14 @@
     </li>
   
 
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
     
       
       
@@ -1550,8 +2059,6 @@
     
     
       
-      
-        
       
     
     
@@ -1559,19 +2066,17 @@
       
         
         
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_10" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
         
           
-          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
             
   
   
   <span class="md-ellipsis">
     
   
-    Для разработчиков
+    MCP-сервер
   
 
     
@@ -1582,12 +2087,237 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_10">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
             <span class="md-nav__icon md-icon"></span>
             
   
-    Для разработчиков
+    MCP-сервер
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../mcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Обзор
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../mcp/install/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Установка и обновление
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../mcp/connect/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Подключение клиентов
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../mcp/configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Настройка
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../mcp/tools/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Инструменты
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../mcp/troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Диагностика
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Разработчикам
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Разработчикам
   
 
           </label>
@@ -1607,7 +2337,7 @@
   <span class="md-ellipsis">
     
   
-    Для разработчиков
+    Обзор раздела
   
 
     
@@ -1635,7 +2365,7 @@
   <span class="md-ellipsis">
     
   
-    Манифест архитектуры: IoT-проект на базе ESP32SvelteKit
+    Архитектура и манифест
   
 
     
@@ -1712,6 +2442,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../develop/validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Проверка расчёта
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../develop/docs-previews/" class="md-nav__link">
         
   
@@ -1719,7 +2477,7 @@
   <span class="md-ellipsis">
     
   
-    Превью документации из pull request
+    Превью документации
   
 
     
@@ -1747,7 +2505,35 @@
   <span class="md-ellipsis">
     
   
-    Мониторинг I2C и алертинг (прошивка)
+    Мониторинг I2C
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../develop/reverse-proxy/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Обратный прокси
   
 
     
@@ -1773,20 +2559,16 @@
     
       
       
-        
-      
     
     
     <li class="md-nav__item md-nav__item--nested">
       
         
         
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_10_7" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_9" >
         
           
-          <label class="md-nav__link" for="__nav_10_7" id="__nav_10_7_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_8_9" id="__nav_8_9_label" tabindex="0">
             
   
   
@@ -1804,8 +2586,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_7_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_10_7">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_9">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2095,6 +2877,62 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../develop/api/events/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    События WebSocket (/ws/events)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../develop/api/security/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Безопасности (JWT)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2171,20 +3009,16 @@
     
       
       
-        
-      
     
     
     <li class="md-nav__item md-nav__item--nested">
       
         
         
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_10_10" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8_12" >
         
           
-          <label class="md-nav__link" for="__nav_10_10" id="__nav_10_10_label" tabindex="0">
+          <label class="md-nav__link" for="__nav_8_12" id="__nav_8_12_label" tabindex="0">
             
   
   
@@ -2202,8 +3036,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_10_10_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_10_10">
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_12_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8_12">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -2212,6 +3046,34 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../develop/frontend/layout-guide/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Справочник по разметке и стилям
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -2269,6 +3131,34 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../develop/frontend/telemetry-schematic-redesign-prompt/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Промт: редизайн схемы телеметрии
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2304,6 +3194,58 @@
     
   
   
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Какой файл брать
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Как прошить
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#secure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Про варианты (Secure)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#-" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Если что-то пошло не так
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
 </nav>
                   </div>
                 </div>
@@ -2322,384 +3264,79 @@
   
 
 
-<div><h1 id="_1">Автоматическая установка актуальной версии</h1>
+<div><h1 id="_1">Установка прошивки из файла</h1>
+<p>Эта страница — для случая, когда прошивка уже скачана на компьютер, а автоматическая
+установка через сайт не подходит: нет интернета на момент прошивки, выбран конкретный
+файл или нужно перепрошить устройство вручную.</p>
+<p>Если проще поставить последнюю версию одной кнопкой — вернитесь к
+<a href="../flasher/">Автоматической установке</a>.</p>
+<h2 id="_2">Какой файл брать</h2>
+<p>В релизах лежат файлы двух видов. Они отличаются не размером, а назначением:</p>
+<table>
+<thead>
+<tr>
+<th>Файл</th>
+<th>Что это</th>
+<th>Когда нужен</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>..._webflash.bin</code></td>
+<td><strong>Полный образ</strong>: загрузчик, таблица разделов и прошивка в одном файле</td>
+<td>Всегда для первой установки и при перепрошивке «с нуля»</td>
+</tr>
+<tr>
+<td><code>..._0-2-10-0.bin</code> (без <code>webflash</code>)</td>
+<td><strong>Только прошивка</strong>, без загрузчика</td>
+<td>Обновление уже работающего устройства, когда нужен лишь сам код</td>
+</tr>
+</tbody>
+</table>
 <div class="admonition warning">
-<p class="admonition-title">ВНИМАНИЕ</p>
-<p>При установке стабильной или тестовой версии через кнопку возможна полная очистка данных.
-Рекомендуется сохранить настройки telegramm бота, если они были установленны ранее.</p>
+<p class="admonition-title">Не перепутайте файлы</p>
+<p>Для браузерного установщика и для первой прошивки берите файл <strong>с <code>webflash</code> в имени</strong>.
+Он записывается в самое начало флеш-памяти.</p>
+<p>Файл <strong>без</strong> <code>webflash</code> записывается со смещением <code>0x10000</code>. Если записать его с нуля,
+устройство не запустится, и понадобится перепрошивка полным образом.</p>
 </div>
+<h2 id="_3">Как прошить</h2>
+<ol>
+<li>Скачайте из <a href="https://github.com/SSVC0059/ssvc_open_connect/releases">Releases</a> файл,
+   подходящий вашей плате:<ul>
+<li><strong>16MB Flash</strong> — плата N16R8 (16 МБ памяти);</li>
+<li><strong>8MB Flash</strong> — плата N8R8 (8 МБ памяти);</li>
+<li><strong>(Secure)</strong> — вариант с входом по логину и паролю, см. <a href="#secure">ниже</a>.</li>
+</ul>
+</li>
+<li>Подключите плату к компьютеру по USB и убедитесь, что драйвер установлен
+   (<a href="../driver/">драйвер USB-UART</a>).</li>
+<li>Откройте <a href="../flasher/">Автоматическую установку</a> и в самом низу страницы используйте
+   блок <strong>«Установка из файла»</strong>: выберите скачанный <code>.bin</code> и нажмите «Установить».</li>
+<li>Подтвердите стирание данных, если установщик об этом спросит.</li>
+</ol>
 <div class="admonition warning">
-<p class="admonition-title">ВНИМАНИЕ</p>
-<p>Так как прошивальщик не может точно определить модель вашего чипа, то критически важно правильно выбрать тип.
-Убедитесь, что прошивка соответствует установленной памяти на вашем чипе. Подробнее как это определить - <a href="../controller/">читаем в начале</a> </p>
+<p class="admonition-title">Перед перепрошивкой</p>
+<p>Установка полного образа может стереть сохранённые настройки, включая токен
+Telegram-бота и настройки Wi-Fi. Если они нужны — запишите их заранее.</p>
 </div>
-<div class="admonition info inline end">
-<p class="admonition-title">Info</p>
-<p>Если загрузка актуальных прошивок происходит долго - обновите страницу</p>
-</div>
-<p><script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
-</p>
-<pre><code>&lt;style&gt;
-    .install-button-wrapper { 
-        margin: 20px auto; 
-        max-width: 90%; /* Занимает 90% ширины родительского контейнера */
-        width: 100%;
-        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
-        text-align: center; 
-        padding: 15px; 
-        border-radius: 12px; 
-        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15); 
-        background-color: #f0f4f8; 
-        transition: all 0.3s ease; 
-        margin-bottom: 40px; 
-        box-sizing: border-box;
-    }
-
-    /* Стили для кнопок GitHub и Локальной установки */
-    .install-button-wrapper button[slot="activate"] { 
-        background-color: #007bff; 
-        color: white; 
-        padding: 12px 10px; 
-        border: none; 
-        border-radius: 8px; 
-        font-size: 16px; 
-        font-weight: 600; 
-        cursor: pointer; 
-        box-shadow: 0 4px 8px rgba(0, 123, 255, 0.4); 
-        transition: background-color 0.2s, transform 0.1s, box-shadow 0.2s; 
-        text-transform: uppercase; 
-        letter-spacing: 0.5px; 
-        margin-top: 10px; 
-        display: block; 
-        width: 100%; 
-        box-sizing: border-box; 
-    }
-    .install-button-wrapper button[slot="activate"]:hover { background-color: #0056b3; box-shadow: 0 6px 12px rgba(0, 123, 255, 0.6); }
-    .install-button-wrapper button[slot="activate"]:active { transform: translateY(1px); box-shadow: 0 2px 5px rgba(0, 123, 255, 0.4); }
-
-    /* Стили для раздела локальной прошивки */
-    #local-install-wrapper {
-        margin-top: 30px;
-        padding-top: 15px;
-        border-top: 1px solid #ddd;
-    }
-    #local-install-wrapper p {
-        font-weight: 600;
-        color: #34495e;
-        margin-bottom: 15px;
-    }
-
-    /* Стили для контейнера выбора файла */
-    #file-select-controls {
-        display: flex;
-        gap: 10px; /* Отступ между кнопкой и именем файла */
-        align-items: center;
-        margin-bottom: 15px;
-    }
-
-    /* Стили для LABEL, которая имитирует кнопку "Выбрать файл" */
-    #file-selector-label {
-        flex-shrink: 0; /* Не сжимать кнопку */
-        background-color: #9b59b6; /* Фиолетовый цвет для выбора файла */
-        color: white;
-        padding: 10px 15px;
-        border-radius: 6px;
-        cursor: pointer;
-        font-size: 14px;
-        font-weight: 500;
-        box-shadow: 0 2px 5px rgba(155, 89, 182, 0.4);
-        transition: background-color 0.2s, box-shadow 0.2s;
-    }
-    #file-selector-label:hover {
-        background-color: #8e44ad;
-        box-shadow: 0 4px 8px rgba(155, 89, 182, 0.6);
-    }
-
-    /* Стиль для отображения имени файла */
-    #file-name-display {
-        flex-grow: 1; /* Занимает все доступное место */
-        font-size: 14px;
-        color: #34495e;
-        text-align: left;
-        padding: 8px 10px;
-        border: 1px solid #bdc3c7;
-        border-radius: 6px;
-        background-color: white;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    /* Стили для кнопки локальной прошивки */
-    #local-install-button button[slot="activate"] {
-        background-color: #27ae60; /* Зеленый цвет */
-        box-shadow: 0 4px 8px rgba(39, 174, 96, 0.4);
-    }
-    #local-install-button button[slot="activate"]:hover {
-        background-color: #229954;
-        box-shadow: 0 6px 12px rgba(39, 174, 96, 0.6);
-    }
-
-    /* Общие стили для сообщений */
-    .install-button-wrapper span[slot="unsupported"], .install-button-wrapper span[slot="not-allowed"] { 
-        display: block; padding: 10px; margin-top: 10px; border-radius: 6px; font-size: 14px; font-weight: 500; color: #c0392b; background-color: #fdedec; border: 1px solid #e74c3c; line-height: 1.4; 
-    }
-    .loader { border: 4px solid #f3f3f3; border-top: 4px solid #007bff; border-radius: 50%; width: 30px; height: 30px; animation: spin 1s linear infinite; margin: 20px auto; }
-    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-&lt;/style&gt;
-</code></pre>
-<div class="install-button-wrapper">
-        <p id="info-message">Идет загрузка данных о релизах с GitHub...</p>
-        <div class="loader" id="loader"></div>
-        <div id="install-buttons-container"></div>
-
-        <div id="local-install-wrapper">
-            <p>Установка пользовательской прошивки (Смещение: 0x10000)</p>
-
-            <div id="file-select-controls">
-                <input type="file" id="file-input" accept=".bin" style="display: none;">
-
-                <label for="file-input" id="file-selector-label">
-                    Выбрать файл
-                </label>
-
-                <span id="file-name-display">Файл .bin не выбран</span>
-            </div>
-
-            <div id="local-install-button">
-                </div>
-
-            <p id="local-error-message" style="color: #c0392b; font-weight: 500; margin-top: 10px;"></p>
-        </div>
-    </div>
-
-<pre><code>&lt;script&gt;
-    const REPO_OWNER = "SSVC0059";
-    const REPO_NAME = "ssvc_open_connect";
-    const CHIP_FAMILY = "ESP32-S3";
-    const FIRMWARE_BASE_SUFFIX = "firmware_merged.bin";
-    const LOCAL_FIRMWARE_OFFSET = 0x10000; // Смещение для локальной прошивки
-
-    const CHIP_VARIANTS = [
-        { name: "16MB Flash", pattern: "16m_" },
-        { name: "8MB Flash", pattern: "8m_" }
-    ];
-
-    const CORS_PROXY_URL = "https://corsproxy.io/?";
-
-    const MANIFEST_TEMPLATE = {
-        "name": "SSVC Open Connect",
-        "home_assistant_domain": "ssvc_open_connect",
-        "new_install_prompt_erase": true,
-        "builds": [
-            {
-                "chipFamily": CHIP_FAMILY,
-                "parts": [
-                    { "path": "", "offset": 0 }
-                ]
-            }
-        ]
-    };
-
-    // --- ФУНКЦИИ ДЛЯ ДИНАМИЧЕСКИХ КНОПОК GITHUB (без изменений) ---
-
-    function createManifestBlobUrl(version, firmwareDownloadUrl) {
-        const manifest = JSON.parse(JSON.stringify(MANIFEST_TEMPLATE));
-        manifest.version = version;
-
-        const proxiedUrl = CORS_PROXY_URL + encodeURIComponent(firmwareDownloadUrl);
-        manifest.builds[0].parts[0].path = proxiedUrl;
-
-        const json = JSON.stringify(manifest);
-        const blob = new Blob([json], { type: "application/json" });
-        return URL.createObjectURL(blob);
-    }
-
-    function createInstallButton(buttonText, manifestUrl, container, isPrerelease = false) {
-        const buttonWrapper = document.createElement('div');
-        if (isPrerelease) { buttonWrapper.id = 'test-button'; }
-
-        const installButton = document.createElement('esp-web-install-button');
-        installButton.setAttribute('manifest', manifestUrl);
-
-        const activateButton = document.createElement('button');
-        activateButton.setAttribute('slot', 'activate');
-        activateButton.textContent = buttonText;
-        installButton.appendChild(activateButton);
-
-        const unsupportedSpan = document.createElement('span');
-        unsupportedSpan.setAttribute('slot', 'unsupported');
-        unsupportedSpan.innerHTML = '❌ Ошибка: Ваш браузер не поддерживает Web Serial API. Попробуйте Chrome/Edge.';
-        installButton.appendChild(unsupportedSpan);
-
-        const notAllowedSpan = document.createElement('span');
-        notAllowedSpan.setAttribute('slot', 'not-allowed');
-        notAllowedSpan.innerHTML = '⚠️ Внимание: Установка требует HTTPS-соединения.'; 
-        installButton.appendChild(notAllowedSpan);
-
-        buttonWrapper.appendChild(installButton);
-        container.appendChild(buttonWrapper);
-    }
-
-    // --- НОВАЯ ФУНКЦИЯ ДЛЯ ЛОКАЛЬНОЙ ПРОШИВКИ (Обновлена) ---
-
-    function setupLocalInstall() {
-        const fileInput = document.getElementById('file-input');
-        const buttonContainer = document.getElementById('local-install-button');
-        const fileNameDisplay = document.getElementById('file-name-display');
-        const errorDisplay = document.getElementById('local-error-message');
-
-        // Инициализация отображения
-        fileNameDisplay.textContent = 'Файл .bin не выбран';
-
-        // Создаем кнопку прошивки один раз, но пока скрываем ее
-        const installButton = document.createElement('esp-web-install-button');
-        installButton.id = 'local-flasher';
-
-        const activateButton = document.createElement('button');
-        activateButton.setAttribute('slot', 'activate');
-        activateButton.textContent = 'Установить выбранный файл';
-        installButton.appendChild(activateButton);
-
-        // Добавляем стандартные слоты для сообщений
-        installButton.innerHTML += `
-            &lt;span slot="unsupported"&gt;❌ Ошибка: Ваш браузер не поддерживает Web Serial API.&lt;/span&gt;
-            &lt;span slot="not-allowed"&gt;⚠️ Внимание: Установка требует HTTPS-соединения.&lt;/span&gt;
-        `;
-
-        buttonContainer.appendChild(installButton);
-        installButton.style.display = 'none'; // По умолчанию скрыта
-
-        fileInput.addEventListener('change', (event) =&gt; {
-            errorDisplay.textContent = ''; // Сброс ошибок
-            const file = event.target.files[0];
-
-            if (file) {
-                // Проверяем расширение файла
-                if (!file.name.endsWith('.bin')) {
-                    errorDisplay.textContent = '❌ Выберите файл прошивки с расширением .bin.';
-                    installButton.style.display = 'none';
-                    fileNameDisplay.textContent = 'Файл .bin не выбран';
-                    return;
-                }
-
-                // Обновляем отображение
-                fileNameDisplay.textContent = `Выбран: ${file.name} (Размер: ${(file.size / 1024 / 1024).toFixed(2)} МБ)`;
-
-                // 1. Создаем Blob URL для локального файла
-                const firmwareBlobUrl = URL.createObjectURL(file);
-
-                // 2. Создаем манифест для локального файла
-                const manifest = JSON.parse(JSON.stringify(MANIFEST_TEMPLATE));
-                manifest.version = 'local';
-
-                // Устанавливаем параметры прошивки для локального файла
-                manifest.builds[0].parts[0].path = firmwareBlobUrl; 
-                manifest.builds[0].parts[0].offset = LOCAL_FIRMWARE_OFFSET;
-
-                const manifestJson = JSON.stringify(manifest);
-                const manifestBlob = new Blob([manifestJson], { type: "application/json" });
-                const manifestBlobUrl = URL.createObjectURL(manifestBlob);
-
-                // 3. Обновляем кнопку и показываем ее
-                installButton.setAttribute('manifest', manifestBlobUrl);
-                installButton.style.display = 'block';
-
-            } else {
-                fileNameDisplay.textContent = 'Файл .bin не выбран';
-                installButton.style.display = 'none';
-            }
-        });
-    }
-
-    // --- ГЛАВНЫЙ ИСПОЛНЯЕМЫЙ БЛОК (без изменений) ---
-
-    async function loadAndCreateButtons() {
-        const container = document.getElementById('install-buttons-container');
-        const loader = document.getElementById('loader');
-        const infoParagraph = document.getElementById('info-message');
-
-        loader.style.display = 'block';
-        infoParagraph.textContent = 'Идет загрузка данных о релизах с GitHub...';
-
-        try {
-            const url = `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/releases`;
-            const response = await fetch(url, { headers: { 'Accept': 'application/vnd.github.v3+json' } });
-
-            if (!response.ok) {
-                throw new Error(`GitHub API Error: ${response.status} ${response.statusText}`);
-            }
-
-            const releases = await response.json();
-            let releaseVariants = {};
-
-            for (const release of releases) {
-                for (const variant of CHIP_VARIANTS) {
-                    const patternKey = variant.pattern;
-
-                    if (releaseVariants[patternKey] &amp;&amp; releaseVariants[patternKey].isStable &amp;&amp; !release.prerelease) {
-                        continue;
-                    }
-
-                    const firmwareAsset = release.assets.find(a =&gt; 
-                        a.name.endsWith(FIRMWARE_BASE_SUFFIX) &amp;&amp; a.name.includes(patternKey)
-                    );
-
-                    if (firmwareAsset) {
-                        const releaseData = {
-                            version: release.tag_name,
-                            firmwareDownloadUrl: firmwareAsset.browser_download_url,
-                            variantName: variant.name,
-                            isStable: !release.prerelease
-                        };
-
-                        if (releaseData.isStable || !releaseVariants[patternKey]) {
-                            releaseVariants[patternKey] = releaseData;
-                        }
-                    }
-                }
-            }
-
-            container.innerHTML = '';
-            let foundAny = false;
-
-            const buttonsData = Object.values(releaseVariants).sort((a, b) =&gt; {
-                if (a.isStable &amp;&amp; !b.isStable) return -1;
-                if (!a.isStable &amp;&amp; b.isStable) return 1;
-                return 0;
-            });
-
-            for (const data of buttonsData) {
-                foundAny = true;
-                const prefix = data.isStable ? '🚀' : '🧪';
-                const releaseType = data.isStable ? 'Стабильная' : 'Тестовая';
-                const buttonText = `${prefix} Установить (${data.variantName}, ${releaseType}: ${data.version})`;
-
-                const manifestUrl = createManifestBlobUrl(data.version, data.firmwareDownloadUrl);
-                createInstallButton(buttonText, manifestUrl, container, !data.isStable);
-            }
-
-            if (!foundAny) {
-                infoParagraph.textContent = '❌ Не удалось найти файл прошивки для 8MB или 16MB чипов в последних релизах.';
-            } else {
-                infoParagraph.textContent = 'Выберите версию прошивки для установки:';
-            }
-
-        } catch (error) {
-            console.error("Ошибка при работе с GitHub API или создании кнопок:", error);
-            infoParagraph.textContent = `❌ Критическая ошибка: ${error.message}.`;
-            container.innerHTML = '';
-        } finally {
-            loader.style.display = 'none';
-
-            // *** ИНИЦИАЛИЗАЦИЯ ЛОКАЛЬНОЙ УСТАНОВКИ ***
-            setupLocalInstall();
-        }
-    }
-
-    document.addEventListener('DOMContentLoaded', loadAndCreateButtons);
-&lt;/script&gt;
-</code></pre></div>
+<h2 id="secure">Про варианты (Secure)</h2>
+<p>«Secure» в имени файла — это <strong>не</strong> аппаратная защита загрузки и <strong>не</strong> шифрование флеш-памяти.</p>
+<p>Это сборка с включённым входом в веб-интерфейс по логину и паролю. Заводские учётные данные —
+администратор <code>admin</code>/<code>admin</code> и гость <code>guest</code>/<code>guest</code>; их нужно сменить при первом запуске.</p>
+<p>Обычная сборка (без пометки Secure) авторизации не требует, поэтому её можно ставить только
+в сети, куда не имеют доступа посторонние.</p>
+<h2 id="-">Если что-то пошло не так</h2>
+<ul>
+<li><strong>Браузер не видит плату.</strong> Нужен Chrome, Edge или Яндекс.Браузер на компьютере;
+  с телефона установка из файла обычно не работает.</li>
+<li><strong>Установщик пишет про HTTPS.</strong> Браузерный способ требует защищённого соединения:
+  открывайте документацию по адресу <code>https://ssvc0059.github.io/...</code>.</li>
+<li><strong>Плата не определяется.</strong> Проверьте кабель (некоторые кабели только заряжают),
+  драйвер и то, что плата не занята другой программой.</li>
+<li><strong>После прошивки нет веб-интерфейса.</strong> Очистите кеш браузера — старая страница
+  может остаться от предыдущей версии прошивки.</li>
+</ul></div>
 
 
 
@@ -2837,7 +3474,7 @@
     
       
       
-      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.instant", "navigation.instant.prefetch", "navigation.tracking", "navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.expand", "navigation.top", "toc.follow", "content.code.copy"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.instant", "navigation.instant.prefetch", "navigation.tracking", "navigation.tabs", "navigation.tabs.sticky", "navigation.top", "toc.follow", "content.code.copy"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
     
     
       <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
