@@ -181,6 +181,30 @@ export function stepForIssue(issue: Pick<CalcIssue, 'field'>): CalculatorStepId 
 	return stepForField(issue.field);
 }
 
+/** Открытие пары: `ssvcSettings.<stage>[0]`. */
+const PAIR_OPENING_FIELD = /^ssvcSettings\.(heads|late_heads|hearts|tails)\[0\]$/;
+
+/**
+ * Куда вести пользователя по проблеме.
+ *
+ * Открытие пары — вычисляемое поле: ошибки `OPEN_EXCEEDS_LIMIT` и
+ * `OPEN_BELOW_RESOLUTION` адресованы `ssvcSettings.<stage>[0]`, но исправить
+ * их можно только периодом (шаг 2) или пропускной способностью клапана.
+ * Поэтому такие проблемы ведут на шаг «Оборудование» к полю периода, а не на
+ * шаг «Фракции» к read-only значению.
+ */
+export function issueNavigationTarget(issue: Pick<CalcIssue, 'field'>): {
+	step: CalculatorStepId;
+	field: string | undefined;
+} {
+	const field = issue.field;
+	const pair = field?.match(PAIR_OPENING_FIELD);
+	if (pair) {
+		return { step: 2, field: `ssvcSettings.${pair[1]}[1]` };
+	}
+	return { step: stepForIssue(issue), field };
+}
+
 /** Проблемы конкретного шага (при необходимости — только одного severity). */
 export function issuesForStep(
 	issues: readonly CalcIssue[],

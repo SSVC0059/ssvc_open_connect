@@ -200,7 +200,21 @@ function renderIssues(profile) {
 			const parts = [];
 			if (errors) parts.push(`ошибок: ${errors}`);
 			if (warnings) parts.push(`предупреждений: ${warnings}`);
-			summary.textContent = `Внимание — ${parts.join(', ')}`;
+			// Сводка — не только число: рядом ссылка на список на шаге «Проверка»,
+			// иначе по счётчику нельзя понять, что именно не так.
+			const link = document.createElement('a');
+			link.href = '#calc-issues';
+			link.className = 'calc-summary-link';
+			link.textContent = 'показать';
+			summary.textContent = `Внимание — ${parts.join(', ')} `;
+			summary.appendChild(link);
+			link.addEventListener('click', (event) => {
+				event.preventDefault();
+				showCalcStep(CALC_STEP_IDS.length - 1);
+				const first = document.querySelector('#calc-issues .calc-issue');
+				if (first) first.scrollIntoView({ block: 'nearest' });
+				document.getElementById('calc-issues')?.focus?.();
+			});
 		}
 		summary.classList.toggle('calc-summary-note--alert', errors > 0);
 	}
