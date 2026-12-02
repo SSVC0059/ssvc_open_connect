@@ -1604,7 +1604,20 @@ function renderIssues(profile) {
       const parts = [];
       if (errors) parts.push(`ошибок: ${errors}`);
       if (warnings) parts.push(`предупреждений: ${warnings}`);
-      summary.textContent = `Внимание — ${parts.join(", ")}`;
+      const link = document.createElement("a");
+      link.href = "#calc-issues";
+      link.className = "calc-summary-link";
+      link.textContent = "показать";
+      summary.textContent = `Внимание — ${parts.join(", ")} `;
+      summary.appendChild(link);
+      link.addEventListener("click", (event) => {
+        var _a2, _b;
+        event.preventDefault();
+        showCalcStep(CALC_STEP_IDS.length - 1);
+        const first = document.querySelector("#calc-issues .calc-issue");
+        if (first) first.scrollIntoView({ block: "nearest" });
+        (_b = (_a2 = document.getElementById("calc-issues")) == null ? void 0 : _a2.focus) == null ? void 0 : _b.call(_a2);
+      });
     }
     summary.classList.toggle("calc-summary-note--alert", errors > 0);
   }

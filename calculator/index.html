@@ -3270,11 +3270,12 @@
 <fieldset class="calc-fieldset">
 <legend>Периоды SSVC, с</legend>
 <div class="calc-fields">
-<div class="calc-field"><label for="calc-period-heads">Головы</label><input id="calc-period-heads" class="calc-input" data-path="ssvcSettings.heads.1" type="number" step="1" min="1" max="1000" inputmode="numeric"></div>
-<div class="calc-field"><label for="calc-period-late">Подголовники</label><input id="calc-period-late" class="calc-input" data-path="ssvcSettings.late_heads.1" type="number" step="1" min="1" max="1000" inputmode="numeric"></div>
-<div class="calc-field"><label for="calc-period-hearts">Тело</label><input id="calc-period-hearts" class="calc-input" data-path="ssvcSettings.hearts.1" type="number" step="1" min="1" max="1000" inputmode="numeric"></div>
-<div class="calc-field"><label for="calc-period-tails">Хвосты</label><input id="calc-period-tails" class="calc-input" data-path="ssvcSettings.tails.1" type="number" step="1" min="1" max="1000" inputmode="numeric"></div>
+<div class="calc-field"><label for="calc-period-heads">Головы</label><input id="calc-period-heads" class="calc-input" data-path="ssvcSettings.heads.1" type="number" step="1" min="1" max="999" inputmode="numeric"></div>
+<div class="calc-field"><label for="calc-period-late">Подголовники</label><input id="calc-period-late" class="calc-input" data-path="ssvcSettings.late_heads.1" type="number" step="1" min="1" max="999" inputmode="numeric"></div>
+<div class="calc-field"><label for="calc-period-hearts">Тело</label><input id="calc-period-hearts" class="calc-input" data-path="ssvcSettings.hearts.1" type="number" step="1" min="1" max="999" inputmode="numeric"></div>
+<div class="calc-field"><label for="calc-period-tails">Хвосты</label><input id="calc-period-tails" class="calc-input" data-path="ssvcSettings.tails.1" type="number" step="1" min="1" max="999" inputmode="numeric"></div>
 </div>
+<p class="calc-hint">Вводится только период. Открытие клапана программа рассчитывает из скорости отбора и пропускной способности — результат показан в таблице ниже. Короткий период — частые импульсы и грубее шаг расхода; длинный — точнее дозирование, но заметнее пульсация отбора.</p>
 </fieldset>
 <fieldset class="calc-fieldset">
 <legend>Давление и старт</legend>
@@ -3336,7 +3337,18 @@
 <div><dt>Скорость</dt><dd data-result="analytics.flows.late_heads"></dd></div>
 <div><dt>Время</dt><dd data-result="analytics.timers.late_heads"></dd></div>
 </dl>
-<p class="calc-hint">Авто: скорость = объём пара при текущей мощности ÷ (КПН + 1) — меньше мощность, медленнее отбор. Ориентир по литературе: 300–1000 мл/ч для колонн 1,5–2″ при 1,5–3 кВт; КПН 10–20 — медленная промывка насадки, 5–8 — ближе к скорости тела. Диаметр колонны модель не учитывает: он ограничивает мощность по захлёбу, а не отбор.</p>
+<p class="calc-hint">Авто: скорость = объём пара при текущей мощности ÷ (КПН + 1) — меньше мощность, медленнее отбор.</p>
+<details class="calc-reference">
+<summary>Ориентиры отбора по колоннам</summary>
+<table class="calc-reference-table">
+<thead><tr><th scope="col">Колонна</th><th scope="col">Мощность</th><th scope="col">Отбор</th></tr></thead>
+<tbody>
+<tr><th scope="row">1,5–2″</th><td>1,5–3 кВт</td><td>300–1000 мл/ч</td></tr>
+<tr><th scope="row">3″</th><td>4–6 кВт</td><td>700–2200 мл/ч</td></tr>
+</tbody>
+</table>
+<p class="calc-hint">КПН 10–20 — медленная промывка насадки, 5–8 — ближе к скорости тела. КПН — отношение, поэтому от диаметра не зависит: диаметр ограничивает мощность по захлёбу, а мощность задаёт мл/ч. Строка 3″ — оценка по площади сечения.</p>
+</details>
 </div>
 
 <div class="calc-fraction-panel" id="frac-panel-hearts" role="tabpanel" aria-labelledby="frac-tab-hearts" data-fraction-panel="hearts" hidden>

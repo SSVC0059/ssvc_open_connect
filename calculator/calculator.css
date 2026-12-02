@@ -245,6 +245,61 @@
 }
 
 /*
+ * Справочник ориентиров отбора: свёрнут, чтобы не растягивать блок «Авто»,
+ * раскрывается по клику. Таблица — узкая, только для чтения.
+ */
+.calc-reference {
+	font-size: 0.72rem;
+	line-height: 1.35;
+}
+
+.calc-reference summary {
+	min-height: 28px;
+	padding: 0.25rem 0;
+	color: var(--calc-text);
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.calc-reference summary:focus-visible {
+	outline: 2px solid var(--primary-500);
+	outline-offset: 2px;
+}
+
+.calc-reference-table {
+	width: 100%;
+	margin-top: 0.35rem;
+	border-collapse: collapse;
+	font-variant-numeric: tabular-nums;
+}
+
+.calc-reference-table th,
+.calc-reference-table td {
+	padding: 0.2rem 0.4rem;
+	border-bottom: 1px solid var(--calc-border);
+	text-align: left;
+	font-weight: 400;
+	white-space: nowrap;
+}
+
+.calc-reference-table thead th {
+	font-size: 0.66rem;
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: 0.02em;
+	opacity: 0.65;
+}
+
+.calc-reference-table tbody th {
+	font-weight: 600;
+}
+
+.calc-reference-table tr:last-child th,
+.calc-reference-table tr:last-child td {
+	border-bottom: 0;
+}
+
+/*
  * Предупреждение рядом с полями предекремента: текст и кнопка быстрого
  * исправления в одну строку. Повторяет поведение мастера профиля, где рядом
  * с полем есть кнопка «Поднять гистерезис до …».
@@ -605,6 +660,19 @@
 .calc-summary-note--alert {
 	color: var(--calc-error);
 	font-weight: 600;
+}
+
+/* Счётчик проблем в сводке — ссылка на список на шаге «Проверка»:
+   без неё число не объясняло, что именно не так. */
+.calc-summary-link {
+	color: inherit;
+	text-decoration: underline;
+	text-underline-offset: 2px;
+	white-space: nowrap;
+}
+
+.calc-summary-link:hover {
+	text-decoration-thickness: 2px;
 }
 
 /* --- Нижняя панель: как в мастере профиля ------------------------------ */
