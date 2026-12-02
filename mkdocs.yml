@@ -41,8 +41,6 @@ theme:
     - navigation.tracking
     - navigation.tabs
     - navigation.tabs.sticky
-    - navigation.sections
-    - navigation.expand
     - navigation.top
     - toc.follow
     - content.code.copy
@@ -50,37 +48,56 @@ theme:
 
 nav:
   - Главная: index.md
-  - "Подготовка":
-      - preparation/driver.md
-      - preparation/firmware.md
-      - preparation/flasher.md
-      - preparation/flasher_manual.md
-      - preparation/adafruit_webserial_esptool.md
-  - "Первый запуск":
-      - usage/get_started.md
+
+  - "Начало работы":
+      - "Драйвер USB-UART": preparation/driver.md
+      - "Какую прошивку выбрать": preparation/firmware.md
+      - "Установка через браузер": preparation/flasher.md
+      - "Установка из файла": preparation/flasher_manual.md
+      - "Ручная прошивка (WebSerial)": preparation/adafruit_webserial_esptool.md
+      - "Первое подключение": usage/get_started.md
+      - "Карта веб-интерфейса": usage/interface-map.md
       - "Профили ректификации": usage/profiles.md
-      - "Уведомления VK": usage/messengers/vk.md
-  - "Периферия":
-      - usage/interfaces/uart.md
-      - usage/interfaces/power.md
-      - usage/interfaces/ds18b20.md
-      - usage/interfaces/bmp581.md
-      - usage/interfaces/rgb_led.md
-      - hardware/ds3231-rtc.md
-  - "Калькулятор ректификации": calculator/index.md
-  - "Платы и готовые модули":
-      - "Модули ESP32-S3": preparation/controller.md
-      - "KC868-A6v3":
-          - "Описание (KinCony)": boards/kc868-a6/KC868-A6v3-KinCony.ru.md
-          - "Распиновка GPIO": boards/kc868-a6/GPIO_Pinout.md
-          - "I2C устройства": boards/kc868-a6/I2C_devices.md
-      - "Готовые модули":
-          - ready_made/connect.md
-          - ready_made/din_version.md
-          - ready_made/inside_version.md
-  - "FAQ": faq/faq.md
-  - "Глоссарий": glossary.md
-  - "Список изменений": info/changelog.md
+
+  - "Эксплуатация":
+      - "Телеметрия и управление": usage/telemetry.md
+      - "Настройки SSVC": usage/ssvc-settings.md
+      - "Пороги тревог и зоны": usage/thresholds.md
+      - "Журналы ректификаций": usage/logs.md
+      - "Диагностика и коды ошибок": usage/diagnostics.md
+      - "Обслуживание и обновление": usage/maintenance.md
+      - "Уведомления":
+          - "Telegram": usage/messengers/telegram.md
+          - "ВКонтакте": usage/messengers/vk.md
+
+  - "Оборудование":
+      - "Поддерживаемое оборудование": hardware/index.md
+      - "Платы":
+          - "Модули ESP32-S3": preparation/controller.md
+          - "KC868-A6v3":
+              - "Описание (KinCony)": boards/kc868-a6/KC868-A6v3-KinCony.ru.md
+              - "Распиновка GPIO": boards/kc868-a6/GPIO_Pinout.md
+              - "I2C устройства": boards/kc868-a6/I2C_devices.md
+          - "Готовые модули":
+              - "Подключение модуля": ready_made/connect.md
+              - "DIN-версия": ready_made/din_version.md
+              - "Внутренняя версия": ready_made/inside_version.md
+      - "Датчики и подключение":
+          - "UART к SSVC": usage/interfaces/uart.md
+          - "Питание": usage/interfaces/power.md
+          - "DS18B20 (температура)": usage/interfaces/ds18b20.md
+          - "BMP581 (давление)": usage/interfaces/bmp581.md
+          - "XKC-25 (уровень)": usage/interfaces/xkc25.md
+          - "RGB-светодиод": usage/interfaces/rgb_led.md
+          - "DS3231 (часы)": hardware/ds3231-rtc.md
+
+  - "Калькулятор": calculator/index.md
+
+  - "Справка":
+      - "Частые вопросы (FAQ)": faq/faq.md
+      - "Глоссарий": glossary.md
+      - "Список изменений": info/changelog.md
+
   - "MCP-сервер":
       - "Обзор": mcp/index.md
       - "Установка и обновление": mcp/install.md
@@ -88,15 +105,16 @@ nav:
       - "Настройка": mcp/configuration.md
       - "Инструменты": mcp/tools.md
       - "Диагностика": mcp/troubleshooting.md
-  - "Для разработчиков":
-      - develop/index.md
-      - develop/architecture-manifest.md
-      - develop/build.md
-      - develop/testing.md
-      - develop/validation.md
-      - develop/docs-previews.md
-      - develop/i2c_monitoring.md
-      - develop/reverse-proxy.md
+
+  - "Разработчикам":
+      - "Обзор раздела": develop/index.md
+      - "Архитектура и манифест": develop/architecture-manifest.md
+      - "Сборка прошивки": develop/build.md
+      - "Тестирование": develop/testing.md
+      - "Проверка расчёта": develop/validation.md
+      - "Превью документации": develop/docs-previews.md
+      - "Мониторинг I2C": develop/i2c_monitoring.md
+      - "Обратный прокси": develop/reverse-proxy.md
       - "REST API":
           - develop/api/index.md
           - develop/api/settings.md

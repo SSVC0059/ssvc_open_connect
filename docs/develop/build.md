@@ -6,11 +6,15 @@
 pio run
 ```
 
-Сборка по всем целям (8m, 8m-secure, 16m, 16m-secure):
+Сборка по всем целям (8m, 8m-secure, 16m, 16m-secure, kincony-kc868-a6, kincony-kc868-a6-secure):
 
 ```bash
-pio run -e esp32-s3-devkitc-1-8m -e esp32-s3-devkitc-1-8m-secure -e esp32-s3-devkitc-1-16m -e esp32-s3-devkitc-1-16m-secure
+pio run -e esp32-s3-devkitc-1-8m -e esp32-s3-devkitc-1-8m-secure \
+       -e esp32-s3-devkitc-1-16m -e esp32-s3-devkitc-1-16m-secure \
+       -e kincony-kc868-a6 -e kincony-kc868-a6-secure
 ```
+
+`pio run` без `-e` собирает только среду из `default_envs` (`esp32-s3-devkitc-1-16m`).
 
 ## CORS: когда включать
 
@@ -156,10 +160,10 @@ flowchart TD
 | lint | всегда | PlatformIO check (continue-on-error) |
 | frontend-checks | всегда | npm build, тесты Vitest |
 | native-tests | всегда | `pio test -e native` |
-| build | после frontend, native | Сборка по 4 окружениям (matrix) |
+| build | после frontend, native | Сборка по 6 окружениям (matrix): 4 devkit + 2 kincony |
 | create-release | при теге `v*` | Создание релиза, загрузка bin/zip |
 | release-elf-files | при теге `v*` | Добавление elf-files.zip в релиз |
-| update-docs-firmware | при теге `v*` | Обновление docs/firmware и push в main |
+| update-docs-firmware | при теге `v*` | Обновление docs/firmware: PR в очередь слияния, при запрете — прямой push в main |
 
 ### update-docs-firmware (сборочная линия)
 
@@ -168,7 +172,15 @@ flowchart TD
 1. Checkout `main`
 2. Скачивание артефактов сборки в `all-artifacts/` (структура: `all-artifacts/firmware-esp32-s3-devkitc-1-8m/`, …)
 3. Запуск: `python scripts/docs/update_firmware_docs.py all-artifacts 0-2-6-1`
-4. Коммит и push `docs/firmware/`
+4. Коммит в ветку `bot/docs-firmware-<тег>-run-<id>` и попытка открыть PR в `main`
+5. Если PR создать нельзя (организация запрещает Actions создавать PR) — шаг предупреждает и публикует ветку напрямую в `main`; иначе PR уходит в очередь слияния с авто-слиянием
+
+!!! note "Почему два пути"
+    В организации SSVC0059 политика запрещает GitHub Actions создавать pull request.
+    Без запасного пути job падал на шаге `gh pr create`, хотя прошивка уже
+    опубликована в релизе; `docs/firmware/` при этом не обновлялся. Прямой push
+    правилами `main` не запрещён (там только `deletion`, `non_fast_forward` и
+    `merge_queue`), поэтому он и выбран запасным вариантом.
 
 Скрипт ищет `*_webflash.bin` в `all-artifacts/` (включая подпапки), копирует в `docs/firmware/`, создаёт JSON-манифесты и `manifest_index.json`.
 
@@ -179,3 +191,50 @@ flowchart TD
 
 - При теге `v0.2.6.1` → версия `0-2-6-1`
 - При PR → версия `pr-{sha8}`
+
+---
+
+## Локальный предпросмотр документации
+
+Запускайте через скрипт:
+
+```powershell
+.\scripts\docs\docs_serve.ps1          # Windows
+```
+
+```bash
+./scripts/docs/docs_serve.sh           # Linux, macOS, Git Bash
+./scripts/docs/docs_serve.sh 8010      # другой порт
+```
+
+Адрес по умолчанию — `http://127.0.0.1:8000/ssvc_open_connect/`. Страница
+пересобирается и перезагружается сама при сохранении файла в `docs/` или правке
+`mkdocs.yml`.
+
+### Почему скрипт, а не просто `mkdocs serve`
+
+В Click 8.3 изменился разбор опций с одинаковым именем, и это ломает живое
+обновление MkDocs. В `mkdocs` 1.6 у `--livereload` и `--no-livereload` одно
+внутреннее имя `livereload`, и теперь по умолчанию побеждает значение второй
+опции — `False`. Слежение за файлами молча выключается: сервер отвечает, но
+правки не подхватывает.
+
+Скрипт передаёт `--livereload` явно — на любой версии Click это даёт верное
+значение. Откатывать Click не нужно.
+
+Если запускаете вручную, добавляйте флаг:
+
+```bash
+mkdocs serve --livereload
+```
+
+### Как проверить, что слежение включено
+
+В выводе должна быть строка:
+
+```
+INFO -  [12:27:18] Watching paths for changes: 'docs', 'mkdocs.yml'
+```
+
+**Нет этой строки — значит выключено.** Строка `Serving on …` сама по себе
+ничего не доказывает: сервер поднимается и без слежения.

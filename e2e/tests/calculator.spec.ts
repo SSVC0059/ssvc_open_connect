@@ -37,9 +37,13 @@ test.describe('Калькулятор в собранной документац
 		await expect(root.locator('[data-path="volumeL"]')).toHaveValue('18');
 		await expect(root.locator('[data-path="strengthVol"]')).toHaveValue('40');
 
-		const totalAS = page.locator('[data-result="analytics.totalAS"]');
+		// Один и тот же АС показывается в трёх местах (сырьё, проверка, сводка),
+		// поэтому берём первый и проверяем, что значения согласованы.
+		const totalAS = root.locator('[data-result="analytics.totalAS"]').first();
 		await expect(totalAS).not.toHaveText('', { timeout: 15_000 });
 		await expect(totalAS).toContainText('7200');
+		const allValues = await root.locator('[data-result="analytics.totalAS"]').allTextContents();
+		expect(new Set(allValues.map((v) => v.trim())).size).toBe(1);
 	});
 
 	test('изменение объёма пересчитывает общий АС', async ({ page }) => {
@@ -48,7 +52,9 @@ test.describe('Калькулятор в собранной документац
 		await waitForCalculator(page);
 
 		await page.locator('#app [data-path="volumeL"]').fill('25');
-		await expect(page.locator('[data-result="analytics.totalAS"]')).toContainText('10000', {
+		await expect(
+			page.locator('#app [data-result="analytics.totalAS"]').first()
+		).toContainText('10000', {
 			timeout: 10_000
 		});
 	});
@@ -61,9 +67,9 @@ test.describe('Калькулятор в собранной документац
 		await expect(page).toHaveURL(/calculator/i, { timeout: 15_000 });
 		await waitForCalculator(page);
 
-		await expect(page.locator('[data-result="analytics.totalAS"]')).not.toHaveText('', {
+		await expect(page.locator('#app [data-result="analytics.totalAS"]').first()).not.toHaveText('', {
 			timeout: 15_000
 		});
-		await expect(page.locator('[data-result="analytics.totalAS"]')).toContainText('7200');
+		await expect(page.locator('#app [data-result="analytics.totalAS"]').first()).toContainText('7200');
 	});
 });

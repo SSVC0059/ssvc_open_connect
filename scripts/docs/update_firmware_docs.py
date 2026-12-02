@@ -29,13 +29,20 @@ VARIANT_LABELS = {
     "8m": "8MB Flash",
     "16m-secure": "16MB Flash (Secure)",
     "8m-secure": "8MB Flash (Secure)",
+    "kincony-kc868-a6": "KC868-A6 (16MB Flash)",
+    "kincony-kc868-a6-secure": "KC868-A6 (16MB Flash, Secure)",
 }
+
+# Порядок вариантов в именах файлов: длинные префиксы раньше коротких.
+VARIANT_PATTERNS = ["16m_", "8m_", "16m-secure_", "8m-secure_", "kincony-kc868-a6_", "kincony-kc868-a6-secure_"]
 
 FIRMWARE_ENVS = [
     "esp32-s3-devkitc-1-8m",
     "esp32-s3-devkitc-1-8m-secure",
     "esp32-s3-devkitc-1-16m",
     "esp32-s3-devkitc-1-16m-secure",
+    "kincony-kc868-a6",
+    "kincony-kc868-a6-secure",
 ]
 
 MANIFEST_TEMPLATE = {
@@ -76,7 +83,7 @@ def download_from_github() -> list[tuple[Path, str]]:
     with urllib.request.urlopen(req) as r:
         releases = json.loads(r.read().decode())
 
-    FIRMWARE_PATTERNS = ["16m_", "8m_", "16m-secure_", "8m-secure_"]
+    FIRMWARE_PATTERNS = VARIANT_PATTERNS
 
     def get_webflash_assets(release):
         return [
@@ -156,11 +163,13 @@ def parse_manifest_filename(name: str) -> dict | None:
     """Парсит имя файла SSVC-Open-Connect_esp32-s3-devkitc-1-16m_0-2-5-2_webflash.json"""
     if not name.endswith("_webflash.json"):
         return None
-    m = re.search(r"-(16m|8m)(?:-secure)?_(\d+(?:-\d+)*)_webflash\.json$", name)
+    m = re.search(
+        r"[-_](16m|8m|kincony-kc868-a6)(-secure)?_(\d+(?:-\d+)*)_webflash\.json$", name
+    )
     if not m:
         return None
-    variant = m.group(1) + ("-secure" if "-secure" in name else "")
-    version_dash = m.group(2)
+    variant = m.group(1) + (m.group(2) or "")
+    version_dash = m.group(3)
     version = version_dash.replace("-", ".")
     return {
         "variant": variant,
@@ -188,14 +197,17 @@ def generate_manifest_index() -> int:
         return 1
 
     def sort_key(v):
-        url = v["manifestUrl"]
-        if "16m-secure" in url:
-            return (1, v["label"])
-        if "16m" in url:
-            return (0, v["label"])
-        if "8m-secure" in url:
-            return (3, v["label"])
-        return (2, v["label"])
+        """Порядок кнопок на странице флешера: devkit 16m, 16m-secure, 8m, 8m-secure, KC868, KC868-secure."""
+        variant = v.get("variant", "")
+        order = {
+            "16m": 0,
+            "16m-secure": 1,
+            "8m": 2,
+            "8m-secure": 3,
+            "kincony-kc868-a6": 4,
+            "kincony-kc868-a6-secure": 5,
+        }
+        return (order.get(variant, 9), v["label"])
 
     def make_entry(m):
         return {"manifestUrl": m["manifestUrl"], "label": m["label"], "version": m["version"]}
@@ -308,7 +320,7 @@ def main():
             return 1
 
         bin_files = []
-        for variant in ["16m_", "8m_", "16m-secure_", "8m-secure_"]:
+        for variant in VARIANT_PATTERNS:
             pattern = f"*{variant}*_webflash.bin"
             bin_files.extend(artifacts_dir.rglob(pattern))
 

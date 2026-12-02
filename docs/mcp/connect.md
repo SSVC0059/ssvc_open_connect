@@ -4,7 +4,8 @@
 
 - **Streamable HTTP** — для удалённого доступа и контейнера: `POST /mcp`, `Authorization: Bearer ...`;
 - **stdio** — для клиентов, которые сами запускают процесс (DSH, Claude Desktop, IDE):
-  `node dist/index.js --stdio`, без порта и токена, лог уходит в stderr.
+  `node dist/index.js --stdio` (или переменная `SSVC_MCP_TRANSPORT=stdio`), без порта и токена,
+  лог уходит в stderr.
 
 ## Streamable HTTP
 
@@ -139,5 +140,6 @@ curl -sS -X POST http://127.0.0.1:8080/mcp \
 - **400 на `GET /mcp` или `DELETE /mcp`** — нет сессии: сначала `initialize`, затем передавайте
   `Mcp-Session-Id` в каждом запросе.
 - **404 на `POST /mcp`** — сессия неизвестна или истекла по `SSVC_MCP_IDLE_MS`; начните с `initialize`.
-- **Соединение рвётся на большом ответе** — клиент или прокси режет тело; сервер всегда отправляет
-  `Content-Length`, проверьте лимиты прокси.
+- **Соединение рвётся на большом ответе** — клиент или прокси режет тело. Ответы на `POST /mcp`
+  приходят с `Content-Length`, а поток уведомлений `GET /mcp` — это SSE без него. Проверьте лимиты
+  прокси и выключите `proxy_buffering`.

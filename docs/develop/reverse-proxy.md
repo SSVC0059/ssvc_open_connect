@@ -94,8 +94,45 @@ MCP-клиенты ходят к серверу по HTTP (`/mcp`, Streamable HT
 не только локально, его тоже публикуют через TLS — отдельным `server`-блоком
 (nginx) или сайтом (Caddy), с `client_max_body_size` под размер ответов и с
 заголовком `Authorization: Bearer <SSVC_MCP_TOKEN>`, который проверяет сам MCP-сервер.
-Токен устройства (`SSVC_DEVICE_PASSWORD`) при этом остаётся только в `.env` MCP-сервера
+Пароль контроллера (`SSVC_PASSWORD`) при этом остаётся только в `.env` MCP-сервера
 и через прокси наружу не выходит.
+
+Пример nginx для MCP-сервера, запущенного на этом же хосте на порту 8080:
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name mcp.example.lan;
+
+    ssl_certificate     /etc/ssl/certs/mcp.crt;
+    ssl_certificate_key /etc/ssl/private/mcp.key;
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        # Streamable HTTP держит поток открытым: буферизация ломает SSE-ответы.
+        proxy_buffering off;
+        proxy_read_timeout 3600s;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+```
+
+Caddy справляется без явного `proxy_buffering`:
+
+```caddy
+mcp.example.lan {
+    reverse_proxy 127.0.0.1:8080
+}
+```
+
+!!! warning "Список Host"
+    Запрос от прокси приходит с `Host: mcp.example.lan`. Это имя нужно добавить
+    в `SSVC_MCP_ALLOWED_HOSTS` MCP-сервера, иначе он отклонит запрос при проверке
+    заголовка `Host` (защита от DNS-rebinding).
 
 ## Что проверить после настройки
 

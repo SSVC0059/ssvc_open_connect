@@ -53,8 +53,8 @@
 
 | Элемент | Что показывает | Обновляется |
 | :--- | :--- | :--- |
-| Колонна | вертикальный градиент по температуре | `telemetry.common.tp1`, `telemetry.tp2` |
-| Куб | температура + давление | `telemetry.common.tp2`, `telemetry.common.mmhg` |
+| Колонна | вертикальный градиент по температуре | `telemetry.common.tp1`, `telemetry.common.tp2` |
+| Куб | температура + разрежение | `telemetry.common.tp2`, `telemetry.common.relative_pressure` |
 | Дефлегматор / трубка связи с атмосферой | температура | зона `act` из `/rest/sensor` |
 | Входящая / исходящая вода | две температуры | зоны `inlet_water`, `outlet_water` |
 | Три приёмных ёмкости | заполнено / пусто (XKC-25) | зоны `receiver_tank_1…3`, `type: 'level'` |

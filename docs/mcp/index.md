@@ -69,8 +69,8 @@ MCP-клиент  ──HTTP(/mcp)──▶  MCP-сервер  ──HTTP(:80)�
 - по умолчанию разрешены только частные сети (`SSVC_MCP_ALLOWED_CIDRS=private`) и локальные `Host`;
 - разрушительные операции (удаление, перезагрузка) **выключены** и требуют
   `SSVC_ALLOW_DESTRUCTIVE=1`, подтверждения `confirm:true` и причины `reason`;
-- встроенного TLS нет: наружу — только через reverse-proxy с сертификатом
-  (см. [Настройка](configuration.md) и [reverse-proxy](../develop/reverse-proxy.md)).
+- встроенный TLS есть, но по умолчанию выключен: наружу — только через reverse-proxy
+  с сертификатом (см. [Настройка](configuration.md) и [reverse-proxy](../develop/reverse-proxy.md)).
 
 ## Ограничения
 
