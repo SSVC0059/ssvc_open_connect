@@ -157,7 +157,7 @@ export async function getXkc25VerifyStatus(
 // ---------------------------------------------------------------------------
 
 export interface Xkc25CalibrationRequest {
-  /** Слот датчика: целое 0..3 (локальная проверка до сети). */
+  /** Слот датчика: целое 0..2 (локальная проверка до сети); в прошивке ровно три слота. */
   index: number;
   step: Xkc25Step;
   /** Общий бюджет ожидания результата `verify_return`, 1000..15000 мс. */
@@ -186,16 +186,16 @@ export function normalizeCalibrationArgs(
   args: Record<string, unknown>,
 ): Xkc25CalibrationRequest {
   const rawIndex = args.index;
-  if (typeof rawIndex !== 'number' || !Number.isInteger(rawIndex) || rawIndex < 0 || rawIndex > 3) {
-    throw new OcError('validation_failed', 'Номер датчика index должен быть целым числом 0..3', {
+  if (typeof rawIndex !== 'number' || !Number.isInteger(rawIndex) || rawIndex < 0 || rawIndex > 2) {
+    throw new OcError('validation_failed', 'Номер датчика index должен быть целым числом 0..2', {
       hint:
-        'Возьмите index из oc_get_xkc25_status: это 0-based слот конфигурации. Запрос к ' +
+        'Возьмите index из oc_get_xkc25_status: это 0-based слот конфигурации, всего их три. Запрос к ' +
         'контроллеру не отправлялся.',
       details: {
         field: 'index',
         reason: 'invalid_index',
         value: describeValue(rawIndex),
-        allowed: '0..3',
+        allowed: '0..2',
       },
     });
   }
@@ -596,7 +596,7 @@ function calibrationHttpError(
   if (response.status === 400) {
     return new OcError('validation_failed', 'Контроллер отклонил параметры калибровки', {
       hint:
-        'Проверьте index (0..3) и step. Локальная проверка уже пропустила значения, поэтому ' +
+        'Проверьте index (0..2) и step. Локальная проверка уже пропустила значения, поэтому ' +
         'вероятно расхождение с версией прошивки: посмотрите details.body.',
       details: {
         status: response.status,

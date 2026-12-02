@@ -124,7 +124,7 @@ test('подголовники «Авто»: скорость зависит о�
   close(mid, 763, 2, 'авто подголовников при 2.5 кВт');
   close(high / mid, 2, 0.02, 'удвоение мощности удваивает отбор');
 
-  // Клапан 3 не участвует: при том же мощности и другом клапане отбор тот же.
+  // Клапан 3 не участвует: при той же мощности и другом клапане отбор тот же.
   const narrow = createDefaultProfile();
   narrow.late_heads.enabled = true;
   narrow.late_heads.targetFlowMlh = 0;
@@ -925,7 +925,8 @@ test('Task 4/C1: матрица volume×power×bw×period×heads_final×decremen
   const bandwidths = [0, 7000, 20000];
   const periods = [1, 120, 1000];
   const headsFinals = [0, 30, 120];
-  const decrements = [0, 10, 100];
+  // Контракт SSVC: декремент 0…100 включительно, ошибочное значение — 101.
+  const decrements = [0, 10, 101];
   let total = 0;
   let feasibleCount = 0;
   const coveredCodes = new Set();
@@ -1085,19 +1086,17 @@ test('Task 4/C3: release_timer=600 без release_speed не добавляет 
   assert.ok(warning.message.includes('600'), warning.message);
 });
 
-test('Task 4/C3: decrement=100 — error, а не 0-секундный этап', () => {
+test('Task 4/C3: decrement=100 допустим (контракт SSVC), 101 — ошибка', () => {
   const profile = createDefaultProfile();
   profile.ssvcSettings.formula = 1;
   profile.ssvcSettings.decrement = 100;
 
   const result = model.calculateProcess(profile);
 
-  assert.equal(result.analytics.feasible, false);
-  const issue = issueByCode(result, 'DECREMENT_RANGE');
-  assert.ok(issue, `нет DECREMENT_RANGE: ${JSON.stringify(result.analytics.issues)}`);
-  assert.equal(issue.severity, 'error');
-  assert.equal(issue.field, 'ssvcSettings.decrement');
-  // До исправления log(1−1) = −Infinity давал 0-секундный этап при 5400 мл тела.
+  // Контракт SSVC: 0…100 включительно. 100 % — предельное, но допустимое значение;
+  // на план оно не влияет, поэтому результат должен остаться корректным.
+  assert.equal(result.analytics.feasible, true, JSON.stringify(result.analytics.issues));
+  assert.ok(!issueByCode(result, 'DECREMENT_RANGE'));
   assert.ok(result.analytics.fractions.heartsMl > 0);
   assert.ok(result.analytics.timers.hearts > 0, 'этап тела не должен стать 0-секундным');
   assert.ok(!/Infinity|NaN/.test(JSON.stringify(result)));
@@ -2153,48 +2152,55 @@ test('main: «Авто 92+» — полная скорость до первог
   )).includes('FORMULA_AUTO_MODE'));
 });
 
-test('main: «Авто 92+» без работающего предекремента не активен (постоянная скорость)', () => {
-  const inactive = model.calculateProcess(
+test('main: «Авто 92+» без предекремента работает, но без упреждения', () => {
+  // SmartModule не требует предекремента для «Авто 92+»: условие одно — ТД1
+  // подошла к гистерезису. Без предекремента нет только упреждения: скорость
+  // снижается линейно от начала формулы, без полки до первой ступеньки.
+  const noPredec = model.calculateProcess(
     formulaProfile({ formula: 2, predec: 0, hyst: 0.25, firstPredecTd2: 96, finishTemp: 97 }),
   );
-  const a = inactive.analytics;
+  const a = noPredec.analytics;
 
   assert.equal(a.feasible, true, JSON.stringify(a.issues));
-  // Режим не активируется — значит и снижения нет: скорость постоянна.
-  assert.equal(a.flows.hearts_final, a.flows.hearts);
-  assert.equal(a.flows.hearts_avg, a.flows.hearts);
+  // Снижение есть: конечная скорость ниже начальной.
+  assert.ok(a.flows.hearts_final < a.flows.hearts, 'скорость должна снижаться');
+  // Ступеньки «на предекременте» нет — обещать её нельзя.
   assert.deepEqual(a.formula, {
     start: 92,
     end: 99,
     firstPredec: null,
     initialDropPct: 0,
-    avgFactor: 1,
+    avgFactor: a.formula.avgFactor,
     assumption: 'linear',
   });
-  close(a.timers.hearts, (a.fractions.heartsMl / a.flows.hearts) * 3600, 2, 'таймер без снижения');
-  // Раньше режим 2 молча считался как 1 — теперь поведение различается.
-  const asOne = model.calculateProcess(
-    formulaProfile({ startTemp: 92, finishTemp: 97 }),
-  );
-  assert.notDeepEqual(a.flows, asOne.analytics.flows);
 
-  const warning = issueByCode(inactive, 'FORMULA_AUTO_MODE');
+  const warning = issueByCode(noPredec, 'FORMULA_AUTO_MODE');
   assert.ok(warning, `нет FORMULA_AUTO_MODE: ${JSON.stringify(a.issues)}`);
   assert.equal(warning.severity, 'warning');
   assert.equal(warning.field, 'ssvcSettings.formula');
-  assert.ok(warning.message.includes('предекремент'), warning.message);
+  // Формулировка — про отсутствие упреждения, а не про нерабочий режим.
+  assert.ok(!/не активируется/.test(warning.message), warning.message);
+  assert.ok(/упрежден/.test(warning.message), warning.message);
 
-  // Предекремент 0,13 °C при гистерезисе 0,06 °C firmware тоже отключит.
+  // Без предекремента «Авто 92+» ведёт себя как обычная формула от 92 °C.
+  const asOne = model.calculateProcess(
+    formulaProfile({ startTemp: 92, finishTemp: 97 }),
+  );
+  assert.deepEqual(a.flows, asOne.analytics.flows);
+  assert.equal(a.timers.hearts, asOne.analytics.timers.hearts);
+
+  // Предекремент 0,07 °C при гистерезисе 0,06 °C не сработает — тоже без упреждения.
   const tooSmall = model.calculateProcess(
     formulaProfile({ formula: 2, predec: 7, hyst: 0.06, finishTemp: 97 }),
   );
-  assert.ok(issueByCode(tooSmall, 'FORMULA_AUTO_MODE'), 'малый гистерезис должен отключать режим');
-  // А при 0,12 °C предекремент 0,07 °C уже работает — режим активен.
+  assert.ok(issueByCode(tooSmall, 'FORMULA_AUTO_MODE'), 'малый гистерезис — без упреждения');
+  // А при 0,12 °C предекремент работает: появляется полка до первой ступеньки.
   const works = model.calculateProcess(
     formulaProfile({ formula: 2, predec: 7, hyst: 0.12, firstPredecTd2: 93, finishTemp: 97 }),
   );
   assert.ok(!issueCodes(works).includes('FORMULA_AUTO_MODE'));
   assert.ok(works.analytics.flows.hearts_final < works.analytics.flows.hearts);
+  assert.ok(works.analytics.formula.firstPredec !== null, 'при работающем предекременте ступенька есть');
 });
 
 test('main: firstPredecTd2 клампится к [formula_start, 99]', () => {

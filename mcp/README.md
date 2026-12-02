@@ -270,9 +270,9 @@ curl http://127.0.0.1:8080/healthz
 
 ```bash
 cd ..   # корень репозитория: контексту нужен packages/rectification
-docker build -f mcp/Dockerfile -t ssvc-openconnect-mcp:0.1.0 .
+docker build -f mcp/Dockerfile -t ssvc-openconnect-mcp:1.0.0 .
 docker run --rm -p 127.0.0.1:8080:8080 --env-file mcp/.env \
-  -e SSVC_MCP_BIND=0.0.0.0 -v "${PWD}/mcp/logs:/app/logs" ssvc-openconnect-mcp:0.1.0
+  -e SSVC_MCP_BIND=0.0.0.0 -v "${PWD}/mcp/logs:/app/logs" ssvc-openconnect-mcp:1.0.0
 ```
 
 **TLS.** Встроенного TLS по умолчанию нет (в контейнере — тем более). Наружу сервис

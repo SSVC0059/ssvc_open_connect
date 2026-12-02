@@ -56,14 +56,16 @@ describe('ProcessProtectionPanel (Защита от стопа)', () => {
 		expect(mockOnSave).toHaveBeenCalledWith('hyst', 0.18);
 	});
 
-	it('для «Авто 92+» без предекремента предупреждает и предлагает включить 0,07', async () => {
+	it('для «Авто 92+» без предекремента предупреждает об отсутствии упреждения', async () => {
 		const settings = createMockSsvcSettings({ formula: 2, predec: 0 });
 		render(ProcessProtectionPanel, {
 			props: { settings, onSave: mockOnSave, tp1Target: 78.4 }
 		});
 
+		// Режим работает и без предекремента (SmartModule его не требует):
+		// предупреждение про отсутствие упреждения, а не про нерабочий режим.
 		expect(
-			screen.getByText(/Авто 92\+ не сработает без предекремента/)
+			screen.getByText(/Авто 92\+ без предекремента.*не снижается заранее/s)
 		).toBeInTheDocument();
 
 		const button = screen.getByRole('button', { name: 'Включить предекремент 0,07' });

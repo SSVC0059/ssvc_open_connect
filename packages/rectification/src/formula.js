@@ -119,9 +119,12 @@ export function formulaSpeedFactor(td2, mode, formulaStart, firstPredecTd2, pred
     if (mode !== 1 && mode !== 2) {
         return 1;
     }
-    // «Авто 92+» включается только после реально сработавшего предекремента:
-    // без него контроллер не снижает скорость, значит и моделировать нечего.
-    if (mode === 2 && !predecWorks) {
+    // «Авто 92+» без предекремента работает, но без упреждения: снижение
+    // начинается в момент срабатывания защиты, а не заранее. SmartModule не
+    // требует предекремента для этого режима — условие одно: ТД1 подошла к
+    // гистерезису. Поэтому полку до первого предекремента держим только когда
+    // предекремент реально срабатывает; иначе снижение идёт от начала формулы.
+    if (mode === 2 && !predecWorks && formulaStart >= FORMULA_END_TEMP) {
         return 1;
     }
     // Старт на конце кривой (≥99 °C) линейная оценка не описывает.
@@ -129,7 +132,9 @@ export function formulaSpeedFactor(td2, mode, formulaStart, firstPredecTd2, pred
         return 1;
     }
 
-    const holdUntil = mode === 2 ? Math.max(formulaStart, firstPredecTd2) : formulaStart;
+    const holdUntil = mode === 2 && predecWorks
+        ? Math.max(formulaStart, firstPredecTd2)
+        : formulaStart;
     if (td2 <= holdUntil) {
         return 1;
     }
@@ -187,7 +192,9 @@ export function simulateHearts({
 
     const steps = 240;
     const stepMl = plannedMl / steps;
-    const holdUntil = formulaMode === 2
+    // Полка «до первого предекремента» есть только если предекремент сработает.
+    // Без него снижение идёт от начала формулы, как в обычном режиме 1.
+    const holdUntil = formulaMode === 2 && predecWorks
         ? Math.max(formulaStart, firstPredecTd2)
         : formulaStart;
     let totalASml = startTotalASml;
@@ -206,8 +213,9 @@ export function simulateHearts({
             : 0;
         const td2 = calculateBoilingTemp(strength);
         // Ступенька «Авто 92+» начинается строго выше holdUntil; ровно на нём
-        // множитель ещё равен 1 (полка).
-        if (formulaMode === 2 && td2 > holdUntil) {
+        // множитель ещё равен 1 (полка). Без предекремента ступеньки нет:
+        // снижение идёт с начала формулы, как в режиме 1.
+        if (formulaMode === 2 && predecWorks && td2 > holdUntil) {
             holdReached = true;
         }
         const factor = formulaSpeedFactor(
@@ -264,12 +272,16 @@ export function buildFormulaAnalytics({
         return undefined;
     }
 
-    // Ступенька «Авто 92+» существует только при работающем предекременте:
-    // без него режим не активируется, и обещать снижение нельзя.
+    // «Авто 92+» без предекремента работает, но ступеньки не даёт: скорость
+    // снижается линейно от начала формулы, как в режиме 1. Ступеньку (и
+    // обещание снижения «на предекременте») показываем только когда
+    // предекремент реально срабатывает.
     const active = mode === 1 || (mode === 2 && predecWorks);
     // Ступенька реальна, только если тело дошло до неё, а не остановилось раньше.
     const stepActual = mode === 2 && active && holdReached === true;
-    const holdUntil = mode === 2 ? Math.max(formulaStart, firstPredecTd2) : formulaStart;
+    const holdUntil = mode === 2 && predecWorks
+        ? Math.max(formulaStart, firstPredecTd2)
+        : formulaStart;
     // Фактор сразу после события: при первом предекременте 99 °C он равен нулю,
     // то есть снижение 100 %, а не 0 %.
     let initialDropPct = 0;
