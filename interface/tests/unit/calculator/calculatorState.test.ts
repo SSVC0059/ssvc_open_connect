@@ -24,6 +24,7 @@ import {
 	countIssues,
 	firstBlockingIssue,
 	groupIssuesByStep,
+	issueNavigationTarget,
 	issuesForStep,
 	stepForField,
 	stepForIssue
@@ -235,6 +236,29 @@ describe('calculatorSchema: привязка полей и блокировка'
 
 		expect(stepForIssue({ field: 'volumeL' })).toBe(1);
 		expect(stepForIssue({})).toBe(4);
+	});
+
+	it('проблему пары ведёт на период шага 2, а не на read-only открытие', () => {
+		// Открытие вычисляется; ошибка `OPEN_EXCEEDS_LIMIT` адресована `[0]`,
+		// но исправляется периодом — иначе «Перейти» открывал шаг 3 без ввода.
+		expect(issueNavigationTarget({ field: 'ssvcSettings.heads[0]' })).toEqual({
+			step: 2,
+			field: 'ssvcSettings.heads[1]'
+		});
+		expect(issueNavigationTarget({ field: 'ssvcSettings.tails[0]' })).toEqual({
+			step: 2,
+			field: 'ssvcSettings.tails[1]'
+		});
+		// Обычные поля остаются на своих шагах.
+		expect(issueNavigationTarget({ field: 'ssvcSettings.valve_bw[0]' })).toEqual({
+			step: 2,
+			field: 'ssvcSettings.valve_bw[0]'
+		});
+		expect(issueNavigationTarget({ field: 'ssvcSettings.heads_timer' })).toEqual({
+			step: 3,
+			field: 'ssvcSettings.heads_timer'
+		});
+		expect(issueNavigationTarget({})).toEqual({ step: 4, field: undefined });
 	});
 
 	it('error блокирует переход с текущего и всех следующих шагов', () => {

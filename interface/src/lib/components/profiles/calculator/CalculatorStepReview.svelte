@@ -24,7 +24,7 @@
 	import ResultTimeline from './ResultTimeline.svelte';
 	import { focusCalculatorField } from './calculatorFocus';
 	import { ACTION_LABELS, REVIEW_LABELS } from './calculatorLabels';
-	import { stepForIssue } from './calculatorSchema';
+	import { issueNavigationTarget } from './calculatorSchema';
 	import {
 		REVIEW_TIMELINE_STEP,
 		reviewFractionRows,
@@ -66,7 +66,8 @@
 
 	/** «Перейти» у проблемы: шаг — по `issue.field`, фокус — в это же поле. */
 	async function navigateToIssue(issue: CalcIssue): Promise<void> {
-		await goToField(stepForIssue(issue), issue.field);
+		const target = issueNavigationTarget(issue);
+		await goToField(target.step, target.field);
 	}
 
 	/** Клик по сегменту таймлайна: шаг «Фракции» и поле стадии. */

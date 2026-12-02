@@ -541,6 +541,29 @@
 							/>
 						</div>
 						<p class="hint">{FRACTION_LABELS.editor.lateHeads.autoHint}</p>
+						<!-- Справочник свёрнут: формула видна всегда, таблица по запросу. -->
+						<details class="reference" data-testid="auto-reference">
+							<summary>{FRACTION_LABELS.editor.lateHeads.autoReferenceTitle}</summary>
+							<table class="reference-table">
+								<thead>
+									<tr>
+										<th scope="col">Колонна</th>
+										<th scope="col">Мощность</th>
+										<th scope="col">Отбор</th>
+									</tr>
+								</thead>
+								<tbody>
+									{#each FRACTION_LABELS.editor.lateHeads.autoReferenceRows as row (row.column)}
+										<tr>
+											<th scope="row">{row.column}</th>
+											<td>{row.power}</td>
+											<td>{row.flow}</td>
+										</tr>
+									{/each}
+								</tbody>
+							</table>
+							<p class="hint">{FRACTION_LABELS.editor.lateHeads.autoReferenceNote}</p>
+						</details>
 					{/if}
 				</fieldset>
 
@@ -1029,6 +1052,64 @@
 
 	.advanced-grid {
 		padding-top: 0.25rem;
+	}
+
+	/* Справочник ориентиров: в свёрнутом виде — одна строка, как обычная
+	   подсказка; таблица не растягивает блок «Авто» постоянно. */
+	.reference {
+		font-size: 0.75rem;
+		line-height: 1.35;
+	}
+
+	.reference summary {
+		min-height: 28px;
+		padding: 0.25rem 0;
+		color: var(--color-base-content);
+		opacity: 0.8;
+		font-weight: 600;
+		cursor: pointer;
+	}
+
+	.reference summary:focus-visible {
+		outline: 2px solid var(--primary-500);
+		outline-offset: 2px;
+	}
+
+	.reference-table {
+		width: 100%;
+		margin-top: 0.35rem;
+		border-collapse: collapse;
+		font-variant-numeric: tabular-nums;
+	}
+
+	.reference-table th,
+	.reference-table td {
+		padding: 0.2rem 0.4rem;
+		border-bottom: 1px solid color-mix(in oklab, var(--color-base-content) 12%, transparent);
+		text-align: left;
+		font-weight: 400;
+		white-space: nowrap;
+	}
+
+	.reference-table thead th {
+		font-size: 0.68rem;
+		font-weight: 700;
+		text-transform: uppercase;
+		letter-spacing: 0.02em;
+		opacity: 0.65;
+	}
+
+	.reference-table tbody th {
+		font-weight: 600;
+	}
+
+	.reference-table tr:last-child th,
+	.reference-table tr:last-child td {
+		border-bottom: 0;
+	}
+
+	.reference .hint {
+		margin-top: 0.35rem;
 	}
 
 	.check {

@@ -10,7 +10,7 @@
 	 * из того же состояния, поэтому значения мастера не теряются при сохранении.
 	 */
 
-	import type { RectificationProfile } from '@ssvc/rectification';
+	import type { RectificationProfile, CalcIssue } from '@ssvc/rectification';
 	import { tick } from 'svelte';
 
 	import CalculatorProgress from './CalculatorProgress.svelte';
@@ -19,7 +19,10 @@
 	import CalculatorStepReview from './CalculatorStepReview.svelte';
 	import CalculatorStepSource from './CalculatorStepSource.svelte';
 	import CalculatorSummary from './CalculatorSummary.svelte';
+	import IssueDialog from './IssueDialog.svelte';
 	import { asEditableProfile } from './calculatorDraft';
+	import { focusCalculatorField } from './calculatorFocus';
+	import { issueNavigationTarget } from './calculatorSchema';
 	import { createCalculatorState } from './calculatorState.svelte.js';
 	import {
 		ACTION_LABELS,
@@ -94,6 +97,35 @@
 		const snapshot = $state.snapshot(calculator.draft) as unknown as RectificationProfile;
 		onSave?.(snapshot);
 	}
+
+	/**
+	 * Переход к проблеме из сводки: смена шага, затем фокус в поле.
+	 *
+	 * Проблемы пары ведут на шаг «Оборудование» к полю периода
+	 * (`issueNavigationTarget`), остальные — как в списке на шаге «Проверка».
+	 */
+	async function navigateToIssue(issue: CalcIssue): Promise<void> {
+		const target = issueNavigationTarget(issue);
+		if (!calculator.goTo(target.step) || !target.field) {
+			return;
+		}
+		await tick();
+		focusCalculatorField(target.field);
+	}
+
+	/**
+	 * Окно с полным описанием проблем из сводки.
+	 *
+	 * Сводка — узкая колонка: сообщения модели в ней обрезаются, поэтому
+	 * полный текст показывается модальным окном, а не панелью внутри сводки.
+	 */
+	let issuesDialog = $state<{ title: string; issues: readonly CalcIssue[] } | null>(null);
+
+	/** «Перейти» из окна: закрыть окно и увести к полю. */
+	function navigateFromDialog(issue: CalcIssue): void {
+		issuesDialog = null;
+		void navigateToIssue(issue);
+	}
 </script>
 
 <section class="profile-calculator" aria-label={CALCULATOR_SECTION_LABELS.title}>
@@ -127,7 +159,14 @@
 						issues={calculator.currentIssues}
 					/>
 				{:else if calculator.step === 2}
-					<CalculatorStepEquipment {draft} issues={calculator.currentIssues} {startDelay} />
+					<CalculatorStepEquipment
+						{draft}
+						issues={calculator.issues}
+						ssvcSettings={calculator.calculated.ssvcSettings}
+						feasible={calculator.feasible}
+						{startDelay}
+						onShowIssues={(issues, title) => (issuesDialog = { issues, title })}
+					/>
 				{:else if calculator.step === 3}
 					<CalculatorStepFractions
 						{draft}
@@ -142,9 +181,21 @@
 		</section>
 
 		<div class="summary-slot">
-			<CalculatorSummary analytics={calculator.analytics} />
+			<CalculatorSummary
+				analytics={calculator.analytics}
+				onShowIssues={(issues, title) => (issuesDialog = { issues, title })}
+			/>
 		</div>
 	</div>
+
+	{#if issuesDialog}
+		<IssueDialog
+			title={issuesDialog.title}
+			issues={issuesDialog.issues}
+			onClose={() => (issuesDialog = null)}
+			onNavigate={navigateFromDialog}
+		/>
+	{/if}
 
 	<footer class="border-base-content/10 flex flex-wrap items-center gap-2 border-t pt-3 pb-1">
 		<button

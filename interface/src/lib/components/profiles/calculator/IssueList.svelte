@@ -172,7 +172,9 @@
 	.issue-field {
 		display: inline-flex;
 		align-items: baseline;
+		flex-wrap: wrap;
 		gap: 0.35rem;
+		min-width: 0;
 	}
 
 	.issue-field code,
@@ -180,6 +182,9 @@
 		font-family: monospace;
 		font-size: 0.72rem;
 		opacity: 0.7;
+		/* Путь поля — одно длинное слово (`ssvcSettings.late_heads[1]`):
+		   без переноса оно распирало карточку и обрезалось в узкой сводке. */
+		overflow-wrap: anywhere;
 	}
 
 	.issue-message {

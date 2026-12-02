@@ -16,7 +16,7 @@ import CalculatorStepFractions from '$lib/components/profiles/calculator/Calcula
 import FractionTabs from '$lib/components/profiles/calculator/FractionTabs.svelte';
 import { asEditableProfile } from '$lib/components/profiles/calculator/calculatorDraft';
 import { createCalculatorState } from '$lib/components/profiles/calculator/calculatorState.svelte.js';
-import { MODE_LABELS } from '$lib/components/profiles/calculator/calculatorLabels';
+import { FRACTION_LABELS, MODE_LABELS } from '$lib/components/profiles/calculator/calculatorLabels';
 
 function renderTabs(profile: RectificationProfile = createDefaultProfile()) {
 	// Черновик берём из `createCalculatorState`: его `$state`-proxy делает
@@ -136,6 +136,29 @@ describe('FractionTabs', () => {
 		await user.click(screen.getByRole('radio', { name: MODE_LABELS.lateHeads.auto }));
 		expect(draft.late_heads.targetFlowMlh).toBe(0);
 		expect(draft.late_heads.targetRefluxRatio).toBe(15);
+	});
+
+	it('«Авто»: справочник ориентиров свёрнут и содержит 2″ и 3″', async () => {
+		const user = userEvent.setup();
+		renderTabs();
+
+		await user.click(screen.getByTestId('fraction-tab-late_heads'));
+
+		// Видимая часть — только формула: таблица не растягивает блок «Авто».
+		expect(screen.getByText(FRACTION_LABELS.editor.lateHeads.autoHint)).toBeInTheDocument();
+
+		const reference = screen.getByTestId('auto-reference') as HTMLDetailsElement;
+		expect(reference.open).toBe(false);
+		expect(reference).toHaveTextContent(FRACTION_LABELS.editor.lateHeads.autoReferenceTitle);
+
+		// Раскрытие показывает оба диаметра — раньше 3″ не было вообще.
+		const summary = reference.querySelector('summary') as HTMLElement;
+		await user.click(summary);
+		expect(reference.open).toBe(true);
+		for (const row of FRACTION_LABELS.editor.lateHeads.autoReferenceRows) {
+			expect(reference).toHaveTextContent(row.column);
+			expect(reference).toHaveTextContent(row.flow);
+		}
 	});
 });
 
