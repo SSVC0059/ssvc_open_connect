@@ -265,7 +265,7 @@ SSVC-Open-Connect_esp32-s3-devkitc-1-16m_0-2-10-1_webflash.bin
 ## Шаг 5. Прошейте контроллер в ESPFlash
 
 <figure>
-  <img src="media/mob_flash0.jpg" width="300" alt="Главный экран ESPFlash">
+  <img src="/ssvc_open_connect/preparation/media/mob_flash0.jpg" width="300" alt="Главный экран ESPFlash">
   <figcaption>Главный экран ESPFlash. Файл добавляется кнопкой «+» в блоке Firmware File.</figcaption>
 </figure>
 
@@ -287,7 +287,7 @@ SSVC-Open-Connect_esp32-s3-devkitc-1-16m_0-2-10-1_webflash.bin
    в поле **Address**: `0x10000` или `0x0`.
 
 <figure>
-  <img src="media/mob_flash1.jpg" width="300" alt="Файл прошивки с адресом 0x10000">
+  <img src="/ssvc_open_connect/preparation/media/mob_flash1.jpg" width="300" alt="Файл прошивки с адресом 0x10000">
   <figcaption>Так выглядит правильно выбранный файл обновления: Address: 0x10000, чип ESP32-S3.</figcaption>
 </figure>
 
@@ -354,12 +354,12 @@ SSVC-Open-Connect_esp32-s3-devkitc-1-16m_0-2-10-1_webflash.bin
    и открыть настройки.
 
 <figure>
-  <img src="media/mob_flash4.jpg" width="300" alt="Выбор USB-устройства для логов">
+  <img src="/ssvc_open_connect/preparation/media/mob_flash4.jpg" width="300" alt="Выбор USB-устройства для логов">
   <figcaption>Окно Select Device. Выберите строку USB Single Serial.</figcaption>
 </figure>
 
 <figure>
-  <img src="media/mob_flash3.jpg" width="300" alt="Вкладка Monitor в ESPFlash">
+  <img src="/ssvc_open_connect/preparation/media/mob_flash3.jpg" width="300" alt="Вкладка Monitor в ESPFlash">
   <figcaption>Вкладка Monitor. Если данных нет, нажмите RST на плате.</figcaption>
 </figure>
 
