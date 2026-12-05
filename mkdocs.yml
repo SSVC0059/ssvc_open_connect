@@ -54,6 +54,7 @@ nav:
       - "Какую прошивку выбрать": preparation/firmware.md
       - "Установка через браузер": preparation/flasher.md
       - "Установка из файла": preparation/flasher_manual.md
+      - "С телефона (Android)": preparation/android_flasher.md
       - "Ручная прошивка (WebSerial)": preparation/adafruit_webserial_esptool.md
       - "Первое подключение": usage/get_started.md
       - "Карта веб-интерфейса": usage/interface-map.md
