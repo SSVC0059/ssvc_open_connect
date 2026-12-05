@@ -217,7 +217,7 @@ void TelemetryService::updateTelemetryState()
     const JsonVariant _status = doc["status"].to<JsonVariant>();
     _rProcess.getStatus(_status);
     _status["uartConnectionError"] =
-        SsvcConnector::getConnector().uartCommunicationError;
+        SsvcConnector::getConnector().uartCommunicationError.load(std::memory_order_relaxed);
     ESP_LOGV(TAG, "Finished _rProcess.writeTelemetryTo(root).");
 
     String newTelemetryJson;

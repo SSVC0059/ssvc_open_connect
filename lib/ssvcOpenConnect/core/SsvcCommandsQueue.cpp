@@ -1027,6 +1027,7 @@ bool SsvcCommandsQueue::pushCommandInQueue(const SsvcCommandType type,
   if (commandIdOut != nullptr) {
     *commandIdOut = commandId;
   }
+  _totalAccepted.fetch_add(1, std::memory_order_relaxed);
   ESP_LOGD(TAG, "Command type %d enqueued successfully (id=%u).", static_cast<int>(type),
            static_cast<unsigned>(commandId));
   return true;
@@ -1127,6 +1128,7 @@ void SsvcCommandsQueue::journalRejected(const char* command,
                                         const std::string& parameters,
                                         const char* reason) const
 {
+  _totalRejected.fetch_add(1, std::memory_order_relaxed);
   const uint32_t now = millis();
   const std::lock_guard<std::mutex> lock(_journalMutex);
   CommandRecord& record = beginRecordLocked(command, parameters, now);
@@ -1166,6 +1168,7 @@ void SsvcCommandsQueue::journalMarkSent(const uint32_t id) const
   if (record->startedAt == 0) {
     record->startedAt = millis();
   }
+  _totalSent.fetch_add(1, std::memory_order_relaxed);
 }
 
 /// Терминальное состояние записи: done/rejected/timeout или sent-как-итог.
@@ -1185,6 +1188,20 @@ void SsvcCommandsQueue::journalFinish(const uint32_t id, const SsvcCommandState 
   record->ok = ok;
   record->reason = reason;
   record->finishedAt = now;
+
+  switch (state) {
+  case SsvcCommandState::Done:
+    _totalDone.fetch_add(1, std::memory_order_relaxed);
+    break;
+  case SsvcCommandState::Rejected:
+    _totalRejected.fetch_add(1, std::memory_order_relaxed);
+    break;
+  case SsvcCommandState::Timeout:
+    _totalTimeout.fetch_add(1, std::memory_order_relaxed);
+    break;
+  default:
+    break;
+  }
 }
 
 /**
@@ -1219,6 +1236,113 @@ bool SsvcCommandsQueue::getCommandStatus(const uint32_t commandId,
   out.ok = record->ok;
   out.reason = record->reason;
   return true;
+}
+
+void SsvcCommandsQueue::fillDiagnosticsJson(JsonObject& out) const
+{
+  struct EntryCopy {
+    uint32_t id{0};
+    const char* command{nullptr};
+    SsvcCommandState state{SsvcCommandState::Queued};
+    uint32_t queuedAt{0};
+    uint32_t startedAt{0};
+    uint32_t finishedAt{0};
+    int8_t ok{-1};
+    const char* reason{nullptr};
+    char parameters[JOURNAL_PARAMS_MAX + 1]{};
+  };
+
+  EntryCopy entries[JOURNAL_SIZE];
+  std::size_t count = 0;
+  const uint32_t now = millis();
+
+  {
+    const std::lock_guard<std::mutex> lock(_journalMutex);
+    for (std::size_t i = 0; i < JOURNAL_SIZE; ++i) {
+      const CommandRecord& record = _journal[i];
+      if (record.id == 0) {
+        continue;
+      }
+      // Та же TTL, что и у GET /rest/commands/{id}: старая запись не должна
+      // выглядеть актуальной в отчёте.
+      if (now - record.queuedAt > JOURNAL_TTL_MS) {
+        continue;
+      }
+      EntryCopy& copy = entries[count++];
+      copy.id = record.id;
+      copy.command = record.command;
+      copy.state = record.state;
+      copy.queuedAt = record.queuedAt;
+      copy.startedAt = record.startedAt;
+      copy.finishedAt = record.finishedAt;
+      copy.ok = record.ok;
+      copy.reason = record.reason;
+      std::memcpy(copy.parameters, record.parameters, JOURNAL_PARAMS_MAX);
+      copy.parameters[JOURNAL_PARAMS_MAX] = '\0';
+    }
+  }
+
+  // Кольцо обходится в порядке слотов; для отчёта удобнее по возрастанию id.
+  for (std::size_t i = 1; i < count; ++i) {
+    const EntryCopy key = entries[i];
+    std::size_t j = i;
+    while (j > 0 && entries[j - 1].id > key.id) {
+      entries[j] = entries[j - 1];
+      --j;
+    }
+    entries[j] = key;
+  }
+
+  out["queue_depth"] = availableCommands();
+  out["safety_queue_depth"] = availableSafetyCommands();
+  out["accepted"] = _totalAccepted.load(std::memory_order_relaxed);
+  out["rejected"] = _totalRejected.load(std::memory_order_relaxed);
+  out["done"] = _totalDone.load(std::memory_order_relaxed);
+  out["timeout"] = _totalTimeout.load(std::memory_order_relaxed);
+  out["sent"] = _totalSent.load(std::memory_order_relaxed);
+
+  JsonArray journal = out["journal"].to<JsonArray>();
+  for (std::size_t i = 0; i < count; ++i) {
+    JsonObject item = journal.add<JsonObject>();
+    item["id"] = entries[i].id;
+    item["command"] = entries[i].command != nullptr ? entries[i].command : "?";
+    item["state"] = commandStateName(entries[i].state);
+    item["queued_at_ms"] = entries[i].queuedAt;
+    item["started_at_ms"] = entries[i].startedAt;
+    item["finished_at_ms"] = entries[i].finishedAt;
+    item["ok"] = entries[i].ok;
+    if (entries[i].reason != nullptr) {
+      item["reason"] = entries[i].reason;
+    }
+    if (entries[i].parameters[0] != '\0') {
+      item["parameters"] = entries[i].parameters;
+    }
+  }
+
+  std::string rejectionReason;
+  std::string rejectedFeature;
+  std::string rejectedDeviceApi;
+  std::string rejectedRequiredApi;
+  {
+    const std::lock_guard<std::mutex> lock(_rejectionMutex);
+    rejectionReason = _lastRejectionReason;
+    rejectedFeature = _lastRejectedFeature;
+    rejectedDeviceApi = _lastRejectedDeviceApi;
+    rejectedRequiredApi = _lastRejectedRequiredApi;
+  }
+  if (!rejectionReason.empty()) {
+    JsonObject rejection = out["last_rejection"].to<JsonObject>();
+    rejection["reason"] = rejectionReason;
+    if (!rejectedFeature.empty()) {
+      rejection["feature"] = rejectedFeature;
+    }
+    if (!rejectedDeviceApi.empty()) {
+      rejection["device_api"] = rejectedDeviceApi;
+    }
+    if (!rejectedRequiredApi.empty()) {
+      rejection["required_api"] = rejectedRequiredApi;
+    }
+  }
 }
 
 /**

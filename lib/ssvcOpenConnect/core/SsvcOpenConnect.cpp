@@ -29,6 +29,10 @@
 #include "core/UserRelayProfileBridge/UserRelayProfileBridge.h"
 #include "core/SsvcConnector.h"
 
+#ifndef FT_DEBUG_LOG
+#define FT_DEBUG_LOG 0
+#endif
+
 
 SsvcOpenConnect& SsvcOpenConnect::getInstance() {
     static SsvcOpenConnect instance;
@@ -136,6 +140,10 @@ void SsvcOpenConnect::begin(AsyncWebServer& server,
 #if !PINOUT_USE_GPIO
     _esp32sveltekit->getFeatureService()->addFeature(String("openConnectUserRelays"), true);
 #endif
+
+    // Вкладка «Диагностика» в UI показывается только если прошивка собрана с логом.
+    _esp32sveltekit->getFeatureService()->addFeature(String("diagnostics"),
+                                                     FT_ENABLED(FT_DEBUG_LOG));
 
     ESP_LOGD(TAG, "begin: SensorCoordinator + OneWire (pin=%u)",
              static_cast<unsigned>(OneWireThermalSubsystem::ONEWIRE_PIN));

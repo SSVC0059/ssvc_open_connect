@@ -640,7 +640,7 @@ type ApiResponse<T> = { success: true; data: T } | { success: false; error: stri
 /**
  * Возвращает заголовки авторизации
  */
-function getAuthHeaders(): HeadersInit {
+export function getAuthHeaders(): HeadersInit {
 	const currentUser = get(user);
 
 	const authHeader =

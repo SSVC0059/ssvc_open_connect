@@ -47,6 +47,7 @@ void HandlerRegistrator::registerAllHandlers() const
     registerProfileHandler();
     registerFileHandler();
     registerLogHandlers();
+    registerDebugHandlers();
 
     ESP_LOGI(TAG, "All HTTP handlers registered successfully");
 }
@@ -345,6 +346,13 @@ void HandlerRegistrator::registerProfileHandler() const
 void HandlerRegistrator::registerFileHandler() const
 {
     _fileHandler.registerHandlers(_server, _securityManager);
+}
+
+void HandlerRegistrator::registerDebugHandlers() const
+{
+    // Маршруты admin-only и exact; при FT_DEBUG_LOG=0 регистрация внутри
+    // DebugHandler::registerHandlers сама ничего не делает.
+    DebugHandler::registerHandlers(_server, _securityManager);
 }
 
 void HandlerRegistrator::registerLogHandlers() const

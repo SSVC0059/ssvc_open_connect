@@ -15,3 +15,4 @@
 *   [Профили (Profiles)](profiles.md)
 *   [Файлы (Files)](files.md)
 *   [Журналы (Logs)](logs.md)
+*   [Диагностика (Debug)](debug.md)

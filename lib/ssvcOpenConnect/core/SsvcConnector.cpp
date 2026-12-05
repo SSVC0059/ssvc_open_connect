@@ -19,6 +19,7 @@
 #include "SsvcOpenConnect.h"
 #include "core/AlarmMonitor/AlarmMonitor.h"
 #include "core/SsvcLogProtocol/SsvcLogProtocol.h"
+#include "core/UartDiagnostics/UartDiagnostics.h"
 
 #include <esp_intr_alloc.h>
 
@@ -221,7 +222,7 @@ constexpr std::size_t kMaxDiscardedBytes = 4096;
   constexpr std::size_t kMaxLineBytes = 1024;
   constexpr std::size_t kRxChunkBytes = 128;
   constexpr unsigned kFrameTimeoutMs = 5000;
-  constexpr int kErrorThreshold = 5;
+  constexpr int kErrorThreshold = static_cast<int>(UartDiagnostics::kErrorThreshold);
   static char lineBuffer[kMaxLineBytes];
   std::size_t lineLength = 0;
   bool discardingOversize = false;
@@ -246,6 +247,7 @@ constexpr std::size_t kMaxDiscardedBytes = 4096;
     // порога SSVC_OPEN_CONNECT_BUF_SIZE, поэтому данные не выбрасываются.
     std::size_t buffered = 0;
     uart_get_buffered_data_len(SSVC_OPEN_CONNECT_UART_NUM, &buffered);
+    UartDiagnostics::instance().onBacklog(buffered);
     if (buffered > SSVC_OPEN_CONNECT_BUF_SIZE) {
       ESP_LOGW("SsvcConnector", "UART backlog: %u байт", static_cast<unsigned>(buffered));
     }
@@ -265,9 +267,13 @@ constexpr std::size_t kMaxDiscardedBytes = 4096;
         if (rxLen < 0) {
           // Ошибка драйвера — не тишина: считать её «нет данных» значит подменять
           // причину потери связи и растить счётчик по неверному основанию.
+          UartDiagnostics::instance().onDriverError(static_cast<int>(rxLen));
           ESP_LOGE("SsvcConnector", "uart_read_bytes: ошибка драйвера (%d)",
                    static_cast<int>(rxLen));
           break;
+        }
+        if (rxLen > 0) {
+          UartDiagnostics::instance().onRxBytes(static_cast<std::size_t>(rxLen));
         }
         if (rxLen == 0) {
           // Тишина на RX: сессия проверяется по таймауту, а связь — по числу секунд
@@ -278,14 +284,23 @@ constexpr std::size_t kMaxDiscardedBytes = 4096;
           // UART_LINK_LOST не поднимается.
           if (lineLength != 0 && millis() - partialSinceMs >= kFrameTimeoutMs) {
             ESP_LOGW("SsvcConnector", "Неполный кадр отброшен по тишине RX");
+            UartDiagnostics::instance().onPartialFrameTimeout(lineLength);
             lineLength = 0;
           }
           if (lineLength == 0 && millis() - lastSilenceMs >= kSilenceStepMs) {
             lastSilenceMs = millis();
-            ++errorCounter;
-            if (errorCounter >= kErrorThreshold && !self->uartCommunicationError) {
+            // Во время GET_LOG телеметрия штатно приостановлена, и пауза до
+            // TRANSFER_TIMEOUT_MS (10 с) — норма. Иначе детектор тишины за 5 с
+            // поднимал ложный UART_LINK_LOST и мешал самой передаче журнала.
+            const bool logBlocked = SsvcLogProtocol::getTransfer().isBlocked();
+            if (!logBlocked) {
+              ++errorCounter;
+            }
+            UartDiagnostics::instance().onSilenceStep(errorCounter, logBlocked);
+            if (!logBlocked && errorCounter >= kErrorThreshold && !self->uartCommunicationError) {
               ESP_LOGW("SsvcConnector", "uartCommunicationError=true (тишина RX)");
               SsvcCommandsQueue::getQueue().scheduleUartRetryTimer();
+              UartDiagnostics::instance().onLinkLost("silence");
               AlarmMonitor::getInstance().raiseHardwareFault(HardwareFaultCode::UART_LINK_LOST, 0,
                                                              "ssvc_uart");
               self->uartCommunicationError = true;
@@ -311,6 +326,7 @@ constexpr std::size_t kMaxDiscardedBytes = 4096;
             ESP_LOGW("SsvcConnector",
                      "Отброшено %u байт без перевода строки: приём возобновлён",
                      static_cast<unsigned>(discardedBytes));
+            UartDiagnostics::instance().onDiscardedBytes(discardedBytes);
             discardingOversize = false;
             discardedBytes = 0;
           }
@@ -327,6 +343,8 @@ constexpr std::size_t kMaxDiscardedBytes = 4096;
         if (lineLength >= sizeof(lineBuffer) - 1) {
           ESP_LOGW("SsvcConnector", "Кадр длиннее %u байт: хвост отброшен",
                    static_cast<unsigned>(sizeof(lineBuffer)));
+          UartDiagnostics::instance().onOversizeFrame();
+          UartDiagnostics::instance().onDiscardedBytes(lineLength);
           lineLength = 0;
           discardingOversize = true;
           discardedBytes = 0;
@@ -342,6 +360,7 @@ constexpr std::size_t kMaxDiscardedBytes = 4096;
       // «строку» не может длиться бесконечно.
       if (!lineReady && (xTaskGetTickCount() - frameStart) > pdMS_TO_TICKS(kFrameTimeoutMs)) {
         ESP_LOGW("SsvcConnector", "Кадр не завершён за %d мс", kFrameTimeoutMs);
+        UartDiagnostics::instance().onFrameTimeout();
         lineLength = 0;
         discardingOversize = true;
         discardedBytes = 0;
@@ -361,6 +380,7 @@ constexpr std::size_t kMaxDiscardedBytes = 4096;
     if (error) {
       // Печатается и сам кадр: без него неясно, что пришло — мусор, обрезанная
       // строка или не-JSON ответ устройства (ограничено 200 символами).
+      UartDiagnostics::instance().onParseError(error.c_str(), data);
       ESP_LOGE("SsvcConnector", "Ошибка десериализации: %s (кадр: %.200s)", error.c_str(), data);
 
       // Кадры лог-сессии не считаются потерей связи: телеметрия в это время
@@ -374,6 +394,7 @@ constexpr std::size_t kMaxDiscardedBytes = 4096;
                      "uartCommunicationError=true (errors=%d, threshold=%d)",
                      errorCounter, kErrorThreshold);
             SsvcCommandsQueue::getQueue().scheduleUartRetryTimer();
+            UartDiagnostics::instance().onLinkLost("parse_errors");
             AlarmMonitor::getInstance().raiseHardwareFault(
                 HardwareFaultCode::UART_LINK_LOST, 0, "ssvc_uart");
           }
@@ -382,6 +403,7 @@ constexpr std::size_t kMaxDiscardedBytes = 4096;
       }
     } else {
       errorCounter = 0;
+      UartDiagnostics::instance().onValidFrame();
 
       // Классификация выполняется до общего mailbox и подробного лога: файловые
       // кадры идут только в Transfer и не тратят время на печать payload.
@@ -407,13 +429,19 @@ constexpr std::size_t kMaxDiscardedBytes = 4096;
 
       // SSVC появился после ошибки связи — запрашиваем настройки и версию, но
       // не вклиниваемся в активную лог-сессию: она сама освободит транзакцию.
-      if (self->uartCommunicationError && !SsvcLogProtocol::getTransfer().isBlocked()) {
-        ESP_LOGI("SsvcConnector", "SSVC connected, requesting settings and version");
-        SsvcCommandsQueue::getQueue().getSettings();
-        SsvcCommandsQueue::getQueue().version();
-        AlarmMonitor::getInstance().clearHardwareFault("ssvc_uart", 0);
+      // Флаг ошибки нельзя снимать, пока fault не очищен: иначе валидный кадр,
+      // пришедший во время GET_LOG, оставлял активный UART_LINK_LOST навсегда
+      // (следующий кадр уже не видел uartCommunicationError=true).
+      if (self->uartCommunicationError) {
+        if (!SsvcLogProtocol::getTransfer().isBlocked()) {
+          ESP_LOGI("SsvcConnector", "SSVC connected, requesting settings and version");
+          SsvcCommandsQueue::getQueue().getSettings();
+          SsvcCommandsQueue::getQueue().version();
+          AlarmMonitor::getInstance().clearHardwareFault("ssvc_uart", 0);
+          UartDiagnostics::instance().onLinkRecovered();
+          self->uartCommunicationError = false;
+        }
       }
-      self->uartCommunicationError = false;
       if (doc["type"] == "response") {
         // request сохраняется вместе с payload: Queue сверяет ответ с активной
         // командой, а не полагается на «OK» в произвольном кадре.
@@ -512,11 +540,13 @@ bool SsvcConnector::sendCommand(const char *command) {
   ESP_LOGD("sendCommand", "result: %s", result ? "true" : "false");
   // Полное ожидание отправки блокировало единственный воркер очереди: ответ
   // всё равно принимается по собственному таймауту команды.
-  if (uart_wait_tx_done(SSVC_OPEN_CONNECT_UART_NUM,
-                        pdMS_TO_TICKS(kTxDrainTimeoutMs)) != ESP_OK) {
+  const bool drained =
+      uart_wait_tx_done(SSVC_OPEN_CONNECT_UART_NUM, pdMS_TO_TICKS(kTxDrainTimeoutMs)) == ESP_OK;
+  if (!drained) {
     ESP_LOGW("SsvcConnector", "sendCommand: TX не завершён за %u мс",
              static_cast<unsigned>(kTxDrainTimeoutMs));
   }
+  UartDiagnostics::instance().onTx(length, bytes_written, drained);
   return result;
 }
 

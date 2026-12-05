@@ -1,4 +1,6 @@
 #include "core/SsvcOpenConnect.h"
+#include "core/DebugLog/DebugLog.h"
+#include "core/WifiDiagnostics/WifiDiagnostics.h"
 #include <esp_log.h>
 #include <ESP32SvelteKit.h>
 #include <ESPAsyncWebServer.h>
@@ -21,10 +23,15 @@ void setup() {
   // Инициализация последовательного порта
   Serial.begin(SERIAL_BAUD_RATE);
 
+  // Лог и Wi-Fi-диагностика ставятся до ESP32SvelteKit: иначе логи инициализации
+  // framework и первичный connect не попадут в RAM-кольцо/историю.
+  DebugLog::instance().begin();
+  WifiDiagnostics::instance().begin();
+
   // Вывод информации о памяти
-  Serial.printf("Total heap: %d\n", ESP.getHeapSize());
-  Serial.printf("Free heap: %d\n", ESP.getFreeHeap());
-  Serial.printf("Min free heap: %d\n", ESP.getMinFreeHeap());
+  ESP_LOGI("main", "Total heap: %d", ESP.getHeapSize());
+  ESP_LOGI("main", "Free heap: %d", ESP.getFreeHeap());
+  ESP_LOGI("main", "Min free heap: %d", ESP.getMinFreeHeap());
 
   // Настройка mDNS имени, если определено
 #ifdef FACTORY_WIFI_HOSTNAME

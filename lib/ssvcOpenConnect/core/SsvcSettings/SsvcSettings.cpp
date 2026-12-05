@@ -57,6 +57,7 @@ bool SsvcSettings::load(const std::string &json) {
 
 void SsvcSettings::fillSettings(JsonVariant settings) const
 {
+  const std::lock_guard<std::mutex> lock(*_snapshotMutex);
   ESP_LOGV("SsvcSettings", "Получение настроек контроллера");
 
   // heads
@@ -206,16 +207,17 @@ std::string SsvcSettings::getBacklight() const { return backlight; }
 float SsvcSettings::getTailsTemp() const { return tails_temp; }
 float SsvcSettings::getReleaseSpeed() const { return release_speed; }
 int SsvcSettings::getReleaseTimeer() const { return release_timer; }
-std::string SsvcSettings::getSsvcVersion() const { if (ssvcVersion.empty()) { return ""; } return ssvcVersion; }
-std::string SsvcSettings::getSsvcApiVersion() const { return ssvcApiVersionText; }
-int SsvcSettings::getSsvcApiVersionCode() const { return ssvcApiVersionCode; }
+std::string SsvcSettings::getSsvcVersion() const { const std::lock_guard<std::mutex> lock(*_snapshotMutex); if (ssvcVersion.empty()) { return ""; } return ssvcVersion; }
+std::string SsvcSettings::getSsvcApiVersion() const { const std::lock_guard<std::mutex> lock(*_snapshotMutex); return ssvcApiVersionText; }
+int SsvcSettings::getSsvcApiVersionCode() const { const std::lock_guard<std::mutex> lock(*_snapshotMutex); return ssvcApiVersionCode; }
 bool SsvcSettings::hasFeature(const int feature) const {
+  const std::lock_guard<std::mutex> lock(*_snapshotMutex);
   return SsvcApiCapabilities::featureAvailable(ssvcApiVersionCode, feature);
 }
-bool SsvcSettings::apiSsvcIsSupport() const { return isSupportApi; }
-bool SsvcSettings::isSupportTails() const { return supportTails; }
+bool SsvcSettings::apiSsvcIsSupport() const { const std::lock_guard<std::mutex> lock(*_snapshotMutex); return isSupportApi; }
+bool SsvcSettings::isSupportTails() const { const std::lock_guard<std::mutex> lock(*_snapshotMutex); return supportTails; }
 
-bool SsvcSettings::isSupportRelease() const { return !supportTails; }
+bool SsvcSettings::isSupportRelease() const { const std::lock_guard<std::mutex> lock(*_snapshotMutex); return !supportTails; }
 
 bool SsvcSettings::isTailsBranchSetParam(const std::string& key) {
   // Хвосты и параллельный отбор клапанами №1/№3 таблицей точек — только 2.2.*.
@@ -228,6 +230,7 @@ bool SsvcSettings::isLateHeadsBranchSetParam(const std::string& key) {
 }
 
 bool SsvcSettings::setSsvcVersion(std::string _ssvcVersion) {
+  const std::lock_guard<std::mutex> lock(*_snapshotMutex);
   this->ssvcVersion = std::move(_ssvcVersion);
   if (this->ssvcVersion.rfind("2.2", 0) == 0) {
     supportTails = true;
@@ -238,6 +241,7 @@ bool SsvcSettings::setSsvcVersion(std::string _ssvcVersion) {
 }
 
 bool SsvcSettings::setSsvcApiVersion(const std::string& _ssvcApiVersion) {
+  const std::lock_guard<std::mutex> lock(*_snapshotMutex);
   SsvcUartApiSpec::ApiVersion parsed;
   if (!SsvcUartApiSpec::parseApiVersion(_ssvcApiVersion.c_str(), parsed)) {
     ESP_LOGW("SsvcSettings", "setSsvcApiVersion: не удалось разобрать версию API '%s'",
@@ -1030,6 +1034,7 @@ void SsvcSettings::onProfileApply(const JsonObject& src) {
 }
 
 void SsvcSettings::updateStateFromJson(const JsonObject& src) {
+    const std::lock_guard<std::mutex> lock(*_snapshotMutex);
     const JsonObject settings = src;
 
     if (settings["heads"].is<JsonArray>()) {

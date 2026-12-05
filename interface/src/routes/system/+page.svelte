@@ -4,6 +4,7 @@
 	import SystemStatusTab from './SystemStatusTab.svelte';
 	import SystemMetricsTab from './SystemMetricsTab.svelte';
 	import SystemCoredumpTab from './SystemCoredumpTab.svelte';
+	import SystemDiagnosticsTab from './SystemDiagnosticsTab.svelte';
 	import SystemUpdateTab from './SystemUpdateTab.svelte';
 	import TabbedPage from '$lib/components/ui/TabbedPage.svelte';
 	import type { TabItem } from '$lib/components/ui/TabbedPage.svelte';
@@ -23,6 +24,9 @@
 		}
 		if (f.coredump) {
 			tabs.push({ id: 'coredump', title: 'Core dump', component: SystemCoredumpTab });
+		}
+		if (f.diagnostics && adminOk) {
+			tabs.push({ id: 'diagnostics', title: 'Диагностика', component: SystemDiagnosticsTab });
 		}
 		if ((f.ota || f.upload_firmware || f.download_firmware) && adminOk) {
 			tabs.push({ id: 'update', title: 'Обновление системы', component: SystemUpdateTab });
