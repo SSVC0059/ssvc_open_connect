@@ -458,9 +458,11 @@
 		</dl>
 	</div>
 
+	<!-- Порог не хардкодится: ApiVersionGuard берёт oc.api_min из /rest/oc/info,
+	     иначе страница пропускала устройства ниже минимальной версии бэкенда. -->
 	<ApiVersionGuard
-		requiredVersion={1.6}
 		message="Версия API SSVC не поддерживается. Обновите прошивку SSVC на актуальную"
+		unknownMessage="Версия API SSVC неизвестна: контроллер не ответил на запрос VERSION."
 	/>
 
 	<!--
