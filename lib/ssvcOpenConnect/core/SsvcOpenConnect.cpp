@@ -28,6 +28,8 @@
 #include "core/RelayPortCoordinator/RelayPortCoordinator.h"
 #include "core/UserRelayProfileBridge/UserRelayProfileBridge.h"
 #include "core/SsvcConnector.h"
+#include "core/TlsHeap/TlsHeapAllocator.h"
+#include "external/telegramm/TelegramBotClient.h"
 
 #ifndef FT_DEBUG_LOG
 #define FT_DEBUG_LOG 0
@@ -45,6 +47,27 @@ void SsvcOpenConnect::begin(AsyncWebServer& server,
                             SecurityManager* securityManager)
 {
     ESP_LOGI(TAG, "begin: starting SSVC OpenConnect");
+
+    // До первого TLS-соединения (Telegram, VK, OTA): крупные блоки mbedTLS
+    // уходят в PSRAM, чтобы включение мессенджера не отбирало всю internal RAM.
+    tls_heap::installPsramAllocator();
+
+    // Отсутствие PSRAM должно быть видно пользователю не только в журнале:
+    // без неё TLS-буферы остаются в internal RAM, и включение Telegram может
+    // упереться в нехватку памяти. Обработчик регистрируется до запуска
+    // подсистем, потому что проверка выполняется при их включении.
+    // Указатель статический: тип обработчика — обычная функция без захвата.
+    static ESP32SvelteKit* sSvelteKitForReports = nullptr;
+    sSvelteKitForReports = &esp32sveltekit;
+    tls_heap::setReporter([](const char* title, const char* detail) {
+        if (sSvelteKitForReports == nullptr) {
+            return;
+        }
+        if (NotificationService* notifications = sSvelteKitForReports->getNotificationService()) {
+            notifications->pushNotification(String(title) + ": " + detail, PUSHERROR);
+        }
+    });
+
     ESP_LOGD(TAG, "begin: enter (server=%p svelte=%p socket=%p)",
              static_cast<void*>(&server), static_cast<void*>(&esp32sveltekit),
              static_cast<void*>(socket));
@@ -128,6 +151,11 @@ void SsvcOpenConnect::begin(AsyncWebServer& server,
     _alarmThresholdService->begin();
     _sensorDataService->begin();
     _sensorConfigService->begin();
+
+    // Статусное сообщение Telegram показывает пороги датчиков, поэтому клиенту
+    // нужен доступ к их сервису. Указатель ставится после begin(): к этому
+    // моменту пороги уже прочитаны из /config/alarms.json.
+    TelegramBotClient::bot().setAlarmThresholdService(_alarmThresholdService);
 
     ESP_LOGD(TAG, "begin: AlarmMonitor::initialize");
     AlarmMonitor::getInstance().initialize(_alarmThresholdService);

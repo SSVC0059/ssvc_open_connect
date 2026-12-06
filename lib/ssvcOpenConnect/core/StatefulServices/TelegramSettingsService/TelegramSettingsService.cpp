@@ -104,14 +104,16 @@ const char* TelegramSettingsService::getProfileKey() const {
 }
 
 void TelegramSettingsService::onProfileApply(const JsonObject& profile) {
-    // Create a mutable copy to use with the existing update function
-    JsonDocument doc;
-    JsonObject obj = doc.to<JsonObject>();
-    obj.set(profile);
-
-    update([&](TelegramSettings& settings) {
-        return updateTelegramSettings(obj, settings);
-    }, "profile_apply");
+    // Токен и Chat ID — это учётные данные устройства, а не рецепт процесса.
+    // Профиль может быть создан до настройки Telegram (с пустой секцией) или
+    // содержать устаревший токен. Если применить его как есть, сохранённые
+    // настройки затираются, и после перезагрузки бот не стартует. Поэтому при
+    // применении профиля секцию telegram намеренно не трогаем.
+    //
+    // В файл профиля значения по-прежнему попадают (onProfileSave) — это нужно
+    // для резервной копии, но применять их обратно нельзя.
+    (void)profile;
+    ESP_LOGD("TelegramSettings", "Profile apply: Telegram credentials are kept as-is");
 }
 
 void TelegramSettingsService::onProfileSave(JsonObject& profile) {
