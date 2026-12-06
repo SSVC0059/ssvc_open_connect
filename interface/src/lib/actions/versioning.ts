@@ -1,13 +1,11 @@
 import { getInfo, infoCacheVersion } from '$lib/api/ssvcApi';
+import { apiVersionCode } from '$lib/utils/apiVersion';
 
-/**
- * Преобразует версию API в целочисленный код major*100+minor.
- * Версию с двузначным minor передавайте строкой: число 1.10 в JS равно 1.1.
- */
-export function apiVersionCode(version: number | string): number {
-	const [major, minor] = String(version).split('.');
-	return Number(major ?? 0) * 100 + Number(minor ?? 0);
-}
+// Чистые функции живут в отдельном модуле: их нельзя держать здесь, потому что
+// импорт `ssvcApi` тянет клиентский runtime SvelteKit и ломает unit-тесты.
+// Реэкспорт сохраняет прежние импорты `$lib/actions/versioning`.
+export { apiGateState, apiVersionCode } from '$lib/utils/apiVersion';
+export type { ApiGateState } from '$lib/utils/apiVersion';
 
 /**
  * Svelte Action для блокировки элементов в зависимости от версии API.
