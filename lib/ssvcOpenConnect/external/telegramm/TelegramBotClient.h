@@ -6,7 +6,6 @@
 #include <iomanip>
 #include <atomic>
 #include <string>
-#include <string_view>
 
 #include <WiFi.h>
 #include <FastBot2.h>

@@ -937,10 +937,28 @@ void TelegramBotClient::updateMessage(const std::string& message, uint32_t messa
         // Пустой inline_keyboard — единственный способ снять кнопку, когда
         // процесс завершился и прерывать уже нечего. removeMenu() здесь не
         // подходит: он шлёт remove_keyboard, а это флаг для обычных клавиатур.
-        et.json = ",\"reply_markup\":{\"inline_keyboard\":[]}";
+        //
+        // Собираем фрагмент штатным API GSON. Присваивать строку в json нельзя:
+        // operator=(const char*) оборачивает значение в кавычки и экранирует,
+        // и в пакет уходит невалидный JSON — Telegram отвечает 400 и статус
+        // перестаёт обновляться. operator[] добавляет ключ, operator() — символ
+        // как есть, без кавычек.
+        et.json["reply_markup"]('{')["inline_keyboard"]('[')(']')('}');
     }
 
-    _bot.editText(et);
+    fb::Result result = _bot.editText(et);
+    if (!result || result.isError()) {
+        // Раньше ошибка редактирования терялась: сообщение просто переставало
+        // обновляться, и причину не было видно ни в журнале, ни в интерфейсе.
+        // Пишем не чаще раза в минуту, чтобы не вытеснять журнал.
+        static uint32_t s_lastEditErrorMs = 0;
+        const uint32_t now = millis();
+        if (s_lastEditErrorMs == 0 || (now - s_lastEditErrorMs) > 60000) {
+            s_lastEditErrorMs = now;
+            logTelegramSendFailure("editText", result);
+            statusMessageID = 0;  // следующая отправка создаст новое сообщение
+        }
+    }
 }
 
 void TelegramBotClient::sendHello() {
