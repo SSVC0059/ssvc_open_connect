@@ -113,6 +113,8 @@ export interface DebugUartDiagnostics {
 	frame_timeouts: number;
 	partial_frame_drops: number;
 	discarded_bytes: number;
+	/** Пустые и пробельные строки, пропущенные между кадрами (не ошибки). */
+	blank_lines: number;
 	backlog_last: number;
 	backlog_max: number;
 	tx_commands: number;
