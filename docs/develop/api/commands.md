@@ -118,6 +118,7 @@ UART-команды нет). `GET /rest/commands/0` вернёт `404`.
 | `409` | text/plain | `Command unsupported by device API` | возможности нет на этой версии API |
 | `501` | text/plain | `Command not implemented` | имени нет в `COMMAND_MAP` |
 | `503` | text/plain | `Command queue is full` | не удалось поставить в очередь |
+| `503` | text/plain | `Device API version is unknown (VERSION has not answered yet)` | версия API не получена, поэтому фильтр `SET` не может проверить поля |
 | `503` | text/plain | `Command not accepted` | прочие отказы постановки |
 | `500` | text/plain | `Command execution failed` | исключение |
 
@@ -183,7 +184,7 @@ curl -X GET http://DEVICE_IP/rest/commands/42 \
 | `running` | воркер забрал команду и начал работу (после проверок generation/safety и откладывания на время лог-сессии) | `SsvcCommandsQueue.cpp:458` |
 | `sent` | байты успешно записаны в UART (не терминальное состояние, попытки могут продолжаться) | `SsvcCommandsQueue.cpp:573` |
 | `done` | пришёл ожидаемый бит и callback подтвердил успех (`ok:true`) | `SsvcCommandsQueue.cpp:680` |
-| `rejected` | отказ на постановке: `invalid_parameters`, `no_supported_params`, `feature_unsupported`, `not_ready`, `queue_full`, `safety_rejected` | `SsvcCommandsQueue.cpp:875,898,927,936,964-969`, `:1079-1090`; `emergency_stop` — `:290-295` |
+| `rejected` | отказ на постановке: `invalid_parameters`, `no_supported_params`, `api_unknown`, `feature_unsupported`, `not_ready`, `queue_full`, `safety_rejected` | `SsvcCommandsQueue.cpp:875,898,927,936,964-969`, `:1079-1090`; `emergency_stop` — `:290-295` |
 | `rejected` | отказ уже после отправки: `device_rejected` (SSVC ответил `result != OK`, бит `BIT1`), `invalid_response` (бит пришёл, но ответ не разобран), `uart_write_failed` (ни одна запись в UART не удалась), `cancelled_before_send` / `stale_after_emergency_stop` (команда снята до отправки) | `SsvcCommandsQueue.cpp:424,435,682,686,690` |
 | `timeout` | попытки исчерпаны, ответа нет (`reason:"no_response"`) | `SsvcCommandsQueue.cpp:695` |
 | `sent` (итог) | ответа может не быть вовсе — `START`/`NEXT`/`RESUME`/`STOP`/`GET_LOG`: остаётся честное «отправлено, ответа не ждём» (`reason:null`); прерванная аварийной командой — `reason:"preempted_by_safety"` | `SsvcCommandsQueue.cpp:579,677,693` |
