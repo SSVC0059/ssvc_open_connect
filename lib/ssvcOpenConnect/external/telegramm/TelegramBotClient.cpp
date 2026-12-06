@@ -3,6 +3,7 @@
 #include "core/SsvcCommandsQueue.h"
 #include "core/StatefulServices/AlarmThresholdService/AlarmThresholdService.h"
 #include "core/StatefulServices/SensorDataService/SensorDataService.h"
+#include "core/TlsHeap/TlsHeapAllocator.h"
 #include "core/rectification/RectificationProcess.h"
 #include "core/SsvcSettings/SsvcSettings.h"
 
@@ -184,8 +185,13 @@ bool TelegramBotClient::startBoot(TelegramSettingsService* settingsService, Boot
         return false;
     }
 
-    _settingsService = settingsService;
-    if (onDone != nullptr) {
+    // Поля _settingsService/_bootDoneFn/_bootDoneCtx читает воркер, а пишет
+    // REST-задача. Записывать их при каждом enable() — гонка, даже если
+    // значение то же самое. Аргументы постоянны (сервис-синглтон и одна
+    // статическая функция-колбэк), поэтому привязываем их один раз — до
+    // создания задачи, когда читать их ещё некому.
+    if (_bootDoneFn == nullptr) {
+        _settingsService = settingsService;
         _bootDoneFn  = onDone;
         _bootDoneCtx = onDoneCtx;
     }
@@ -254,8 +260,11 @@ void TelegramBotClient::startSession() {
     _nextBootAttemptMs = 0;
     _nextStatusMs = 0;
     // 0 означает «опрос ещё не выполнялся»: условие millis() - 0 >= 0 истинно,
-    // значит настройки прочитаются сразу, а не через 5 с.
-    _nextSettingsPollMs = 0;
+    // значит настройки прочитаются сразу, а не через 5 с. При старте задаём
+    // явный deadline: после 24,8 суток uptime millis() переходит за 2^31, и
+    // знаковая разность с нулём становится отрицательной — иначе первый опрос
+    // откладывался бы до переполнения счётчика.
+    _nextSettingsPollMs = millis();
     _bootFailureReported = false;
     _helloSent = false;
     _apiReady = false;
@@ -381,13 +390,32 @@ void TelegramBotClient::runWorker() {
                 const uint32_t freeHeap = ESP.getFreeHeap();
                 const uint32_t largest =
                     heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-                if (freeHeap < kMinFreeHeapForTls || largest < kMinBlockForTls) {
-                    // Крупный блок нужен mbedTLS для рукопожатия. Пока память
-                    // занята (например, TLS-сессией другого мессенджера),
-                    // попытки бессмысленны — ждём, не тратя 12 с на таймаут.
+
+                // Гейт должен соответствовать тому, какой аллокатор реально
+                // обслуживает mbedTLS. Если буферы TLS уходят в PSRAM, требовать
+                // крупный блок во внутренней RAM бессмысленно: там остаются
+                // только мелкие контексты, и проверка 20 КБ откладывала бы
+                // подключение при живой PSRAM. Когда аллокатор не установлен,
+                // требование к internal сохраняется.
+                const bool psramAllocator = tls_heap::psramAllocatorInstalled();
+                const uint32_t largestPsram =
+                    psramAllocator
+                        ? heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)
+                        : 0;
+                const bool internalStarved =
+                    psramAllocator ? (freeHeap < kMinFreeHeapForTls)
+                                   : (freeHeap < kMinFreeHeapForTls ||
+                                      largest < kMinBlockForTls);
+                const bool psramStarved = psramAllocator && largestPsram < kMinBlockForTls;
+
+                if (internalStarved || psramStarved) {
+                    // Ждём, не тратя 12 с на заведомо провальный таймаут.
                     ESP_LOGW("TelegramBotClient",
-                             "Not enough memory for TLS: free=%u largest=%u — waiting",
-                             static_cast<unsigned>(freeHeap), static_cast<unsigned>(largest));
+                             "Not enough memory for TLS: free=%u internal=%u psram=%u%s — waiting",
+                             static_cast<unsigned>(freeHeap),
+                             static_cast<unsigned>(largest),
+                             static_cast<unsigned>(largestPsram),
+                             psramAllocator ? " (psram)" : "");
                     _nextBootAttemptMs = millis() + kStatusIntervalMs;
                 } else {
                     ++_bootAttempt;
@@ -410,6 +438,14 @@ void TelegramBotClient::runWorker() {
                             continue;
                         }
                         _apiReady = true;
+                        // shutoff() мог выполниться сразу после проверки выше.
+                        // Перепроверяем флаг уже после публикации готовности:
+                        // если подсистему выключили, снимаем _apiReady, чтобы
+                        // isApiReady() не врал, и не шлём колбэк с приветствием.
+                        if (!_runRequested) {
+                            _apiReady = false;
+                            continue;
+                        }
                         _bootAttempt = 0;
                         _nextStatusMs = millis() + kStatusIntervalMs;
                         _bootFailureReported = false;
@@ -479,11 +515,21 @@ void TelegramBotClient::runWorker() {
             if (static_cast<int32_t>(millis() - _nextSettingsPollMs) >= 0) {
                 _nextSettingsPollMs = millis() + kSettingsPollMs;
                 const String prevToken = token;
+                const String prevChat  = chatID;
                 readSettingsFromService();
                 if (token != prevToken) {
                     ESP_LOGI("TelegramBotClient", "Token changed — restarting session");
                     resetSession();
                     continue;
+                }
+                if (chatID != prevChat) {
+                    // statusMessageID относится к прежнему чату: редактировать
+                    // его в новом нельзя — сообщения там нет, и каждая попытка
+                    // падала бы с «message to edit not found». Сбрасываем id,
+                    // чтобы следующая отправка создала новое сообщение.
+                    ESP_LOGI("TelegramBotClient", "Chat ID changed — new status message");
+                    statusMessageID = 0;
+                    _helloSent = false;
                 }
             }
             // Нажатия inline-кнопок приходят как update'ы: их нужно вычитывать,
@@ -507,6 +553,12 @@ void TelegramBotClient::notifyBootDone(const bool ok) {
 
 void TelegramBotClient::sendStatusIfDue() {
     if (millis() < _nextStatusMs) {
+        return;
+    }
+    // FastBot2 переподключается, если отправить сообщение при незавершённом
+    // getUpdates: это лишнее рукопожатие и ~1 с простоя задачи. Пропускаем
+    // цикл, не сдвигая дедлайн, — статус уйдёт на следующей итерации.
+    if (_bot.isPolling()) {
         return;
     }
     _nextStatusMs = millis() + kStatusIntervalMs;
@@ -567,12 +619,31 @@ void TelegramBotClient::handleCallbackQuery(fb::Update& update) {
     // во время обработки update — поэтому отвечаем сразу, а не откладываем.
     Text callbackId = update.query().id();
 
+    // Кнопка остаётся живой в том чате, куда сообщение было отправлено. Если
+    // Chat ID потом поменяли, старое сообщение в прежнем чате продолжает
+    // работать, а в группе нажать кнопку может любой участник. Принимаем
+    // команду только из чата, который сейчас настроен.
+    // Если message в update нет, id() вернёт пустой Text, и проверка ниже
+    // отклонит такой callback.
+    String callbackChatId;
+    update.query().message().chat().id().toString(callbackChatId);
+    if (callbackChatId.isEmpty() || callbackChatId != chatID) {
+        ESP_LOGW("TelegramBotClient",
+                 "Callback from foreign chat rejected (configured chat %s)",
+                 chatID.isEmpty() ? "not set" : "differs");
+        _bot.answerCallbackQuery(callbackId, Text("Команда не из настроенного чата"),
+                                 /*show_alert=*/true);
+        return;
+    }
+
     if (data == "/rect_stop") {
+        // emergencyStop() подтверждает только постановку в safety-очередь:
+        // отправка в SSVC идёт асинхронно, и результат здесь неизвестен.
         const bool accepted = SsvcCommandsQueue::getQueue().emergencyStop();
         ESP_LOGW("TelegramBotClient", "Telegram button: rect_stop -> %s",
                  accepted ? "queued" : "rejected (command queue not ready)");
         _bot.answerCallbackQuery(callbackId,
-                                 accepted ? Text("Ректификация остановлена")
+                                 accepted ? Text("STOP поставлен в очередь")
                                           : Text("Не удалось: очередь команд не готова"),
                                  /*show_alert=*/!accepted);
         return;
