@@ -1002,8 +1002,12 @@ bool SsvcSettings::Builder::applySettings() {
       }
       skippedList += item;
     }
+    // Пустая версия означает не «старое устройство», а отсутствие ответа на
+    // VERSION: «(API )» в журнале читалось как признак несовместимости и
+    // уводило диагностику к обновлению прошивки SSVC.
+    const std::string deviceApi = settings.getSsvcApiVersion();
     ESP_LOGW("SsvcSettings", "applySettings: поля не ушли на устройство (API %s): %s",
-             settings.getSsvcApiVersion().c_str(), skippedList.c_str());
+             deviceApi.empty() ? "неизвестна" : deviceApi.c_str(), skippedList.c_str());
   }
 
   if (!_failedCommands.empty()) {

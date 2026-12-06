@@ -31,9 +31,21 @@
 #include "core/TlsHeap/TlsHeapAllocator.h"
 #include "external/telegramm/TelegramBotClient.h"
 
+#include <atomic>
+
 #ifndef FT_DEBUG_LOG
 #define FT_DEBUG_LOG 0
 #endif
+
+namespace {
+/// Приветствие уже отправлено в текущем сеансе связи. Раньше обработчик BIT11
+/// вызывал sendHello() на каждый успешный VERSION: пять STATUS на ответ, и
+/// серия ручных запросов версии (или повторы VERSION) раздувала очередь
+/// десятками команд, ничего не сообщая пользователю. Признак снимается
+/// восстановлением UART (resetHelloSession): после перезапуска SSVC
+/// приветствие снова уместно.
+std::atomic<bool> helloSent{false};
+} // namespace
 
 
 SsvcOpenConnect& SsvcOpenConnect::getInstance() {
@@ -227,14 +239,31 @@ void SsvcOpenConnect::begin(AsyncWebServer& server,
 }
 
 void SsvcOpenConnect::sendHello() {
-    SsvcCommandsQueue::getQueue().status("Привет!");
+    // exchange, а не чтение с последующей записью: одновременно приветствие
+    // отправляет только один обработчик, остальные ответы VERSION пропускаются.
+    if (helloSent.exchange(true)) {
+        return;
+    }
+    SsvcCommandsQueue& queue = SsvcCommandsQueue::getQueue();
+    // Очередь переполнена или тракт не готов — приветствие не ушло. Признак
+    // возвращается, чтобы следующий ответ VERSION попробовал снова: иначе
+    // одно неудачное приветствие терялось бы до обрыва связи.
+    if (!queue.status("Привет!")) {
+        ESP_LOGW(TAG, "sendHello: приветствие не поставлено в очередь");
+        helloSent.store(false);
+        return;
+    }
     const std::string version = SsvcSettings::init().getSsvcVersion();
-    SsvcCommandsQueue::getQueue().status(std::string("SSVC: ") + version);
+    queue.status(std::string("SSVC: ") + version);
     const std::string versionApi = SsvcSettings::init().getSsvcApiVersion();
-    SsvcCommandsQueue::getQueue().status((String("API: ") + versionApi.c_str()).c_str());
-    SsvcCommandsQueue::getQueue().status("OpenConnect");
+    queue.status((String("API: ") + versionApi.c_str()).c_str());
+    queue.status("OpenConnect");
     const std::string versionOC = APP_VERSION;
-    SsvcCommandsQueue::getQueue().status("v:  " + versionOC);
+    queue.status("v:  " + versionOC);
+}
+
+void SsvcOpenConnect::resetHelloSession() {
+    helloSent.store(false);
 }
 
 void SsvcOpenConnect::subsystemManager()

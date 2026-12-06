@@ -41,6 +41,11 @@
 // pushCommandInQueue давал неверную длительность при tick != 1 мс.
 #define TIMEOUT pdMS_TO_TICKS(3000)
 #define GET_SETTINGS_REQUEST_TIMER 30000
+/// Задержка перед повтором VERSION: первый повтор через 10 с, дальше 30 с.
+#define VERSION_RETRY_FIRST_MS 10000
+#define VERSION_RETRY_NEXT_MS 30000
+/// Предел повторов подряд: после него ждём восстановления связи или перезагрузки.
+#define VERSION_RETRY_MAX 3
 
 enum class SsvcCommandType
 {
@@ -218,6 +223,20 @@ public:
   void scheduleUartRetryTimer() const;
 
   /**
+   * @brief Повтор VERSION после таймаута при исправной связи.
+   *
+   * Ответ на VERSION мог потеряться, а без версии API интерфейс показывает
+   * «версия не поддерживается» и отбрасывает SET-поля. Раньше повтор был только
+   * по uart_retry_timer, который взводится лишь при uartCommunicationError, то
+   * есть терялся ровно самый частый случай: линия цела, ответ не дошёл.
+   * Повторы ограничены и не мешают штатному обмену.
+   */
+  void scheduleVersionRetryTimer() const;
+
+  /// Версия API получена: снять запланированный повтор и обнулить бюджет.
+  void cancelVersionRetryTimer() const;
+
+  /**
    * @brief Описание последней отбраковки команды по версии API.
    *
    * Пусто, если отбраковок не было. Заполняется в единой точке постановки в
@@ -314,6 +333,13 @@ private:
   mutable std::mutex _timerMutex;
   TimerHandle_t _settingsTimer = nullptr;
   mutable TimerHandle_t _uartRetryTimer = nullptr;
+  /// Повтор VERSION после таймаута: отдельный таймер, потому что он не зависит
+  /// от uartCommunicationError и живёт по своему расписанию.
+  mutable TimerHandle_t _versionRetryTimer = nullptr;
+  /// Повтор уже поставлен в расписание (защита от нескольких таймаутов подряд).
+  mutable bool _versionRetryPending = false;
+  /// Сколько повторов VERSION реально отправлено подряд; сбрасывается ответом.
+  mutable uint8_t _versionRetrySent = 0;
   static constexpr UBaseType_t COMMAND_QUEUE_LENGTH = 50;
   /**
    * @brief Размер элемента очереди — указателя на команду, а не объекта.
@@ -351,6 +377,7 @@ private:
   bitCallbacks; ///< Коллекция обработчиков
 
   static void uartRetryTimerCallback(TimerHandle_t xTimer);
+  static void versionRetryTimerCallback(TimerHandle_t xTimer);
 
   /**
    * @brief Регистрация обработчика для бита события

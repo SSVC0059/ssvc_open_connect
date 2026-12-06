@@ -392,6 +392,99 @@ void SsvcCommandsQueue::scheduleUartRetryTimer() const {
   }
 }
 
+void SsvcCommandsQueue::versionRetryTimerCallback(TimerHandle_t xTimer) {
+  auto *self = static_cast<SsvcCommandsQueue *>(pvTimerGetTimerID(xTimer));
+  if (self == nullptr) {
+    return;
+  }
+  // Таймер не удаляется: дескриптор переиспользуется следующей постановкой.
+  // xTimerDelete извне при уже стоящем в очереди callback давал висячий
+  // дескриптор, поэтому остановка и удаление здесь не выполняются.
+  uint8_t attempt = 0;
+  uint8_t budget = 0;
+  {
+    const std::lock_guard<std::mutex> lock(self->_timerMutex);
+    // Ответ мог прийти, пока таймер стоял в очереди таймерной службы:
+    // cancelVersionRetryTimer снял pending и сбросил счётчик, повтор не нужен.
+    if (!self->_versionRetryPending) {
+      return;
+    }
+    self->_versionRetryPending = false;
+    // Счётчик растёт только при фактической отправке повтора, а не при
+    // постановке в расписание: серия таймаутов без реальных повторов не должна
+    // съедать бюджет.
+    attempt = ++self->_versionRetrySent;
+    budget = attempt;
+  }
+  ESP_LOGI(TAG, "VERSION retry %u/%u", static_cast<unsigned>(attempt),
+           static_cast<unsigned>(VERSION_RETRY_MAX));
+  if (!self->version()) {
+    // Постановка не удалась (очередь полна или тракт не готов): попытка не
+    // состоялась, поэтому возвращаем её в бюджет. Следующий таймаут VERSION
+    // снова попробует запланировать повтор.
+    const std::lock_guard<std::mutex> lock(self->_timerMutex);
+    if (self->_versionRetrySent == budget) {
+      --self->_versionRetrySent;
+    }
+    ESP_LOGW(TAG, "VERSION retry не поставлен в очередь, попытка возвращена в бюджет");
+  }
+}
+
+void SsvcCommandsQueue::scheduleVersionRetryTimer() const {
+  const std::lock_guard<std::mutex> lock(_timerMutex);
+  // Повтор уже в расписании: второй таймаут VERSION до его срабатывания не
+  // должен ни ставить второй таймер, ни приближать исчерпание бюджета.
+  if (_versionRetryPending) {
+    return;
+  }
+  if (_versionRetrySent >= VERSION_RETRY_MAX) {
+    // Исчерпали бюджет: дальше поможет только восстановление связи или
+    // перезагрузка, иначе таймер будет молотить вечно на молчащем устройстве.
+    return;
+  }
+  if (_versionRetryTimer == nullptr) {
+    // Одноразовый таймер создаётся при первом таймауте и живёт до конца работы
+    // прошивки: пересоздание на каждый повтор давало гонку удаления с уже
+    // поставленным в очередь callback.
+    _versionRetryTimer = xTimerCreate(
+        "version_retry_timer",
+        pdMS_TO_TICKS(VERSION_RETRY_FIRST_MS),
+        pdFALSE,
+        const_cast<SsvcCommandsQueue *>(this),
+        SsvcCommandsQueue::versionRetryTimerCallback);
+    if (_versionRetryTimer == nullptr) {
+      ESP_LOGW(TAG, "Не удалось создать таймер повтора VERSION");
+      return;
+    }
+  }
+  const uint32_t delayMs =
+      _versionRetrySent == 0 ? VERSION_RETRY_FIRST_MS : VERSION_RETRY_NEXT_MS;
+  // xTimerChangePeriod запускает остановленный one-shot таймер сам, поэтому
+  // отдельный xTimerStart не нужен. Проверка возврата одна: при отказе таймер
+  // не взведён и pending не выставляется, иначе callback сработал бы впустую.
+  if (xTimerChangePeriod(_versionRetryTimer, pdMS_TO_TICKS(delayMs), 0) != pdPASS) {
+    ESP_LOGW(TAG, "Не удалось запланировать повтор VERSION");
+    return;
+  }
+  _versionRetryPending = true;
+  ESP_LOGW(TAG, "VERSION не ответил: повтор через %u мс (попытка %u/%u)",
+           static_cast<unsigned>(delayMs),
+           static_cast<unsigned>(_versionRetrySent + 1),
+           static_cast<unsigned>(VERSION_RETRY_MAX));
+}
+
+void SsvcCommandsQueue::cancelVersionRetryTimer() const {
+  const std::lock_guard<std::mutex> lock(_timerMutex);
+  // Ответ пришёл: снимаем запланированный повтор и обнуляем бюджет, чтобы
+  // следующий таймаут VERSION снова получил полный лимит.
+  _versionRetryPending = false;
+  _versionRetrySent = 0;
+  if (_versionRetryTimer != nullptr) {
+    // Только остановка: дескриптор остаётся живым для следующей постановки.
+    xTimerStop(_versionRetryTimer, 0);
+  }
+}
+
 /**
  * @brief Основная задача обработки команд из очереди и отправки их SSVC
  *
@@ -442,6 +535,9 @@ void SsvcCommandsQueue::commandProcessorTask(void *pvParameters) {
     bool preemptedBySafety = false;
     /// Запись журнала уже переведена в терминальное состояние в этой итерации.
     bool journalFinalized = false;
+    /// Номер текущей попытки (с единицы). В журнал и WARN идёт вместе с
+    /// фактически выжданным временем: по ним видно, ждали ли полный таймаут.
+    int attemptNo = 0;
 
     // Команда отменённой или устаревшей лог-сессии до отправки не доходит.
     if (cmd->generation != 0 &&
@@ -486,6 +582,7 @@ void SsvcCommandsQueue::commandProcessorTask(void *pvParameters) {
 
     while (cmd->attempt_count != 0) {
       cmd->attempt_count--;
+      ++attemptNo;
 
       // Поздний ответ уже отброшенной по таймауту команды не должен
       // засчитываться этой: биты ожидания и отказа сбрасываются до записи в
@@ -619,7 +716,8 @@ void SsvcCommandsQueue::commandProcessorTask(void *pvParameters) {
         // маршрутизируется в callback ожидаемого бита.
         command_success = false;
         EventBits_t bits = 0;
-        const TickType_t responseDeadline = xTaskGetTickCount() + cmd->timeout;
+        const TickType_t waitStart = xTaskGetTickCount();
+        const TickType_t responseDeadline = waitStart + cmd->timeout;
         while (bits == 0) {
           const TickType_t left = responseDeadline - xTaskGetTickCount();
           if (left <= 0) {
@@ -663,17 +761,37 @@ void SsvcCommandsQueue::commandProcessorTask(void *pvParameters) {
           outcome = AttemptOutcome::DeviceRejected;
           ESP_LOGW(TAG, "Command %d rejected by device (BIT1)",
                    static_cast<int>(cmd->type));
+        } else if (preemptedBySafety) {
+          // Ожидание снято аварийной командой, а не истекло: в журнал попытки
+          // «no response» не пишем, иначе новый waited_ms выглядит как
+          // досрочный таймаут. Исход разбирается отдельной веткой ниже.
+          outcome = AttemptOutcome::NoResponse;
         } else {
           outcome = AttemptOutcome::NoResponse;
+          // Фактически выжданное время печатается вместе с настройкой таймаута:
+          // по одному интервалу между WARN нельзя отличить «устройство молчит»
+          // от «ожидание оборвалось раньше срока».
+          const uint32_t waitedMs =
+              static_cast<uint32_t>(xTaskGetTickCount() - waitStart) * portTICK_PERIOD_MS;
+          const uint32_t timeoutMs =
+              static_cast<uint32_t>(cmd->timeout) * portTICK_PERIOD_MS;
           // При уже поднятом UART_LINK_LOST отсутствие ответа — ожидаемое
           // следствие, а не новое событие. Не забиваем журнал одним и тем же
           // WARN каждые несколько секунд.
           if (SsvcConnector::getConnector().uartCommunicationError) {
-            ESP_LOGD(TAG, "Command %d: no response while UART link is lost",
-                     static_cast<int>(cmd->type));
+            ESP_LOGD(TAG,
+                     "Command %d: no response while UART link is lost "
+                     "(attempt %d/%d, waited %u ms, timeout %u ms)",
+                     static_cast<int>(cmd->type), attemptNo,
+                     attemptNo + cmd->attempt_count, static_cast<unsigned>(waitedMs),
+                     static_cast<unsigned>(timeoutMs));
           } else {
-            ESP_LOGW(TAG, "Command %d: no response, outcome unknown",
-                     static_cast<int>(cmd->type));
+            ESP_LOGW(TAG,
+                     "Command %d: no response, outcome unknown "
+                     "(attempt %d/%d, waited %u ms, timeout %u ms)",
+                     static_cast<int>(cmd->type), attemptNo,
+                     attemptNo + cmd->attempt_count, static_cast<unsigned>(waitedMs),
+                     static_cast<unsigned>(timeoutMs));
           }
         }
 
@@ -729,6 +847,13 @@ void SsvcCommandsQueue::commandProcessorTask(void *pvParameters) {
         } else {
           self->journalFinish(cmd->journalId, SsvcCommandState::Timeout, 0,
                               "no_response");
+          // Без версии API интерфейс показывает «версия не поддерживается» и
+          // режет SET-поля, поэтому именно VERSION повторяется отдельно от
+          // uart_retry_timer (тот взводится только при потере связи).
+          if (cmd->type == SsvcCommandType::VERSION &&
+              !SsvcConnector::getConnector().uartCommunicationError) {
+            self->scheduleVersionRetryTimer();
+          }
         }
       }
 
@@ -782,6 +907,9 @@ void SsvcCommandsQueue::registerCallbackCommands() {
       result = true;
     }
     if (result) {
+      // Ответ пришёл — запланированный повтор VERSION больше не нужен, а бюджет
+      // повторов сбрасывается: следующий таймаут снова получит полный лимит.
+      SsvcCommandsQueue::getQueue().cancelVersionRetryTimer();
       SsvcOpenConnect::sendHello();
     }
     return result;
@@ -960,7 +1088,6 @@ bool SsvcCommandsQueue::pushCommandInQueue(const SsvcCommandType type,
     }
 
     if (!SsvcApiCapabilities::filterSetParameters(branchFiltered, deviceCode, skipped, filtered)) {
-      // Ни один параметр команды не поддерживается версией устройства.
       int feature = SsvcApiCapabilities::FEATURE_BASE;
       SsvcUartApiSpec::ApiVersion required = SsvcApiCapabilities::minSupportedApiVersion();
       if (!skipped.empty()) {
@@ -969,11 +1096,34 @@ bool SsvcCommandsQueue::pushCommandInQueue(const SsvcCommandType type,
         feature = requirement.feature;
         required = requirement.minVersion;
       }
-      ESP_LOGW(TAG, "SET отклонён: ни один параметр не поддерживается устройством (API %s)",
-               deviceApi.c_str());
       if (skippedOut != nullptr) {
         skippedOut->insert(skippedOut->end(), skipped.begin(), skipped.end());
       }
+      // Пока VERSION не ответил, deviceCode == 0 и фильтр работает пессимистично:
+      // отбрасывается всё сверх базового набора. Это не «устройство старее», а
+      // «версия API неизвестна» — иначе диагноз уводит в сторону обновления
+      // прошивки SSVC, хотя чинить надо обмен командой VERSION.
+      if (!SsvcApiCapabilities::isVersionKnown(deviceCode)) {
+        // Код 0 означает две разные причины: ответ на VERSION не пришёл вовсе
+        // (пустая строка) или пришёл, но API не разобран. Текст должен
+        // называть именно ту, что произошла, иначе диагноз снова уводит.
+        if (deviceApi.empty()) {
+          ESP_LOGW(TAG,
+                   "SET отклонён: версия API неизвестна (VERSION не ответил), "
+                   "нельзя проверить поддержку полей");
+        } else {
+          ESP_LOGW(TAG,
+                   "SET отклонён: версия API не распознана ('%s'), "
+                   "нельзя проверить поддержку полей",
+                   deviceApi.c_str());
+        }
+        journalRejected(commandNameFor(type), parameters, "api_unknown");
+        rememberRejection("api_unknown", "", "", deviceApi);
+        return false;
+      }
+      // Ни один параметр команды не поддерживается версией устройства.
+      ESP_LOGW(TAG, "SET отклонён: ни один параметр не поддерживается устройством (API %s)",
+               deviceApi.c_str());
       journalRejected(commandNameFor(type), parameters, "no_supported_params");
       rememberRejection("no_supported_params", SsvcApiCapabilities::featureName(feature),
                         SsvcUartApiSpec::formatApiVersion(required), deviceApi);

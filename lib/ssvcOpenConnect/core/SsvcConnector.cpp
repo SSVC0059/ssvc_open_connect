@@ -383,7 +383,23 @@ constexpr std::size_t kMaxDiscardedBytes = 4096;
     }
 
     lineBuffer[lineLength] = '\0';
+
+    // Пустая и пробельная строка — не кадр. SSVC может прислать лишний '\n'
+    // между кадрами, а deserializeJson("") и deserializeJson(" \n") возвращают
+    // EmptyInput. Считать это ошибкой разбора нельзя: пять таких строк подряд
+    // поднимали ложный UART_LINK_LOST с аварийным уведомлением, хотя обмен при
+    // этом исправен.
     const char* data = lineBuffer;
+    bool hasNonSpace = false;
+    for (const char* symbol = data; *symbol != '\0'; ++symbol) {
+      if (*symbol != ' ' && *symbol != '\t') {
+        hasNonSpace = true;
+        break;
+      }
+    }
+    if (!hasNonSpace) {
+      continue;
+    }
 
     JsonDocument doc;
     DeserializationError error = deserializeJson(doc, data);
@@ -450,6 +466,9 @@ constexpr std::size_t kMaxDiscardedBytes = 4096;
       if (self->uartCommunicationError) {
         if (!SsvcLogProtocol::getTransfer().isBlocked()) {
           ESP_LOGI("SsvcConnector", "SSVC connected, requesting settings and version");
+          // Связь восстановлена — это новый сеанс: приветствие с версиями будет
+          // отправлено на первый успешный VERSION, даже если версии не менялись.
+          SsvcOpenConnect::resetHelloSession();
           SsvcCommandsQueue::getQueue().getSettings();
           SsvcCommandsQueue::getQueue().version();
           AlarmMonitor::getInstance().clearHardwareFault("ssvc_uart", 0);
