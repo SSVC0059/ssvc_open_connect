@@ -59,7 +59,13 @@ public:
   SsvcOpenConnect(const SsvcOpenConnect&) = delete;
   void operator=(const SsvcOpenConnect&) = delete;
 
+  /// Приветствие SSVC: пять STATUS с версиями. Отправляется один раз за сеанс
+  /// связи, повторный ответ VERSION его не дублирует.
   static void sendHello();
+
+  /// Начать новый сеанс связи: после потери и восстановления UART приветствие
+  /// снова уместно, даже если версии не изменились.
+  static void resetHelloSession();
 
 private:
   SsvcOpenConnect() = default;

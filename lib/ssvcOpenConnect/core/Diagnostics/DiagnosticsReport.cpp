@@ -412,6 +412,7 @@ std::string buildLogHeader()
                                                                                           : "false")
         << " rx=" << uart.rxBytes << " tx=" << uart.txBytes << " frames=" << uart.framesOk
         << " parse_errors=" << uart.parseErrors << " silence_steps=" << uart.silenceSteps
+        << " blank_lines=" << uart.blankLines
         << " link_lost=" << uart.linkLost << " link_recovered=" << uart.linkRecovered
         << " last_rx_age_ms=" << uart.lastRxAgeMs << "\n";
     out << "# wifi: status=" << wifi.status << " ssid=" << wifi.ssid << " rssi=" << wifi.rssi

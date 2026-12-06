@@ -88,6 +88,11 @@ void CommandHandler::handleCommand(AsyncWebServerRequest* request, JsonVariant& 
 
             if (reason == "feature_unsupported") {
                 request->send(409, "text/plain", "Command unsupported by device API");
+            } else if (reason == "api_unknown") {
+                // Версия API ещё не получена: это не «старая прошивка», а
+                // отсутствие ответа на VERSION. 503 — запрос можно повторить.
+                request->send(503, "text/plain",
+                              "Device API version is unknown (VERSION has not answered yet)");
             } else if (reason == "queue_full") {
                 request->send(503, "text/plain", "Command queue is full");
             } else {

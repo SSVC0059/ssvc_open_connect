@@ -88,6 +88,11 @@ void UartDiagnostics::onDiscardedBytes(std::size_t bytes)
     _discardedBytes.fetch_add(static_cast<uint32_t>(bytes));
 }
 
+void UartDiagnostics::onBlankLine()
+{
+    _blankLines.fetch_add(1);
+}
+
 void UartDiagnostics::onFrameTimeout()
 {
     _frameTimeouts.fetch_add(1);
@@ -191,6 +196,7 @@ void UartDiagnostics::fillJson(JsonObject& out) const
     out["frame_timeouts"] = _frameTimeouts.load();
     out["partial_frame_drops"] = _partialFrameDrops.load();
     out["discarded_bytes"] = _discardedBytes.load();
+    out["blank_lines"] = _blankLines.load();
     out["backlog_last"] = _backlogLast.load();
     out["backlog_max"] = _backlogMax.load();
     out["tx_commands"] = _txCommands.load();
@@ -282,6 +288,7 @@ UartDiagnostics::Stats UartDiagnostics::stats() const
     s.frameTimeouts = _frameTimeouts.load();
     s.partialFrameDrops = _partialFrameDrops.load();
     s.discardedBytes = _discardedBytes.load();
+    s.blankLines = _blankLines.load();
     s.backlogLast = _backlogLast.load();
     s.backlogMax = _backlogMax.load();
     s.txCommands = _txCommands.load();

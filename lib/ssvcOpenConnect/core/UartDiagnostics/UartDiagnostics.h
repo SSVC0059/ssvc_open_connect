@@ -48,6 +48,9 @@ public:
         uint32_t frameTimeouts{0};
         uint32_t partialFrameDrops{0};
         uint32_t discardedBytes{0};
+        /// Пустые и пробельные строки, пропущенные между кадрами. Отдельный
+        /// счётчик, чтобы видеть, присылает ли SSVC лишние переводы строки.
+        uint32_t blankLines{0};
         uint32_t backlogLast{0};
         uint32_t backlogMax{0};
         uint32_t txCommands{0};
@@ -72,6 +75,8 @@ public:
     void onSilenceStep(int currentErrorCounter, bool logBlocked);
     void onPartialFrameTimeout(std::size_t droppedBytes);
     void onOversizeFrame();
+    /// Пустая или пробельная строка между кадрами: не кадр и не ошибка разбора.
+    void onBlankLine();
     void onDiscardedBytes(std::size_t bytes);
     void onFrameTimeout();
     void onParseError(const char* error, const char* frame, int currentErrorCounter = -1);
@@ -103,6 +108,7 @@ private:
     std::atomic<uint32_t> _frameTimeouts{0};
     std::atomic<uint32_t> _partialFrameDrops{0};
     std::atomic<uint32_t> _discardedBytes{0};
+    std::atomic<uint32_t> _blankLines{0};
     std::atomic<uint32_t> _backlogLast{0};
     std::atomic<uint32_t> _backlogMax{0};
     std::atomic<uint32_t> _txCommands{0};
