@@ -272,6 +272,29 @@ public:
 
         std::size_t o = 0;
         const auto put = [&](char c) {
+            const unsigned char value = static_cast<unsigned char>(c);
+            // ArduinoJson не экранирует C0/DEL, кроме \b, \f, \n, \r, \t.
+            // Остальные управляющие байты попадали в JSON как есть, и браузерный
+            // JSON.parse падал с "Bad control character in string literal".
+            // Табуляцию оставляем, остальные байты показываем как \xNN:
+            // это и валидный JSON после экранирования обратной косой черты,
+            // и байты кадра UART остаются различимыми в отчёте.
+            if (value < 0x20 || value == 0x7F) {
+                if (value == '\t') {
+                    if (o + 1 < cap) {
+                        out[o++] = c;
+                    }
+                    return;
+                }
+                static constexpr char kHex[] = "0123456789ABCDEF";
+                if (o + 4 < cap) {
+                    out[o++] = '\\';
+                    out[o++] = 'x';
+                    out[o++] = kHex[value >> 4];
+                    out[o++] = kHex[value & 0x0F];
+                }
+                return;
+            }
             if (o + 1 < cap) {
                 out[o++] = c;
             }

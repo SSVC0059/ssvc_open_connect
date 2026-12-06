@@ -119,6 +119,27 @@ TEST_CASE("DebugLogRing redacts common secrets")
     CHECK(redacted("SSVC connected") == "SSVC connected");
 }
 
+TEST_CASE("DebugLogRing escapes control bytes instead of emitting them raw")
+{
+    // Такой кадр UART раньше попадал в JSON как есть: ArduinoJson не экранирует
+    // C0/DEL, и браузерный JSON.parse падал с "Bad control character".
+    const std::string input = std::string("A") + '\x01' + '\x1B' + '\n' + '\x7F' + "B\tC";
+    const std::string output = redacted(input);
+
+    CHECK(output.find('\x01') == std::string::npos);
+    CHECK(output.find('\x1B') == std::string::npos);
+    CHECK(output.find('\n') == std::string::npos);
+    CHECK(output.find('\x7F') == std::string::npos);
+    CHECK(output.find("\\x01") != std::string::npos);
+    CHECK(output.find("\\x1B") != std::string::npos);
+    CHECK(output.find("\\x0A") != std::string::npos);
+    CHECK(output.find("\\x7F") != std::string::npos);
+    // Обычная табуляция не является проблемой для JSON и остаётся читаемой.
+    CHECK(output.find('\t') != std::string::npos);
+    CHECK(output.find("A") != std::string::npos);
+    CHECK(output.find("B") != std::string::npos);
+}
+
 TEST_CASE("DebugLogRing clear resets counters")
 {
     DebugLogRing::Entry storage[2]{};

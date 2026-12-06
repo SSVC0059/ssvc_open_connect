@@ -155,8 +155,9 @@ curl -sS -OJ "http://DEVICE_IP/rest/debug/report?download=1" \
 2. `uart.last_rx_age_ms` — как давно был любой байт от SSVC.
 3. `uart.parse_errors` и `uart.current_error_counter` — растут ли ошибки разбора
    подряд (порог `threshold = 5`).
-4. `uart.last_parse_error.frame` — что именно пришло; кадр обрезан до 160 байт и
-   очищен от секретов.
+4. `uart.last_parse_error.frame` — что именно пришло; кадр обрезан до 160 байт,
+   очищен от секретов, а управляющие байты показаны как `\xNN` (иначе ответ
+   перестаёт быть валидным JSON).
 5. `uart.silence_steps` против `uart.silence_steps_blocked` — шаги тишины во время
    GET_LOG не считаются ошибкой связи.
 6. `uart.link_events` — причина и время потери/восстановления.

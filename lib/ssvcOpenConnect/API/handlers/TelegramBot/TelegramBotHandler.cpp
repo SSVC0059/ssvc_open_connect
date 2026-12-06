@@ -1,7 +1,34 @@
 #include "TelegramBotHandler.h"
 
+#include "core/StatefulServices/TelegramSettingsService/TelegramSettingsService.h"
 #include "core/SubsystemManager/SubsystemManager.h"
 #include "external/telegramm/TelegramBotClient.h"
+
+namespace {
+
+/**
+ * Убирает управляющие байты и окружающие пробелы.
+ *
+ * Токен из BotFather и числовой chat_id не содержат C0/DEL, но при вставке
+ * из буфера туда попадают переводы строк и другие невидимые байты. Если
+ * сохранить их как есть, GET /rest/telegram/config отдаёт невалидный JSON
+ * и браузер показывает "Bad control character in string literal".
+ */
+String sanitizeTelegramValue(const String& value)
+{
+    String clean;
+    clean.reserve(value.length());
+    for (std::size_t i = 0; i < value.length(); ++i) {
+        const unsigned char c = static_cast<unsigned char>(value[i]);
+        if (c >= 0x20 && c != 0x7F) {
+            clean += static_cast<char>(c);
+        }
+    }
+    clean.trim();
+    return clean;
+}
+
+} // namespace
 
 TelegramBotHandler::TelegramBotHandler()
 = default;
@@ -45,14 +72,24 @@ void TelegramBotHandler::updateSettings(AsyncWebServerRequest* request, JsonVari
     }
 
     if (json["token"].is<std::string>()) {
-        const auto token = json["token"].as<String>();
-        ESP_LOGD(TAG, "Received token: %s", token.c_str());
+        const String token = sanitizeTelegramValue(json["token"].as<String>());
+        if (token.isEmpty()) {
+            root["result"] = false;
+            root["error"] = "empty_token";
+            response->setLength();
+            String str;
+            serializeJson(root, str);
+            request->send(400, "application/json", str);
+            delete response;
+            return;
+        }
+        ESP_LOGD(TAG, "Received token (%u chars)", static_cast<unsigned>(token.length()));
         TelegramBotClient::bot().setBotToken(token);
         result = true;
     }
 
     if (json["chat_id"].is<const char*>() || json["chat_id"].is<std::string>()) {
-        const auto chat_id = json["chat_id"].as<String>();
+        const String chat_id = sanitizeTelegramValue(json["chat_id"].as<String>());
         ESP_LOGD(TAG, "Received chat_id: %s", chat_id.c_str());
         TelegramBotClient::bot().setChatID(chat_id);
         result = true;
@@ -82,8 +119,22 @@ void TelegramBotHandler::getSettings(AsyncWebServerRequest* request)
 {
     AsyncJsonResponse* response = new AsyncJsonResponse();
     JsonObject root = response->getRoot();
-    const String token = TelegramBotClient::bot().getBotToken();
-    const String chat_id = TelegramBotClient::bot().getChatId();
+
+    // Источник истины — сохранённые настройки, а не runtime-поля клиента:
+    // при выключенной подсистеме бот ещё не запускался и его token пуст,
+    // хотя в /config/telegram.json токен уже может быть сохранён.
+    String token;
+    String chat_id;
+    if (TelegramSettingsService* settings = TelegramSettingsService::getInstance()) {
+        settings->read([&](const TelegramSettings& value) {
+            token = sanitizeTelegramValue(value.botToken);
+            chat_id = sanitizeTelegramValue(value.chatId);
+        });
+    } else {
+        token = sanitizeTelegramValue(TelegramBotClient::bot().getBotToken());
+        chat_id = sanitizeTelegramValue(TelegramBotClient::bot().getChatId());
+    }
+
     root["token"] = token.c_str();
     root["chat_id"] = chat_id.c_str();
     response->setLength();

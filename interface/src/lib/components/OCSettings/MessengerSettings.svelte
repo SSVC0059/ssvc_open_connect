@@ -10,8 +10,8 @@
 		onToggleVk
 	}: {
 		subsystemsState: SubsystemsState;
-		onToggleTelegram: () => Promise<void>;
-		onToggleVk: () => Promise<void>;
+		onToggleTelegram: () => Promise<boolean | void>;
+		onToggleVk: () => Promise<boolean | void>;
 	} = $props();
 
 	const vkFeature = $derived(
@@ -22,7 +22,10 @@
 <div class="flex min-w-0 flex-col gap-5">
 	<section class="space-y-3">
 		<h3 class="text-base-content/50 text-xs font-semibold tracking-wide uppercase">Telegram</h3>
-		<TelegramSettings disabled={!subsystemsState.telegram_bot} onToggle={onToggleTelegram} />
+		<TelegramSettings
+			subsystemEnabled={subsystemsState.telegram_bot}
+			onToggle={onToggleTelegram}
+		/>
 	</section>
 
 	{#if vkFeature}

@@ -21,8 +21,8 @@ curl -X PUT http://DEVICE_IP/rest/telegram/config \
      -H "Authorization: Bearer YOUR_AUTH_TOKEN" \
      -H "Content-Type: application/json" \
      -d '{
-           "botToken": "YOUR_NEW_BOT_TOKEN",
-           "chatId": "YOUR_CHAT_ID"
+           "token": "YOUR_NEW_BOT_TOKEN",
+           "chat_id": "YOUR_CHAT_ID"
          }'
 ```
 
@@ -34,15 +34,20 @@ JSON-объект с обновленными параметрами конфи�
 
 ```json
 {
-  "botToken": "YOUR_NEW_BOT_TOKEN",
-  "chatId": "YOUR_CHAT_ID"
+  "token": "YOUR_NEW_BOT_TOKEN",
+  "chat_id": "YOUR_CHAT_ID"
 }
 ```
+
+Токен можно сохранить и при выключенной подсистеме Telegram: настройки
+записываются в конфиг, а бот прочитает их при следующем включении и
+перезагрузке. Управляющие байты из значений удаляются, пустой токен
+отвергается.
 
 ### Ответы
 
 *   **`200 OK`**: Настройки успешно обновлены.
-*   **`400 Bad Request`**: Ошибка в формате запроса.
+*   **`400 Bad Request`**: Ошибка в формате запроса или пустой токен.
 *   **`401 Unauthorized`**: Ошибка аутентификации.
 *   **`500 Internal Server Error`**: Внутренняя ошибка сервера.
 
@@ -73,10 +78,13 @@ curl -X GET http://DEVICE_IP/rest/telegram/config \
 
     ```json
     {
-      "botToken": "YOUR_CURRENT_BOT_TOKEN",
-      "chatId": "YOUR_CHAT_ID"
+      "token": "YOUR_CURRENT_BOT_TOKEN",
+      "chat_id": "YOUR_CHAT_ID"
     }
     ```
+
+    Настройки читаются из сохранённого конфига, поэтому токен виден и при
+    выключенной подсистеме.
 *   **`401 Unauthorized`**: Ошибка аутентификации.
 *   **`500 Internal Server Error`**: Внутренняя ошибка сервера.
 
