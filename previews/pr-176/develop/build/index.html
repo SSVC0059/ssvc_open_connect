@@ -2538,13 +2538,24 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#_7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ночная сборка
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#_7" class="md-nav__link">
+  <a href="#_8" class="md-nav__link">
     <span class="md-ellipsis">
       
         Локальный предпросмотр документации
@@ -2567,7 +2578,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#_8" class="md-nav__link">
+  <a href="#_9" class="md-nav__link">
     <span class="md-ellipsis">
       
         Как проверить, что слежение включено
@@ -3068,6 +3079,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../api/debug/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API диагностики
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../api/events/" class="md-nav__link">
         
   
@@ -3540,13 +3579,24 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#_7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ночная сборка
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
 </li>
       
         <li class="md-nav__item">
-  <a href="#_7" class="md-nav__link">
+  <a href="#_8" class="md-nav__link">
     <span class="md-ellipsis">
       
         Локальный предпросмотр документации
@@ -3569,7 +3619,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#_8" class="md-nav__link">
+  <a href="#_9" class="md-nav__link">
     <span class="md-ellipsis">
       
         Как проверить, что слежение включено
@@ -3857,8 +3907,25 @@ preflight вручную:</p>
 <li>При теге <code>v0.2.6.1</code> → версия <code>0-2-6-1</code></li>
 <li>При PR → версия <code>pr-{sha8}</code></li>
 </ul>
+<h3 id="_7">Ночная сборка</h3>
+<p>Workflow: <code>.github/workflows/nightly.yaml</code>, запускается вручную через
+<code>workflow_dispatch</code>.</p>
+<ul>
+<li>Версия остаётся плавающей: <code>APP_VERSION</code> = <code>&lt;три сегмента&gt;-nightly</code>
+  (для <code>0.2.10.1</code> → <code>0.2.10-nightly</code>).</li>
+<li>В каждую ночную прошивку передаётся <code>BUILD_ID</code> вида <code>&lt;run_number&gt;-&lt;sha7&gt;</code>.
+  Он уникален для запуска и встраивается через <code>PLATFORMIO_BUILD_FLAGS</code>.</li>
+<li><code>BUILD_ID</code> виден в <strong>Система → Диагностика</strong>, в JSON-отчёте
+  (<code>firmware.build_id</code>) и в заголовке скачиваемого лога (<code># firmware=... build=...</code>).</li>
+<li>Тег релиза остаётся <code>v&lt;версия&gt;-nightly</code>; старый ночной релиз удаляется.
+  В названии релиза указываются версия, Build ID и дата:
+  <code>Nightly 0.2.10-nightly (1234-a1b2c3d) — 2026-12-06</code>.</li>
+<li>Имена файлов прошивки не меняются между ночными сборками. Чтобы понять,
+  какой файл скачан, смотрите Build ID в названии релиза и в диагностике
+  после прошивки; MD5 лежит рядом с <code>.bin</code>.</li>
+</ul>
 <hr>
-<h2 id="_7">Локальный предпросмотр документации</h2>
+<h2 id="_8">Локальный предпросмотр документации</h2>
 <p>Запускайте через скрипт:</p>
 <div class="highlight"><pre><span></span><code><span class="p">.\</span><span class="n">scripts</span><span class="p">\</span><span class="n">docs</span><span class="p">\</span><span class="n">docs_serve</span><span class="p">.</span><span class="n">ps1</span>          <span class="c"># Windows</span>
 </code></pre></div>
@@ -3879,7 +3946,7 @@ preflight вручную:</p>
 <p>Если запускаете вручную, добавляйте флаг:</p>
 <div class="highlight"><pre><span></span><code>mkdocs<span class="w"> </span>serve<span class="w"> </span>--livereload
 </code></pre></div>
-<h3 id="_8">Как проверить, что слежение включено</h3>
+<h3 id="_9">Как проверить, что слежение включено</h3>
 <p>В выводе должна быть строка:</p>
 <div class="highlight"><pre><span></span><code>INFO -  [12:27:18] Watching paths for changes: 'docs', 'mkdocs.yml'
 </code></pre></div>
