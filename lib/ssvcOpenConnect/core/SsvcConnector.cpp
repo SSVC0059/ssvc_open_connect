@@ -398,6 +398,9 @@ constexpr std::size_t kMaxDiscardedBytes = 4096;
       }
     }
     if (!hasNonSpace) {
+      // Пустая строка — не кадр и не ошибка. Счётчик показывает, присылает ли
+      // SSVC лишние переводы строки: по нему видно, чья это особенность.
+      UartDiagnostics::instance().onBlankLine();
       continue;
     }
 
