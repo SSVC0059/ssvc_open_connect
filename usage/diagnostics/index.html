@@ -1059,7 +1059,68 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#debug-log" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Отладочный лог и отчёт
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Отладочный лог и отчёт">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
   <a href="#_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Что показывает вкладка
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#uart" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Как читать при отвале UART
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#wi-fi" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Как читать при отвале Wi-Fi
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Что важно знать
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_6" class="md-nav__link">
     <span class="md-ellipsis">
       
         Предупреждения при запуске
@@ -1070,7 +1131,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#_5" class="md-nav__link">
+  <a href="#_7" class="md-nav__link">
     <span class="md-ellipsis">
       
         Что делать, когда непонятно
@@ -1081,7 +1142,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#_6" class="md-nav__link">
+  <a href="#_8" class="md-nav__link">
     <span class="md-ellipsis">
       
         Связанные страницы
@@ -2962,6 +3023,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../develop/api/debug/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API диагностики
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../develop/api/events/" class="md-nav__link">
         
   
@@ -3340,7 +3429,68 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#debug-log" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Отладочный лог и отчёт
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Отладочный лог и отчёт">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
   <a href="#_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Что показывает вкладка
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#uart" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Как читать при отвале UART
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#wi-fi" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Как читать при отвале Wi-Fi
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Что важно знать
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_6" class="md-nav__link">
     <span class="md-ellipsis">
       
         Предупреждения при запуске
@@ -3351,7 +3501,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#_5" class="md-nav__link">
+  <a href="#_7" class="md-nav__link">
     <span class="md-ellipsis">
       
         Что делать, когда непонятно
@@ -3362,7 +3512,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#_6" class="md-nav__link">
+  <a href="#_8" class="md-nav__link">
     <span class="md-ellipsis">
       
         Связанные страницы
@@ -3484,7 +3634,96 @@
 <li>Скорость и параметры UART в настройках SSVC.</li>
 <li>Версию прошивки SSVC — слишком старая может не поддерживать нужный API.</li>
 </ol>
-<h2 id="_4">Предупреждения при запуске</h2>
+<h2 id="debug-log">Отладочный лог и отчёт</h2>
+<p>Если проблема плавающая — связь с SSVC пропадает на секунды, Wi-Fi отваливается
+или контроллер перезагружается — одного кода ошибки мало. В разделе
+<strong>Система → Диагностика</strong> есть RAM-лог и счётчики, которые помогают увидеть
+причину. Раздел доступен только администратору и разделён на подвкладки
+<strong>«Данные контроллера»</strong> и <strong>«Журнал»</strong>, чтобы не прокручивать страницу вниз.</p>
+<h3 id="_4">Что показывает вкладка</h3>
+<ul>
+<li><strong>UART</strong> — состояние связи, время последнего приёма, число кадров, ошибки
+  разбора, шаги тишины, потери и восстановления связи, заполнение буфера.</li>
+<li><strong>Wi-Fi</strong> — статус, RSSI, канал, число подключений и отключений, причину
+  последнего отключения, историю сканирований.</li>
+<li><strong>Команды</strong> — глубина очереди, принятые/выполненные/отклонённые команды и
+  последняя причина отказа.</li>
+<li><strong>Система</strong> — версия прошивки и Build ID ночной сборки, свободная память,
+  PSRAM, файловая система, uptime, причина перезагрузки.</li>
+<li><strong>Журнал</strong> — последние строки INFO/WARN/ERROR. Фильтр «WARN и ERROR» оставляет
+  только важные события (оба уровня).</li>
+</ul>
+<p>Кнопки:</p>
+<table>
+<thead>
+<tr>
+<th>Кнопка</th>
+<th>Что делает</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Обновить</strong></td>
+<td>Перечитывает статус и журнал</td>
+</tr>
+<tr>
+<td><strong>Скачать лог</strong></td>
+<td>Сохраняет текстовый файл <code>oc-debug-*.log</code> с заголовком и хвостом журнала</td>
+</tr>
+<tr>
+<td><strong>Скачать отчёт</strong></td>
+<td>Сохраняет JSON <code>oc-report-*.json</code> с конфигурацией, счётчиками и историей событий</td>
+</tr>
+<tr>
+<td><strong>Очистить лог</strong></td>
+<td>Удаляет записи из RAM (после подтверждения)</td>
+</tr>
+<tr>
+<td><strong>Статус каждые 5 с</strong></td>
+<td>Автоматически обновляет счётчики, не трогая текст журнала</td>
+</tr>
+</tbody>
+</table>
+<h3 id="uart">Как читать при отвале UART</h3>
+<ol>
+<li><strong><code>Последний RX</code></strong> — если возраст растёт, байты от SSVC не приходят вообще.</li>
+<li><strong><code>Ошибок разбора</code></strong> — если счётчик и <code>текущий/порог</code> растут, байты есть, но
+   кадры не разбираются. Текущий счётчик обновляется и на ошибках разбора, и на
+   шагах тишины. В блоке «Последняя ошибка разбора» видно начало кадра;
+   непечатаемые байты показаны как <code>\xNN</code>.</li>
+<li><strong><code>Потерь связи</code></strong> — сколько раз сработал порог из 5 подряд ошибок/шагов
+   тишины и сколько раз связь восстановилась.</li>
+<li><strong><code>Шагов тишины</code></strong> — <code>в GET_LOG</code> показывает паузы во время скачивания журнала:
+   они не считаются ошибкой связи.</li>
+<li><strong><code>Backlog (max)</code></strong> — насколько заполнялся приёмный буфер. Большое значение
+   означает, что задача телеметрии не успевала читать UART.</li>
+<li><strong><code>Драйвер / oversize</code></strong> — ошибки драйвера и слишком длинные кадры.</li>
+</ol>
+<h3 id="wi-fi">Как читать при отвале Wi-Fi</h3>
+<ul>
+<li><strong><code>Последняя причина</code></strong> — код и имя причины отключения. Частые:
+  <code>beacon_timeout</code> (роутер перестал отвечать), <code>no_ap_found</code> (сеть не найдена),
+  <code>auth_fail</code> (неверный пароль), <code>handshake_timeout</code> (не завершилось
+  согласование), <code>connection_fail</code> (не удалось подключиться).</li>
+<li><strong><code>RSSI min / avg / max</code></strong> — проваливается ли сигнал. Значения ниже −80 dBm
+  часто приводят к обрывам.</li>
+<li><strong><code>Сканирование</code></strong> — ошибки и пустые результаты сканирования.</li>
+<li><strong><code>Connected since</code></strong> — сколько держится текущее подключение.</li>
+</ul>
+<h3 id="_5">Что важно знать</h3>
+<ul>
+<li>Лог хранится <strong>только в RAM</strong> и очищается при перезагрузке. Если проблема
+  повторяется после ребута, скачайте лог до перезагрузки.</li>
+<li>Хранятся только INFO/WARN/ERROR; DEBUG/VERBOSE в кольцо не попадают.
+  Повторяющиеся служебные события — мигание LED при ошибке UART, повторные
+  уведомления об уже активной аварии, отсутствие ответа при уже потерянной
+  связи — пишутся на DEBUG и не вытесняют полезные записи.</li>
+<li>Перед отправкой файла разработчику проверьте его: пароли Wi-Fi/MQTT, JWT,
+  токены Telegram/VK и пароли пользователей маскируются, но SSID, BSSID, IP,
+  MAC и кадры UART остаются в файле.</li>
+<li>Подробное описание эндпоинтов — в <a href="../../develop/api/debug/">API диагностики</a>.</li>
+</ul>
+<h2 id="_6">Предупреждения при запуске</h2>
 <p>Контроллер проверяет условия перед стартом. Частые причины отказа:</p>
 <table>
 <thead>
@@ -3519,7 +3758,7 @@
 <p>Предупреждения не всегда блокируют старт. Если датчик уровня не откалиброван,
 контроллер по умолчанию разрешит запуск, но предупредит. Блокировку можно включить
 в настройках оборудования.</p>
-<h2 id="_5">Что делать, когда непонятно</h2>
+<h2 id="_7">Что делать, когда непонятно</h2>
 <ol>
 <li><strong>Посмотрите на телеметрию.</strong> Большинство проблем видны по числам: датчик
    пропал, температура не растёт, скорость нулевая.</li>
@@ -3531,7 +3770,7 @@
 <li><strong>Если не помогает</strong> — смотрите <a href="../../faq/faq/">FAQ</a> и прикладывайте к обращению
    версию прошивки и код ошибки.</li>
 </ol>
-<h2 id="_6">Связанные страницы</h2>
+<h2 id="_8">Связанные страницы</h2>
 <ul>
 <li><a href="../thresholds/">Пороги тревог и зоны датчиков</a> — как задать срабатывание</li>
 <li><a href="../telemetry/">Телеметрия</a> — где видны тревоги</li>
