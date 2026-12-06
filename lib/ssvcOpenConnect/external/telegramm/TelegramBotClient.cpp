@@ -1,13 +1,65 @@
 #include "TelegramBotClient.h"
 #include "core/SsvcConnector.h"
-#include "core/SubsystemManager/SubsystemManager.h"
+#include "core/SsvcCommandsQueue.h"
+#include "core/StatefulServices/AlarmThresholdService/AlarmThresholdService.h"
 #include "core/StatefulServices/SensorDataService/SensorDataService.h"
 #include "core/rectification/RectificationProcess.h"
 #include "core/SsvcSettings/SsvcSettings.h"
 
+#include <cstdio>
+#include <sstream>
+
+#include <esp_heap_caps.h>
+
 namespace {
 
 constexpr time_t kMinValidSystemTime = 1704067200;  // 2024-01-01 UTC
+constexpr char kTelegramHost[] = "api.telegram.org";
+
+/**
+ * Снимок внутренней heap. Внешняя PSRAM нас не интересует: mbedTLS, задачи
+ * и Arduino String живут только в internal RAM, а именно её не хватает.
+ *
+ * total_allocated_bytes — ключевой счётчик для поиска утечки: он растёт только
+ * когда память реально занята и не возвращена аллокатору. free_heap при этом
+ * может колебаться из-за фрагментации.
+ */
+struct HeapSnapshot {
+    uint32_t freeBytes;
+    uint32_t allocatedBytes;
+    uint32_t largestBlock;
+    uint32_t minFreeBytes;
+};
+
+HeapSnapshot takeHeapSnapshot() {
+    multi_heap_info_t info{};
+    heap_caps_get_info(&info, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    return HeapSnapshot{
+        info.total_free_bytes,
+        info.total_allocated_bytes,
+        info.largest_free_block,
+        info.minimum_free_bytes,
+    };
+}
+
+void logHeapSnapshot(const char* tag, const char* phase, const HeapSnapshot& snap,
+                     const HeapSnapshot* baseline = nullptr) {
+    if (baseline != nullptr) {
+        ESP_LOGI(tag, "%s: free=%u alloc=%u largest=%u min_free=%u | d_alloc=%d",
+                 phase, static_cast<unsigned>(snap.freeBytes),
+                 static_cast<unsigned>(snap.allocatedBytes),
+                 static_cast<unsigned>(snap.largestBlock),
+                 static_cast<unsigned>(snap.minFreeBytes),
+                 static_cast<int>(static_cast<int32_t>(snap.allocatedBytes) -
+                                  static_cast<int32_t>(baseline->allocatedBytes)));
+    } else {
+        ESP_LOGI(tag, "%s: free=%u alloc=%u largest=%u min_free=%u",
+                 phase, static_cast<unsigned>(snap.freeBytes),
+                 static_cast<unsigned>(snap.allocatedBytes),
+                 static_cast<unsigned>(snap.largestBlock),
+                 static_cast<unsigned>(snap.minFreeBytes));
+    }
+}
 
 bool waitWifiConnected(uint32_t timeoutMs) {
     const uint32_t deadline = millis() + timeoutMs;
@@ -41,23 +93,6 @@ bool waitSystemTime(uint32_t timeoutMs) {
     return ok;
 }
 
-}  // namespace
-
-namespace {
-
-bool waitTelegramSendWindow(FastBot2& bot, uint32_t maxWaitMs) {
-    const uint32_t start = millis();
-    while (bot.isPolling()) {
-        if (millis() - start >= maxWaitMs) {
-            ESP_LOGW("TelegramBotClient",
-                     "Timeout waiting for Telegram HTTP slot (isPolling)");
-            return false;
-        }
-        vTaskDelay(pdMS_TO_TICKS(20));
-    }
-    return true;
-}
-
 void logTelegramSendFailure(const char* ctx, fb::Result& result) {
     if (result.isError()) {
         String err;
@@ -70,33 +105,15 @@ void logTelegramSendFailure(const char* ctx, fb::Result& result) {
     } else {
         ESP_LOGE(
             "TelegramBotClient",
-            "%s: no Telegram API payload (TLS/HTTP failure or timeout). WiFi=%d IP=%s",
+            "%s: no Telegram API payload (TLS/HTTP failure or timeout). WiFi=%d IP=%s heap=%u block=%u",
             ctx, static_cast<int>(WiFi.status()),
-            WiFi.localIP().toString().c_str());
+            WiFi.localIP().toString().c_str(),
+            static_cast<unsigned>(ESP.getFreeHeap()),
+            static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)));
     }
 }
 
 }  // namespace
-
-bool TelegramBotClient::probeTelegramApi() {
-    if (token.isEmpty()) {
-        ESP_LOGW("TelegramBotClient", "probeTelegramApi: empty token");
-        return false;
-    }
-
-    if (!waitTelegramSendWindow(_bot, MAX_SEND_TIME_MS)) {
-        ESP_LOGE("TelegramBotClient", "probeTelegramApi: HTTP slot busy");
-        return false;
-    }
-
-    fb::Result result = _bot.sendCommand(tg_cmd::getMe, true);
-    if (result && !result.isError()) {
-        ESP_LOGI("TelegramBotClient", "probeTelegramApi: getMe OK");
-        return true;
-    }
-    logTelegramSendFailure("probeTelegramApi", result);
-    return false;
-}
 
 TelegramBotClient& TelegramBotClient::bot() {
     static TelegramBotClient instance;
@@ -105,41 +122,56 @@ TelegramBotClient& TelegramBotClient::bot() {
 
 TelegramBotClient::TelegramBotClient() = default;
 
-static constexpr auto CALLBACK_RECT_STOP = "/rect_stop";
-
-String TelegramBotClient::createControlKeyboard() const {
-    if (cachedStatus.showControlButtons) {
-        fb::InlineMenu keyboard;
-        // Кнопка, которая при нажатии отправит CALLBACK_RECT_STOP
-        keyboard.addButton("❌ Остановить процесс", CALLBACK_RECT_STOP);
-        // Можно добавить дополнительные кнопки, например:
-        // keyboard.addButton("🔄 Перезапустить", "/rect_restart");
-    }
-    return "";
-}
-
-void TelegramBotClient::initTelemetryTaskSender()
-{
-    if (_telemetryTaskHandle != nullptr) {
-        ESP_LOGW("TelegramBotClient", "Telemetry task already running");
-        return;
-    }
-
-    xTaskCreatePinnedToCore(
-        statusMessageSender,
-        "TelegramBotClient",
-        5120,
-        this,
-        tskIDLE_PRIORITY,
-        &_telemetryTaskHandle,
-        1
-    );
-}
-
 TelegramBotClient::~TelegramBotClient() {
     shutoff();
 }
 
+bool TelegramBotClient::resolveTelegramHost(IPAddress& outIp) {
+    // Отдельное разрешение имени нужно только для диагностики: если DNS не
+    // отвечает, в журнале это будет видно до 12-секундного таймаута TLS.
+    if (!WiFi.hostByName(kTelegramHost, outIp)) {
+        ESP_LOGE("TelegramBotClient", "DNS: cannot resolve %s (dns=%s)",
+                 kTelegramHost, WiFi.dnsIP().toString().c_str());
+        return false;
+    }
+    ESP_LOGI("TelegramBotClient", "DNS: %s -> %s", kTelegramHost, outIp.toString().c_str());
+    return true;
+}
+
+bool TelegramBotClient::probeTelegramApi() {
+    if (token.isEmpty()) {
+        ESP_LOGW("TelegramBotClient", "probeTelegramApi: empty token");
+        return false;
+    }
+
+    IPAddress ip;
+    (void)resolveTelegramHost(ip);
+
+    // Keep-alive важен для понимания расхода памяти: если сокет остаётся
+    // открытым, mbedTLS держит ~20 КБ буферов всё время работы подсистемы.
+    const bool wasConnected = _bot.client.connected();
+    const HeapSnapshot before = takeHeapSnapshot();
+
+    fb::Result result = _bot.sendCommand(tg_cmd::getMe, true);
+
+    const bool isConnected = _bot.client.connected();
+    const HeapSnapshot after = takeHeapSnapshot();
+    ESP_LOGI("TelegramBotClient",
+             "probe mem: conn_before=%d conn_after=%d d_alloc=%d d_free=%d largest=%u",
+             static_cast<int>(wasConnected), static_cast<int>(isConnected),
+             static_cast<int>(static_cast<int32_t>(after.allocatedBytes) -
+                              static_cast<int32_t>(before.allocatedBytes)),
+             static_cast<int>(static_cast<int32_t>(after.freeBytes) -
+                              static_cast<int32_t>(before.freeBytes)),
+             static_cast<unsigned>(after.largestBlock));
+
+    if (result && !result.isError()) {
+        ESP_LOGI("TelegramBotClient", "probeTelegramApi: getMe OK");
+        return true;
+    }
+    logTelegramSendFailure("probeTelegramApi", result);
+    return false;
+}
 
 bool TelegramBotClient::init(TelegramSettingsService* settingsService) {
     return startBoot(settingsService);
@@ -147,204 +179,450 @@ bool TelegramBotClient::init(TelegramSettingsService* settingsService) {
 
 bool TelegramBotClient::startBoot(TelegramSettingsService* settingsService, BootDoneFn onDone,
                                   void* onDoneCtx) {
-    if (_initialized) {
-        ESP_LOGW("TelegramBotClient", "Already initialized");
-        if (onDone) onDone(true, onDoneCtx);
-        return true;
-    }
-    if (_bootTaskHandle != nullptr) {
-        ESP_LOGW("TelegramBotClient", "Boot already in progress");
-        if (onDone) onDone(false, onDoneCtx);
+    if (settingsService == nullptr) {
+        ESP_LOGE("TelegramBotClient", "Settings service is not provided!");
         return false;
     }
 
     _settingsService = settingsService;
-    if (!_settingsService) {
-        ESP_LOGE("TelegramBotClient", "Settings service is not provided!");
-        if (onDone) onDone(false, onDoneCtx);
-        return false;
+    if (onDone != nullptr) {
+        _bootDoneFn  = onDone;
+        _bootDoneCtx = onDoneCtx;
     }
 
-    _bootDoneFn  = onDone;
-    _bootDoneCtx = onDoneCtx;
-    _bootAbort   = false;
-
-    constexpr uint32_t kBootStack = 8192;
-    const BaseType_t   ok         = xTaskCreatePinnedToCore(
-        bootTaskEntry, "tg_boot", kBootStack, this, tskIDLE_PRIORITY + 1, &_bootTaskHandle, 1);
-
-    if (ok != pdPASS) {
-        ESP_LOGE("TelegramBotClient", "Failed to create boot task");
-        _bootTaskHandle = nullptr;
-        _bootDoneFn     = nullptr;
-        _bootDoneCtx    = nullptr;
-        if (onDone) onDone(false, onDoneCtx);
-        return false;
+    if (_runRequested) {
+        // Подсистема уже запущена: повторный enable() не должен создавать вторую
+        // задачу. Если предыдущая попытка не удалась, воркер сам повторит её.
+        return true;
     }
 
-    ESP_LOGI("TelegramBotClient", "Boot task started (non-blocking)");
+    if (_workerTask == nullptr) {
+        // Воркер один на всё время работы прошивки: TLS-клиент и его буферы
+        // создаются один раз, а не при каждом включении подсистемы.
+        constexpr uint32_t kWorkerStack = 12288;
+        const BaseType_t ok = xTaskCreatePinnedToCore(
+            workerTaskEntry, "tg_worker", kWorkerStack, this, tskIDLE_PRIORITY + 1,
+            &_workerTask, 1);
+        if (ok != pdPASS) {
+            ESP_LOGE("TelegramBotClient", "Failed to create worker task");
+            _workerTask = nullptr;
+            return false;
+        }
+    }
+
+    _runRequested = true;
+    ESP_LOGI("TelegramBotClient", "Telegram worker started (background)");
     return true;
 }
 
-void TelegramBotClient::bootTaskEntry(void* param) {
+void TelegramBotClient::workerTaskEntry(void* param) {
     auto* self = static_cast<TelegramBotClient*>(param);
-    const bool ok = self->runBootSequence();
-    self->_bootTaskHandle = nullptr;
-    self->finishBoot(ok);
+    self->runWorker();
+    // runWorker() не возвращается, но vTaskDelete оставлен на случай будущих изменений.
+    self->_workerTask = nullptr;
     vTaskDelete(nullptr);
 }
 
-void TelegramBotClient::finishBoot(bool ok) {
-    if (_bootDoneFn) {
-        BootDoneFn fn  = _bootDoneFn;
-        void*        ctx = _bootDoneCtx;
-        _bootDoneFn      = nullptr;
-        _bootDoneCtx     = nullptr;
-        fn(ok, ctx);
-    } else if (!ok) {
-        SubsystemManager::instance().disableSubsystem("telegram_bot");
-    }
-}
+void TelegramBotClient::startSession() {
+    // end() в closeTransport() останавливает внутренний ghttp-клиент; begin()
+    // возвращает FastBot2 в рабочее состояние для новой сессии.
+    _bot.begin();
 
-bool TelegramBotClient::runBootSequence() {
-    if (_bootAbort) {
-        return false;
-    }
+    // Poll::Sync (умолчание библиотеки) каждые 4 с делает БЛОКИРУЮЩИЙ
+    // getUpdates и держит TLS-соединение до 12 с. На одной задаче это
+    // останавливает отправку статуса и реакции на кнопки. Async отправляет
+    // запрос без ожидания ответа и разбирает его на следующем тике.
+    _bot.setPollMode(fb::Poll::Async, kPollPeriodMs);
 
-    constexpr uint32_t kWifiWaitMs = 30000;
-    if (!waitWifiConnected(kWifiWaitMs)) {
-        ESP_LOGE("TelegramBotClient", "WiFi not connected after %u ms", kWifiWaitMs);
-        return false;
-    }
-
-    // Дать стеку/TCP стабилизироваться после DHCP.
-    vTaskDelay(pdMS_TO_TICKS(3000));
-    if (_bootAbort) return false;
-
-    (void)waitSystemTime(15000);
-
-    _settingsService->read([this](const TelegramSettings& settings) {
-        token  = settings.botToken;
-        chatID = settings.chatId;
+    // Инлайн-кнопки приходят как callback_query. Без явной подписки FastBot2
+    // вычитывает update'ы, но обработчик не вызывается, и кнопка молча «висит».
+    _bot.attachUpdate([](fb::Update& update) {
+        if (update.isQuery()) {
+            bot().handleCallbackQuery(update);
+        }
     });
 
-    if (token.isEmpty()) {
-        ESP_LOGE("TelegramBotClient", "Bot token is empty");
-        return false;
-    }
-
-    if (chatID.isEmpty()) {
-        // Без Chat ID бот не сможет отправить ни уведомление, ни приветствие.
-        // Раньше подсистема стартовала и молча не работала.
-        ESP_LOGE("TelegramBotClient", "Chat ID is empty");
-        return false;
-    }
-
-    // Сам Chat ID в журнал не пишем: это персональный идентификатор.
-    // Длины достаточно, чтобы отличить пустое значение от заданного.
-    ESP_LOGI("TelegramBotClient", "Chat ID set (%u chars), token length: %u chars, heap=%u",
-             static_cast<unsigned>(chatID.length()), static_cast<unsigned>(token.length()),
-             static_cast<unsigned>(ESP.getFreeHeap()));
-
-    _bot.setToken(token.c_str());
-    _bot.setTimeout(12000);
-
-    constexpr int kProbeAttempts = 3;
-    bool          probeOk        = false;
-    for (int attempt = 1; attempt <= kProbeAttempts && !probeOk && !_bootAbort; ++attempt) {
-        ESP_LOGI("TelegramBotClient", "Probing Telegram API via FastBot2 (attempt %d/%d)...",
-                 attempt, kProbeAttempts);
-        ESP_LOGI("TelegramBotClient", "Free heap before probe: %u",
-                 static_cast<unsigned>(ESP.getFreeHeap()));
-
-        if (_botMutex != nullptr) {
-            MutexLocker lock(_botMutex);
-            probeOk = probeTelegramApi();
-        } else {
-            probeOk = probeTelegramApi();
-        }
-
-        if (!probeOk && attempt < kProbeAttempts) {
-            vTaskDelay(pdMS_TO_TICKS(2000));
-        }
-    }
-
-    if (_bootAbort || !probeOk) {
-        ESP_LOGE("TelegramBotClient", "Telegram API unreachable, boot aborted");
-        return false;
-    }
-
-    _apiReady = true;
-    sendHello();
-    initTelemetryTaskSender();
-    _initialized = true;
-    ESP_LOGI("TelegramBotClient", "Initialized successfully");
-    return true;
+    _sessionActive = true;
+    _timeWaitDone = false;
+    _bootAttempt = 0;
+    _nextBootAttemptMs = 0;
+    _nextStatusMs = 0;
+    _bootFailureReported = false;
+    _apiReady = false;
+    statusMessageID = 0;
+    token = "";
+    chatID = "";
+    _bot.setToken("");
+    readSettingsFromService();
 }
 
-void TelegramBotClient::shutoff() {
-    _bootAbort = true;
-
-    if (_bootTaskHandle != nullptr) {
-        ESP_LOGI("TelegramBotClient", "Waiting for boot task to stop...");
-        for (int i = 0; i < 50 && _bootTaskHandle != nullptr; ++i) {
-            vTaskDelay(pdMS_TO_TICKS(100));
-        }
+void TelegramBotClient::closeTransport(const char* reason) {
+    // FastBot2 держит TLS-соединение открытым между вызовами (keep-alive).
+    // Это экономит рукопожатия, но mbedTLS всё это время держит два буфера
+    // по MBEDTLS_SSL_MAX_CONTENT_LEN (по умолчанию 16 КБ каждый) и контекст
+    // сессии. Без явного end() память оставалась занятой и после выключения
+    // подсистемы — со стороны это выглядело как утечка ~32 КБ на включение.
+    const bool hadConnection = _bot.client.connected();
+    const HeapSnapshot before = takeHeapSnapshot();
+    _bot.end();  // -> ghttp::Client::stop() -> WiFiClientSecure::stop() -> mbedtls_ssl_free()
+    const HeapSnapshot after = takeHeapSnapshot();
+    if (hadConnection) {
+        ESP_LOGI("TelegramBotClient",
+                 "transport closed (%s): released %d bytes, free=%u largest=%u",
+                 reason,
+                 static_cast<int>(static_cast<int32_t>(after.freeBytes) -
+                                  static_cast<int32_t>(before.freeBytes)),
+                 static_cast<unsigned>(after.freeBytes),
+                 static_cast<unsigned>(after.largestBlock));
     }
+}
 
-    if (!_initialized && !_apiReady && _bootTaskHandle == nullptr) {
-        _bootAbort = false;
+void TelegramBotClient::resetSession() {
+    closeTransport("session reset");
+    _sessionActive = false;
+    _apiReady = false;
+    _timeWaitDone = false;
+    _bootAttempt = 0;
+    _nextStatusMs = 0;
+    statusMessageID = 0;
+    token = "";
+    chatID = "";
+    _bot.setToken("");
+    ESP_LOGI("TelegramBotClient", "Telegram worker idle");
+}
+
+void TelegramBotClient::readSettingsFromService() {
+    if (_settingsService == nullptr) {
+        return;
+    }
+    String newToken;
+    String newChat;
+    _settingsService->read([&](const TelegramSettings& settings) {
+        newToken = settings.botToken;
+        newChat  = settings.chatId;
+    });
+    token  = newToken;
+    chatID = newChat;
+}
+
+void TelegramBotClient::runWorker() {
+    ESP_LOGI("TelegramBotClient", "worker task started");
+
+    for (;;) {
+        if (!_runRequested) {
+            if (_sessionActive) {
+                resetSession();
+            }
+            vTaskDelay(pdMS_TO_TICKS(200));
+            continue;
+        }
+
+        if (!_sessionActive) {
+            startSession();
+        }
+
+        if (!WiFi.isConnected()) {
+            if (_apiReady) {
+                ESP_LOGW("TelegramBotClient", "WiFi lost — pausing Telegram");
+                _apiReady = false;
+            }
+            // Сокет всё равно мёртв: держать его — это те же ~32 КБ впустую.
+            closeTransport("wifi lost");
+            if (!waitWifiConnected(30000)) {
+                ESP_LOGW("TelegramBotClient", "WiFi not connected, will retry");
+            }
+            continue;
+        }
+
+        if (!_apiReady) {
+            if (!_timeWaitDone) {
+                (void)waitSystemTime(15000);
+                _timeWaitDone = true;
+            }
+
+            // Подбираем актуальные настройки на каждой попытке: токен и Chat ID
+            // можно сохранить из интерфейса, не дожидаясь перезапуска.
+            const String prevToken = token;
+            const String prevChat  = chatID;
+            readSettingsFromService();
+            if (token != prevToken) {
+                _bot.setToken(token.c_str());
+            }
+            if (prevToken != token || prevChat != chatID) {
+                _bootAttempt = 0;
+                _nextBootAttemptMs = 0;
+            }
+
+            if (token.isEmpty() || chatID.isEmpty()) {
+                if (!_bootFailureReported) {
+                    ESP_LOGE("TelegramBotClient",
+                             "Settings incomplete: token=%s, chat_id=%s",
+                             token.isEmpty() ? "empty" : "set",
+                             chatID.isEmpty() ? "empty" : "set");
+                    _bootFailureReported = true;
+                }
+                _nextBootAttemptMs = millis() + kBootRetryMaxMs;
+            } else if (millis() >= _nextBootAttemptMs) {
+                const uint32_t freeHeap = ESP.getFreeHeap();
+                const uint32_t largest =
+                    heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+                if (freeHeap < kMinFreeHeapForTls || largest < kMinBlockForTls) {
+                    // Крупный блок нужен mbedTLS для рукопожатия. Пока память
+                    // занята (например, TLS-сессией другого мессенджера),
+                    // попытки бессмысленны — ждём, не тратя 12 с на таймаут.
+                    ESP_LOGW("TelegramBotClient",
+                             "Not enough memory for TLS: free=%u largest=%u — waiting",
+                             static_cast<unsigned>(freeHeap), static_cast<unsigned>(largest));
+                    _nextBootAttemptMs = millis() + kStatusIntervalMs;
+                } else {
+                    ++_bootAttempt;
+                    ESP_LOGI("TelegramBotClient",
+                             "Probe attempt %u: heap=%u block=%u",
+                             static_cast<unsigned>(_bootAttempt),
+                             static_cast<unsigned>(freeHeap), static_cast<unsigned>(largest));
+                    // closeTransport()/end() останавливает внутренний клиент, а
+                    // после потери Wi-Fi сессия не пересоздаётся через
+                    // startSession(). Без begin() FastBot2 не опрашивает
+                    // update'ы, и inline-кнопки перестают работать.
+                    _bot.begin();
+                    _bot.setToken(token.c_str());
+                    _bot.setTimeout(12000);
+
+                    if (probeTelegramApi()) {
+                        if (!_runRequested) {
+                            // Подсистему выключили, пока шла проверка: не объявляем
+                            // готовность и не шлём приветствие.
+                            continue;
+                        }
+                        _apiReady = true;
+                        _bootAttempt = 0;
+                        _nextStatusMs = millis() + kStatusIntervalMs;
+                        _bootFailureReported = false;
+                        notifyBootDone(true);
+
+#ifdef TG_HEAP_SELFTEST
+                        // Диагностический прогон: N одинаковых вызовов getMe подряд.
+                        // Если allocated растёт на каждом шаге — это утечка внутри
+                        // пути запроса, а не фрагментация.
+                        {
+                            constexpr int kRounds = 8;
+                            const HeapSnapshot baseline = takeHeapSnapshot();
+                            logHeapSnapshot("TG_MEM", "selftest baseline", baseline);
+                            for (int i = 1; i <= kRounds; ++i) {
+                                const HeapSnapshot before = takeHeapSnapshot();
+                                probeTelegramApi();
+                                const HeapSnapshot after = takeHeapSnapshot();
+                                logHeapSnapshot("TG_MEM", "selftest call", after, &before);
+                                ESP_LOGI("TG_MEM",
+                                         "selftest round=%d total_d_alloc=%d total_d_free=%d",
+                                         i,
+                                         static_cast<int>(static_cast<int32_t>(after.allocatedBytes) -
+                                                          static_cast<int32_t>(baseline.allocatedBytes)),
+                                         static_cast<int>(static_cast<int32_t>(after.freeBytes) -
+                                                          static_cast<int32_t>(baseline.freeBytes)));
+                                vTaskDelay(pdMS_TO_TICKS(1000));
+                            }
+                            logHeapSnapshot("TG_MEM", "selftest final", takeHeapSnapshot(), &baseline);
+                        }
+#endif
+
+                        sendHello();
+                    } else {
+                        if (!_runRequested) {
+                            continue;
+                        }
+                        if (!_bootFailureReported) {
+                            notifyBootDone(false);
+                            _bootFailureReported = true;
+                        }
+                        const uint32_t shift =
+                            _bootAttempt > 5 ? 5 : _bootAttempt - 1;
+                        uint32_t backoff = kBootRetryMinMs << shift;
+                        if (backoff < kBootRetryMinMs) {
+                            backoff = kBootRetryMinMs;
+                        }
+                        if (backoff > kBootRetryMaxMs) {
+                            backoff = kBootRetryMaxMs;
+                        }
+                        _nextBootAttemptMs = millis() + backoff;
+                        ESP_LOGW("TelegramBotClient",
+                                 "Telegram API unreachable, retry in %u s (subsystem stays enabled)",
+                                 static_cast<unsigned>(backoff / 1000));
+                    }
+                }
+            }
+        } else {
+            // Токен и Chat ID можно изменить из интерфейса на работающем боте.
+            // Chat ID подхватывается сразу, смена токена требует новой проверки API.
+            // Опрашиваем настройки не чаще раза в 5 с: копирование двух String
+            // каждые полсекунды — лишний дёргающий аллокатор шум.
+            if (static_cast<int32_t>(millis() - _nextSettingsPollMs) >= 0) {
+                _nextSettingsPollMs = millis() + kSettingsPollMs;
+                const String prevToken = token;
+                readSettingsFromService();
+                if (token != prevToken) {
+                    ESP_LOGI("TelegramBotClient", "Token changed — restarting session");
+                    resetSession();
+                    continue;
+                }
+            }
+            // Нажатия inline-кнопок приходят как update'ы: их нужно вычитывать,
+            // иначе Telegram держит их в очереди и кнопки «не работают».
+            pollUpdates();
+            sendStatusIfDue();
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(500));
+    }
+}
+
+void TelegramBotClient::notifyBootDone(const bool ok) {
+    if (_bootDoneFn != nullptr) {
+        // Копируем перед вызовом: колбэк может изменить состояние подсистемы.
+        BootDoneFn fn = _bootDoneFn;
+        void* ctx = _bootDoneCtx;
+        fn(ok, ctx);
+    }
+}
+
+void TelegramBotClient::sendStatusIfDue() {
+    if (millis() < _nextStatusMs) {
+        return;
+    }
+    _nextStatusMs = millis() + kStatusIntervalMs;
+
+    // Сборка HTML-сообщения и HTTPS-запрос требуют заметной свободной памяти.
+    // Если её нет — пропускаем цикл и ждём: лучше пропустить одно обновление
+    // статуса, чем получить OOM и потерять связь с контроллером целиком.
+    const HeapSnapshot guard = takeHeapSnapshot();
+    if (guard.freeBytes < kMinFreeHeapForSend) {
+        if (++_statusLogCounter % 8 == 0) {
+            ESP_LOGW("TelegramBotClient",
+                     "skip status: low heap free=%u largest=%u",
+                     static_cast<unsigned>(guard.freeBytes),
+                     static_cast<unsigned>(guard.largestBlock));
+        }
         return;
     }
 
-    ESP_LOGI("TelegramBotClient", "Deinitializing TelegramBotClient");
-
-    if (_telemetryTaskHandle != nullptr) {
-        vTaskDelete(_telemetryTaskHandle);
-        _telemetryTaskHandle = nullptr;
+    const HeapSnapshot before = guard;
+    try {
+        std::string msg = createStatusMessage();
+        if (statusMessageID != 0) {
+            updateMessage(msg, statusMessageID);
+        } else {
+            if (!WiFi.isConnected()) {
+                ESP_LOGE("TelegramBotClient", "No network!");
+                return;
+            }
+            statusMessageID = sendMessage(msg);
+        }
+    } catch (...) {
+        ESP_LOGE("TelegramBotClient", "Exception in status sender");
     }
-
-    if (_botMutex != nullptr) {
-        vSemaphoreDelete(_botMutex);
-        _botMutex = nullptr;
+    // Отправка статуса идёт каждые 5 с. Логируем не каждую итерацию (журнал
+    // всего 256 записей), а раз в минуту или при заметном отклонении.
+    const HeapSnapshot after = takeHeapSnapshot();
+    const int32_t dAlloc = static_cast<int32_t>(after.allocatedBytes) -
+                           static_cast<int32_t>(before.allocatedBytes);
+    if (++_statusLogCounter % 12 == 0 || dAlloc > 2048 || dAlloc < -2048) {
+        logHeapSnapshot("TG_MEM", statusMessageID != 0 ? "status update" : "status send",
+                        after, &before);
     }
-
-    token = "";
-    chatID = "";
-    statusMessageID = 0;
-    _apiReady    = false;
-    _initialized = false;
-    _bootAbort   = false;
-    _bootDoneFn  = nullptr;
-    _bootDoneCtx = nullptr;
 }
 
-void TelegramBotClient::statusMessageSender(void* params) {
-    const auto manager = static_cast<TelegramBotClient*>(params);
-    while (true) {
-        vTaskDelay(pdMS_TO_TICKS(5000));
+void TelegramBotClient::pollUpdates() {
+    if (!_runRequested || !_apiReady) {
+        return;
+    }
+    // tick() сам решает, пора ли опрашивать getUpdates (Poll::Sync, 4 с),
+    // и вызывает attachUpdate-обработчик для каждого пришедшего update.
+    _bot.tick();
+}
 
-        if (manager->_botMutex != nullptr) {
-            try {
-                MutexLocker lock(manager->_botMutex);
+void TelegramBotClient::handleCallbackQuery(fb::Update& update) {
+    String data;
+    update.query().data().toString(data);
+    // id и данные callback'а живут в буфере парсера, который существует только
+    // во время обработки update — поэтому отвечаем сразу, а не откладываем.
+    Text callbackId = update.query().id();
 
-                std::string msg = manager->createStatusMessage();
-                if (manager->statusMessageID != 0)
-                {
-                    manager->updateMessage(msg, manager->statusMessageID);
-                }else
-                {
-                    if (!WiFi.isConnected()) {
-                        ESP_LOGE("TelegramBotClient", "No network!");
-                        continue;
-                    }
-                    manager->statusMessageID = manager->sendMessage(msg);
+    if (data == "/rect_stop") {
+        const bool accepted = SsvcCommandsQueue::getQueue().emergencyStop();
+        ESP_LOGW("TelegramBotClient", "Telegram button: rect_stop -> %s",
+                 accepted ? "queued" : "rejected (command queue not ready)");
+        _bot.answerCallbackQuery(callbackId,
+                                 accepted ? Text("Ректификация остановлена")
+                                          : Text("Не удалось: очередь команд не готова"),
+                                 /*show_alert=*/!accepted);
+        return;
+    }
+
+    ESP_LOGW("TelegramBotClient", "Unknown callback data (%u chars)",
+             static_cast<unsigned>(data.length()));
+    _bot.answerCallbackQuery(callbackId, Text("Неизвестная команда"));
+}
+
+void TelegramBotClient::appendThresholds(std::ostringstream& text) const {
+    if (_thresholds == nullptr) {
+        return;
+    }
+
+    // Адрес -> читаемое имя зоны, чтобы в сообщении было понятно, о каком
+    // датчике речь, без полного hex-адреса.
+    std::map<std::string, std::string> addressToZone;
+    if (SensorDataService* sensors = SensorDataService::getInstance()) {
+        sensors->read([&](const SensorDataState& state) {
+            for (const auto& zonePair : state.readings_by_zone) {
+                const std::string zoneName = SensorZoneHelper::translateZone(
+                    SensorZoneHelper::toString(zonePair.first));
+                for (const auto& reading : zonePair.second) {
+                    addressToZone[reading.first] = zoneName;
                 }
-            } catch (...) {
-                ESP_LOGE("TelegramBotClient", "Exception in statusMessageSender");
-                vTaskDelay(pdMS_TO_TICKS(1000));
             }
+        });
+    }
+
+    std::ostringstream lines;
+    std::size_t count = 0;
+    _thresholds->read([&](const AlarmThresholdsState& state) {
+        for (const auto& pair : state.sensor_thresholds) {
+            const ThresholdSettings& t = pair.second;
+            if (!t.enabled) {
+                continue;
+            }
+            // Полный адрес длинный: оставляем последние 4 символа, как в строках
+            // с температурой, чтобы подписи совпадали.
+            std::string shortAddress = pair.first;
+            if (shortAddress.length() > 4) {
+                shortAddress = shortAddress.substr(shortAddress.length() - 4);
+            }
+
+            const auto zoneIt = addressToZone.find(pair.first);
+            lines << "  " << shortAddress;
+            if (zoneIt != addressToZone.end()) {
+                lines << " (" << zoneIt->second << ")";
+            }
+            lines << ": мин " << std::fixed << std::setprecision(1) << t.min_threshold
+                  << " · опасно " << t.dangerous_threshold
+                  << " · крит " << t.critical_threshold << "\n";
+            ++count;
         }
+    });
+
+    if (count > 0) {
+        text << "\n<b>Пороги датчиков:</b>\n" << lines.str();
+    }
+}
+
+void TelegramBotClient::shutoff() {
+    const bool wasActive = _runRequested;
+    _runRequested = false;
+    _apiReady = false;
+    // Колбэк не обнуляем: воркер может уже выполнять проверку API и вызвать его
+    // после возврата из shutoff(). Подсистема при этом только пишет журнал.
+    if (wasActive) {
+        ESP_LOGI("TelegramBotClient", "Stop requested (worker will go idle)");
     }
 }
 
@@ -419,8 +697,27 @@ void TelegramBotClient::initializeMessageStructure() {
 
 void TelegramBotClient::updateRectificationInfo() {
     RectificationProcess::Snapshot snap{};
-    RectificationProcess::rectController().getSnapshot(snap);
+    if (!RectificationProcess::rectController().getSnapshot(snap)) {
+        // Мьютекс занят: оставляем прежнюю картинку и прежнее решение о кнопке,
+        // чтобы она не мигала на каждом пропущенном снимке.
+        return;
+    }
     const RectificationProcess::Metrics& metrics = snap.metric;
+
+    // Кнопка «Прервать ректификацию» нужна, только когда прерывать есть что.
+    // Наличие телеметрии для этого не годится: в дежурном режиме SSVC тоже
+    // присылает кадры (tp1/tp2), и раньше кнопка висела в статусе постоянно.
+    const bool processActive =
+        snap.state == RectificationProcess::ProcessState::RUNNING ||
+        snap.state == RectificationProcess::ProcessState::PAUSED;
+    if (processActive != cachedStatus.showControlButtons) {
+        // Пишем только на переходах: состояние меняется редко, а строка
+        // помогает понять, почему кнопка появилась или пропала.
+        ESP_LOGI("TelegramBotClient", "Process %s -> control button %s",
+                 processActive ? "active" : "idle",
+                 processActive ? "shown" : "hidden");
+    }
+    cachedStatus.showControlButtons = processActive;
 
     struct LastValidData {
         float tp1 = 0;
@@ -452,8 +749,6 @@ void TelegramBotClient::updateRectificationInfo() {
     const bool hasAnyData = hasTp1Data || hasTp2Data || hasTypeData;
     const bool cacheValid = (millis() - lastValidData.lastValidTime < 30000) &&
                           (!lastValidData.type.empty() || lastValidData.tp1 != 0 || lastValidData.tp2 != 0);
-
-    cachedStatus.showControlButtons = hasAnyData || cacheValid;
 
     if (!hasAnyData && !cacheValid) {
         cachedStatus.rectificationInfo.clear();
@@ -524,6 +819,8 @@ std::string TelegramBotClient::createStatusMessage() {
         }
     }
 
+    appendThresholds(text);
+
     if (text.str() == cachedStatus.header) {
         text << "<i>Нет данных для отображения</i>\n";
     }
@@ -547,34 +844,48 @@ void TelegramBotClient::setBotToken(const String& botToken) {
             return StateUpdateResult::CHANGED;
         }, "api");
     }
-    this->token = botToken;
-    _bot.setToken(this->token.c_str());
+    // Поле token принадлежит воркеру: он перечитает настройки на следующей
+    // итерации. Если воркер ещё не запущен, читать token всё равно некому —
+    // getBotToken() отдаёт значение из сервиса настроек.
 }
 
 String TelegramBotClient::getBotToken() const
 {
-    return token;
+    // token принадлежит воркеру, поэтому наружу отдаём значение из сервиса
+    // настроек: он защищён собственным мьютексом. Читать поле токена из
+    // HTTP-задачи нельзя — это гонка с воркером.
+    if (TelegramSettingsService* settings = TelegramSettingsService::getInstance()) {
+        String current;
+        settings->read([&](const TelegramSettings& value) { current = value.botToken; });
+        return current;
+    }
+    return String();
 }
 
-void TelegramBotClient::setChatID(const String& _chatID)
+void TelegramBotClient::setChatID(const String& chatIDValue)
 {
-    if (_chatID.length() == 0) {
+    if (chatIDValue.length() == 0) {
         return;
     }
     TelegramSettingsService* settings =
         _settingsService != nullptr ? _settingsService : TelegramSettingsService::getInstance();
     if (settings != nullptr) {
         settings->update([&](TelegramSettings& value) {
-            value.chatId = _chatID;
+            value.chatId = chatIDValue;
             return StateUpdateResult::CHANGED;
         }, "api");
     }
-    this->chatID = _chatID;
 }
 
 String TelegramBotClient::getChatId() const
 {
-    return chatID;
+    // См. getBotToken(): поле chatID читает только воркер.
+    if (TelegramSettingsService* settings = TelegramSettingsService::getInstance()) {
+        String current;
+        settings->read([&](const TelegramSettings& value) { current = value.chatId; });
+        return current;
+    }
+    return String();
 }
 
 void TelegramBotClient::setPullMode(int _pullMode)
@@ -588,10 +899,13 @@ uint32_t TelegramBotClient::sendMessage(const std::string& message)
     msg.mode = fb::Message::Mode::HTML;
     msg.text = message.c_str();
     msg.chatID = fb::ID(chatID);
-    (void)createControlKeyboard();
 
-    if (!waitTelegramSendWindow(_bot, MAX_SEND_TIME_MS)) {
-        return 0;
+    // Меню должно жить до makePacket(), который вызывается внутри sendMessage(),
+    // поэтому создаём его на стеке вызывающей функции, а не в хелпере.
+    fb::InlineMenu menu;
+    if (cachedStatus.showControlButtons) {
+        menu.addButton("❌ Прервать ректификацию", "/rect_stop");
+        msg.setInlineMenu(menu);
     }
 
     fb::Result result = _bot.sendMessage(msg);
@@ -610,6 +924,21 @@ void TelegramBotClient::updateMessage(const std::string& message, uint32_t messa
     et.text = message.c_str();
     et.chatID = fb::ID(chatID);
     et.messageID = messageId;
+
+    // Клавиатуру прикрепляем и к редактированию: иначе после первого
+    // editMessageText кнопка исчезает из статусного сообщения.
+    fb::InlineMenu menu;
+    if (cachedStatus.showControlButtons) {
+        menu.addButton("❌ Прервать ректификацию", "/rect_stop");
+        et.setInlineMenu(menu);
+    } else {
+        // editMessageText без reply_markup НЕ убирает ранее показанную
+        // inline-клавиатуру: Telegram оставляет её от прошлой версии сообщения.
+        // Пустой inline_keyboard — единственный способ снять кнопку, когда
+        // процесс завершился и прерывать уже нечего. removeMenu() здесь не
+        // подходит: он шлёт remove_keyboard, а это флаг для обычных клавиатур.
+        et.json = ",\"reply_markup\":{\"inline_keyboard\":[]}";
+    }
 
     _bot.editText(et);
 }
@@ -647,12 +976,6 @@ void TelegramBotClient::sendHello() {
 
     constexpr int kHelloAttempts = 3;
     for (int attempt = 1; attempt <= kHelloAttempts; ++attempt) {
-        if (!waitTelegramSendWindow(_bot, MAX_SEND_TIME_MS)) {
-            ESP_LOGE("TelegramBotClient",
-                     "sendHello: no HTTP slot after waiting (attempt %d/%d)",
-                     attempt, kHelloAttempts);
-            continue;
-        }
         fb::Result result = _bot.sendMessage(msg);
         if (result && !result.isError()) {
             if (attempt > 1) {
