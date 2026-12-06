@@ -3791,6 +3791,12 @@ UART-команды нет). <code>GET /rest/commands/0</code> вернёт <cod
 <tr>
 <td><code>503</code></td>
 <td>text/plain</td>
+<td><code>Device API version is unknown (VERSION has not answered yet)</code></td>
+<td>версия API не получена, поэтому фильтр <code>SET</code> не может проверить поля</td>
+</tr>
+<tr>
+<td><code>503</code></td>
+<td>text/plain</td>
 <td><code>Command not accepted</code></td>
 <td>прочие отказы постановки</td>
 </tr>
@@ -3919,7 +3925,7 @@ UART-команды нет). <code>GET /rest/commands/0</code> вернёт <cod
 </tr>
 <tr>
 <td><code>rejected</code></td>
-<td>отказ на постановке: <code>invalid_parameters</code>, <code>no_supported_params</code>, <code>feature_unsupported</code>, <code>not_ready</code>, <code>queue_full</code>, <code>safety_rejected</code></td>
+<td>отказ на постановке: <code>invalid_parameters</code>, <code>no_supported_params</code>, <code>api_unknown</code>, <code>feature_unsupported</code>, <code>not_ready</code>, <code>queue_full</code>, <code>safety_rejected</code></td>
 <td><code>SsvcCommandsQueue.cpp:875,898,927,936,964-969</code>, <code>:1079-1090</code>; <code>emergency_stop</code> — <code>:290-295</code></td>
 </tr>
 <tr>
