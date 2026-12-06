@@ -1,5 +1,6 @@
 #include "UartDiagnostics.h"
 
+#include "commons/SafeJsonText.h"
 #include "core/DebugLog/DebugLogRing.h"
 
 #include <cstdio>
@@ -31,7 +32,7 @@ int32_t UartDiagnostics::ageMs(bool hasValue, uint32_t timestampMs)
     if (!hasValue) {
         return -1;
     }
-    return static_cast<int32_t>(millis() - timestampMs);
+    return diagnostics_text::ageMs(millis(), timestampMs);
 }
 
 void UartDiagnostics::onRxBytes(std::size_t bytes)
@@ -93,9 +94,16 @@ void UartDiagnostics::onFrameTimeout()
     _frameTimeouts.fetch_add(1, std::memory_order_relaxed);
 }
 
-void UartDiagnostics::onParseError(const char* error, const char* frame)
+void UartDiagnostics::onParseError(const char* error, const char* frame, int currentErrorCounter)
 {
     _parseErrors.fetch_add(1, std::memory_order_relaxed);
+    // Порог ошибок разбора может сработать раньше шага тишины (5 битых кадров
+    // приходят быстрее, чем за 5 секунд). Без этого UI показывал 0/5 в момент
+    // поднятия UART_LINK_LOST.
+    if (currentErrorCounter >= 0) {
+        _currentErrorCounter.store(static_cast<uint32_t>(currentErrorCounter),
+                                   std::memory_order_relaxed);
+    }
     _lastParseErrorMs.store(millis(), std::memory_order_relaxed);
     _hasParseError.store(true, std::memory_order_relaxed);
     rememberParseError(error, frame);
@@ -232,7 +240,7 @@ void UartDiagnostics::fillJson(JsonObject& out) const
         const ParseErrorRecord& record = parseHistory[parseCount - 1];
         char redacted[sizeof(record.frame)];
         last["t_ms"] = record.t_ms;
-        last["age_ms"] = static_cast<int32_t>(millis() - record.t_ms);
+        last["age_ms"] = diagnostics_text::ageMs(millis(), record.t_ms);
         last["error"] = record.error;
         last["frame"] = redactedFrame(record.frame, redacted, sizeof(redacted));
     }
@@ -242,7 +250,7 @@ void UartDiagnostics::fillJson(JsonObject& out) const
         JsonObject item = parseErrors.add<JsonObject>();
         char redacted[sizeof(parseHistory[i].frame)];
         item["t_ms"] = parseHistory[i].t_ms;
-        item["age_ms"] = static_cast<int32_t>(millis() - parseHistory[i].t_ms);
+        item["age_ms"] = diagnostics_text::ageMs(millis(), parseHistory[i].t_ms);
         item["error"] = parseHistory[i].error;
         item["frame"] = redactedFrame(parseHistory[i].frame, redacted, sizeof(redacted));
     }
@@ -251,7 +259,7 @@ void UartDiagnostics::fillJson(JsonObject& out) const
     for (std::size_t i = 0; i < linkCount; ++i) {
         JsonObject item = linkEvents.add<JsonObject>();
         item["t_ms"] = linkHistory[i].t_ms;
-        item["age_ms"] = static_cast<int32_t>(millis() - linkHistory[i].t_ms);
+        item["age_ms"] = diagnostics_text::ageMs(millis(), linkHistory[i].t_ms);
         item["lost"] = linkHistory[i].lost;
         item["reason"] = linkHistory[i].reason;
     }

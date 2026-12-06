@@ -126,7 +126,10 @@ export async function updateSensorZone(address: string, zone: string): Promise<b
 }
 
 /**
- * Получение настроек Telegram (токен и chat ID)
+ * Получение настроек Telegram.
+ *
+ * Контроллер не возвращает сам токен (он даёт доступ к боту), только
+ * признак token_set. Пустая строка в token означает «токен не менять».
  */
 export async function getTelegramSettings(): Promise< TelegramConfig| null> {
 	const url = `/rest/telegram/config`;
@@ -139,19 +142,21 @@ export async function getTelegramSettings(): Promise< TelegramConfig| null> {
 }
 
 /**
- * Сохранение настроек Telegram
- * @param settings Объект с настройками { botToken: string; chatId: string }
+ * Сохранение настроек Telegram.
+ *
+ * @param settings token передаётся только при замене; если его нет,
+ *                контроллер сохраняет прежний токен.
  * @returns true при успешном сохранении, false при ошибке
  */
 export async function saveTelegramSettings(settings: TelegramConfig): Promise<boolean> {
-	// Отправляем оба параметра в одном запросе
+	const payload: { token?: string; chat_id: string } = { chat_id: settings.chat_id };
+	if (settings.token) {
+		payload.token = settings.token;
+	}
 	const response = await apiFetch<{ success: boolean }>(
 		'/rest/telegram/config',
 		'PUT',
-		{
-			token: settings.token,
-			chat_id: settings.chat_id
-		}
+		payload
 	);
 
 	if (!response.success) {

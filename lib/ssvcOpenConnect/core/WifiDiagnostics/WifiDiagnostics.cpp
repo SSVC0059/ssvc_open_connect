@@ -1,5 +1,7 @@
 #include "WifiDiagnostics.h"
 
+#include "commons/SafeJsonText.h"
+
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -277,10 +279,11 @@ void WifiDiagnostics::fillJson(JsonObject& out) const
 
     const wl_status_t status = WiFi.status();
     const wifi_mode_t mode = WiFi.getMode();
+    const String stationSsid = WiFi.SSID();
 
     out["status"] = statusName(status);
     out["mode"] = modeName(mode);
-    out["ssid"] = WiFi.SSID();
+    out["ssid"] = diagnostics_text::sanitizeControls(stationSsid.c_str());
     out["bssid"] = WiFi.BSSIDstr();
     out["rssi"] = WiFi.RSSI();
     out["channel"] = WiFi.channel();
@@ -295,7 +298,7 @@ void WifiDiagnostics::fillJson(JsonObject& out) const
 
     if (mode == WIFI_MODE_AP || mode == WIFI_MODE_APSTA) {
         JsonObject ap = out["ap"].to<JsonObject>();
-        ap["ssid"] = WiFi.softAPSSID();
+        ap["ssid"] = diagnostics_text::sanitizeControls(WiFi.softAPSSID().c_str());
         ap["ip"] = WiFi.softAPIP().toString();
         ap["stations"] = WiFi.softAPgetStationNum();
     }
@@ -312,8 +315,9 @@ void WifiDiagnostics::fillJson(JsonObject& out) const
     out["ap_start_count"] = apStartCount;
     out["ap_stop_count"] = apStopCount;
     out["connected_since_ms"] =
-        (status == WL_CONNECTED && hasConnected) ? static_cast<int32_t>(millis() - connectedAtMs)
-                                                 : -1;
+        (status == WL_CONNECTED && hasConnected)
+            ? diagnostics_text::ageMs(millis(), connectedAtMs)
+            : -1;
     if (hasIp) {
         out["last_ip"] = IPAddress(lastIp).toString();
     }
@@ -328,7 +332,7 @@ void WifiDiagnostics::fillJson(JsonObject& out) const
     for (std::size_t i = 0; i < sampleCount; ++i) {
         JsonObject item = rssiHistory.add<JsonObject>();
         item["t_ms"] = samples[i].t_ms;
-        item["age_ms"] = static_cast<int32_t>(millis() - samples[i].t_ms);
+        item["age_ms"] = diagnostics_text::ageMs(millis(), samples[i].t_ms);
         item["rssi"] = samples[i].rssi;
     }
 
@@ -336,12 +340,12 @@ void WifiDiagnostics::fillJson(JsonObject& out) const
         const DisconnectRecord& latest = disconnects[disconnectHistoryCount - 1];
         JsonObject last = out["last_disconnect"].to<JsonObject>();
         last["t_ms"] = latest.t_ms;
-        last["age_ms"] = static_cast<int32_t>(millis() - latest.t_ms);
+        last["age_ms"] = diagnostics_text::ageMs(millis(), latest.t_ms);
         last["reason"] = latest.reason;
         last["reason_name"] = reasonName(latest.reason);
         last["rssi"] = latest.rssi;
         last["channel"] = latest.channel;
-        last["ssid"] = latest.ssid;
+        last["ssid"] = diagnostics_text::sanitizeControls(latest.ssid);
         last["bssid"] = latest.bssid;
     }
 
@@ -349,12 +353,12 @@ void WifiDiagnostics::fillJson(JsonObject& out) const
     for (std::size_t i = 0; i < disconnectHistoryCount; ++i) {
         JsonObject item = history.add<JsonObject>();
         item["t_ms"] = disconnects[i].t_ms;
-        item["age_ms"] = static_cast<int32_t>(millis() - disconnects[i].t_ms);
+        item["age_ms"] = diagnostics_text::ageMs(millis(), disconnects[i].t_ms);
         item["reason"] = disconnects[i].reason;
         item["reason_name"] = reasonName(disconnects[i].reason);
         item["rssi"] = disconnects[i].rssi;
         item["channel"] = disconnects[i].channel;
-        item["ssid"] = disconnects[i].ssid;
+        item["ssid"] = diagnostics_text::sanitizeControls(disconnects[i].ssid);
         item["bssid"] = disconnects[i].bssid;
     }
 
@@ -362,7 +366,7 @@ void WifiDiagnostics::fillJson(JsonObject& out) const
     for (std::size_t i = 0; i < scanHistoryCount; ++i) {
         JsonObject item = scanHistory.add<JsonObject>();
         item["t_ms"] = scans[i].t_ms;
-        item["age_ms"] = static_cast<int32_t>(millis() - scans[i].t_ms);
+        item["age_ms"] = diagnostics_text::ageMs(millis(), scans[i].t_ms);
         item["status"] = scans[i].status;
         item["found"] = scans[i].found;
     }
@@ -393,7 +397,7 @@ WifiDiagnostics::Summary WifiDiagnostics::summary() const
         summary.lastReason = latest.reason;
         std::snprintf(summary.lastReasonName, sizeof(summary.lastReasonName), "%s",
                       reasonName(latest.reason));
-        summary.lastDisconnectAgeMs = static_cast<int32_t>(millis() - latest.t_ms);
+        summary.lastDisconnectAgeMs = diagnostics_text::ageMs(millis(), latest.t_ms);
     }
     return summary;
 }

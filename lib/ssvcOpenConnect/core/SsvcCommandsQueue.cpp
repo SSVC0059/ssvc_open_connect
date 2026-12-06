@@ -151,14 +151,34 @@ bool mayStayUnanswered(const SsvcCommandType type) {
 }
 
 /// Копия параметров в запись журнала: без std::string, без аллокаций и без
-/// выхода за фиксированный буфер (усечение).
-void copyTruncated(char *dst, const std::size_t capacity, const std::string &src) {
+/// выхода за фиксированный буфер (усечение). Управляющие байты C0/DEL
+/// записываются как \xNN: иначе ArduinoJson отдаёт их в ответе как есть и
+/// браузерный JSON.parse падает. Частичная escape-последовательность не
+/// записывается — остаток просто отбрасывается.
+void copyJsonSafeTruncated(char *dst, const std::size_t capacity,
+                           const std::string &src) {
   if (capacity == 0) {
     return;
   }
-  const std::size_t length = src.size() < capacity - 1 ? src.size() : capacity - 1;
-  std::memcpy(dst, src.data(), length);
-  dst[length] = '\0';
+  static constexpr char kHex[] = "0123456789ABCDEF";
+  std::size_t out = 0;
+  for (const unsigned char value : src) {
+    if (value < 0x20 || value == 0x7F) {
+      if (out + 4 >= capacity) {
+        break;
+      }
+      dst[out++] = '\\';
+      dst[out++] = 'x';
+      dst[out++] = kHex[value >> 4];
+      dst[out++] = kHex[value & 0x0F];
+      continue;
+    }
+    if (out + 1 >= capacity) {
+      break;
+    }
+    dst[out++] = static_cast<char>(value);
+  }
+  dst[out] = '\0';
 }
 
 } // namespace
@@ -1107,7 +1127,7 @@ SsvcCommandsQueue::CommandRecord& SsvcCommandsQueue::beginRecordLocked(
   record.queuedAt = now;
   record.startedAt = 0;
   record.finishedAt = 0;
-  copyTruncated(record.parameters, sizeof(record.parameters), parameters);
+  copyJsonSafeTruncated(record.parameters, sizeof(record.parameters), parameters);
   return record;
 }
 

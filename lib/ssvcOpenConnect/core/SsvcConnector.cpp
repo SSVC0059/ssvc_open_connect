@@ -319,6 +319,9 @@ constexpr std::size_t kMaxDiscardedBytes = 4096;
           // Хвост слишком длинного/зависшего кадра отбрасывается до перевода
           // строки, но не бесконечно: поток без '\n' не должен глушить приём.
           if (symbol == '\n') {
+            if (discardedBytes > 0) {
+              UartDiagnostics::instance().onDiscardedBytes(discardedBytes);
+            }
             discardingOversize = false;
             discardedBytes = 0;
             lineLength = 0;
@@ -361,6 +364,13 @@ constexpr std::size_t kMaxDiscardedBytes = 4096;
       if (!lineReady && (xTaskGetTickCount() - frameStart) > pdMS_TO_TICKS(kFrameTimeoutMs)) {
         ESP_LOGW("SsvcConnector", "Кадр не завершён за %d мс", kFrameTimeoutMs);
         UartDiagnostics::instance().onFrameTimeout();
+        // Незавершённый кадр и уже отброшенный хвост — это потерянные байты.
+        if (lineLength > 0) {
+          UartDiagnostics::instance().onDiscardedBytes(lineLength);
+        }
+        if (discardedBytes > 0) {
+          UartDiagnostics::instance().onDiscardedBytes(discardedBytes);
+        }
         lineLength = 0;
         discardingOversize = true;
         discardedBytes = 0;
@@ -378,16 +388,21 @@ constexpr std::size_t kMaxDiscardedBytes = 4096;
     JsonDocument doc;
     DeserializationError error = deserializeJson(doc, data);
     if (error) {
-      // Печатается и сам кадр: без него неясно, что пришло — мусор, обрезанная
-      // строка или не-JSON ответ устройства (ограничено 200 символами).
-      UartDiagnostics::instance().onParseError(error.c_str(), data);
-      ESP_LOGE("SsvcConnector", "Ошибка десериализации: %s (кадр: %.200s)", error.c_str(), data);
-
       // Кадры лог-сессии не считаются потерей связи: телеметрия в это время
       // штатно приостановлена. Порог — по подряд идущим ошибкам.
-      if (!SsvcLogProtocol::getTransfer().isBlocked()) {
-        errorCounter++;
+      const bool countsTowardsFault = !SsvcLogProtocol::getTransfer().isBlocked();
+      if (countsTowardsFault) {
+        ++errorCounter;
+      }
 
+      // Печатается и сам кадр: без него неясно, что пришло — мусор, обрезанная
+      // строка или не-JSON ответ устройства (ограничено 200 символами).
+      // Текущий счётчик передаётся сюда же: порог может сработать раньше шага
+      // тишины, и тогда диагностика должна показывать реальное значение.
+      UartDiagnostics::instance().onParseError(error.c_str(), data, errorCounter);
+      ESP_LOGE("SsvcConnector", "Ошибка десериализации: %s (кадр: %.200s)", error.c_str(), data);
+
+      if (countsTowardsFault) {
         if (errorCounter >= kErrorThreshold) {
           if (!self->uartCommunicationError) {
             ESP_LOGW("SsvcConnector",

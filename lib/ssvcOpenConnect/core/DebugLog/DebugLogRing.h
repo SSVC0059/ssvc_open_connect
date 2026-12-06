@@ -127,6 +127,11 @@ public:
     /**
      * Текст последних строк, не больше maxBytes. Обрезка идёт по границе строки:
      * в начало не попадает половина строки. redact=true вырезает секреты.
+     *
+     * Полный текст кольца не собирается: после маскирования он может занимать
+     * ~80 КБ внутренней RAM, а при нехватке памяти устройство перезагрузится.
+     * Поэтому сначала считается, сколько последних строк помещается в лимит,
+     * и только они попадают в результат.
      */
     std::string snapshotText(std::size_t maxBytes, bool redact) const
     {
@@ -135,35 +140,31 @@ public:
             return out;
         }
 
-        for (std::size_t i = 0; i < _count; ++i) {
-            const Entry* entry = at(i);
-            if (entry == nullptr) {
-                continue;
+        std::size_t start = _count;
+        std::size_t total = 0;
+        for (std::size_t i = _count; i > 0; --i) {
+            const std::size_t len = formattedLength(at(i - 1), redact);
+            if (maxBytes > 0 && total + len > maxBytes) {
+                break;
             }
-            char line[kTextSize + 1];
-            const std::size_t len = entry->len < kTextSize ? entry->len : kTextSize - 1;
-            if (len > 0) {
-                std::memcpy(line, entry->text, len);
-            }
-            line[len] = '\0';
-
-            char redacted[kMaxLine];
-            const char* source = line;
-            if (redact) {
-                redactLine(line, len, redacted, sizeof(redacted));
-                source = redacted;
-            }
-            out.append(source);
-            out.push_back('\n');
+            total += len;
+            start = i - 1;
         }
 
-        if (maxBytes > 0 && out.size() > maxBytes) {
-            std::size_t cut = out.size() - maxBytes;
-            const std::size_t newline = out.find('\n', cut);
-            if (newline != std::string::npos) {
-                cut = newline + 1;
+        if (start == _count) {
+            // Даже самая новая строка не влезает целиком: отдаём её начало,
+            // чтобы ответ не превышал заявленный лимит.
+            out.reserve(maxBytes);
+            appendLine(out, at(_count - 1), redact);
+            if (maxBytes > 0 && out.size() > maxBytes) {
+                out.resize(maxBytes);
             }
-            out.erase(0, cut);
+            return out;
+        }
+
+        out.reserve(total);
+        for (std::size_t i = start; i < _count; ++i) {
+            appendLine(out, at(i), redact);
         }
         return out;
     }
@@ -309,6 +310,13 @@ public:
             return c == ' ' || c == '\t' || c == ',' || c == ';' || c == '&' || c == '}' ||
                    c == ']' || c == ')' || c == '\r' || c == '\n' || c == '"' || c == '\'';
         };
+        // Конец значения секрета: заголовки вроде Basic/Digest содержат пробелы,
+        // поэтому пробел здесь не разделитель. Запятая, точка с запятой и
+        // закрывающие скобки завершают поле в логе и JSON.
+        const auto isValueEnd = [](char c) {
+            return c == ',' || c == ';' || c == '}' || c == ']' || c == ')' || c == '\r' ||
+                   c == '\n';
+        };
         const auto startsWith = [&](std::size_t pos, const char* needle) {
             const std::size_t n = std::strlen(needle);
             if (pos + n > len) {
@@ -412,19 +420,29 @@ public:
                         put(in[i]);
                         ++i;
                     }
-                    // Authorization: Bearer <token> — маскируем сам токен, а не слово Bearer.
-                    if (startsWith(i, "bearer ")) {
-                        putText(in + i, 7);
-                        i += 7;
+                    // Authorization/Proxy-Authorization — это заголовок: значение
+                    // занимает всю строку. Digest/Basic содержат пробелы, запятые
+                    // и кавычки, поэтому маскируем всё до перевода строки.
+                    if (std::strcmp(key, "authorization") == 0 ||
+                        std::strcmp(key, "proxy-authorization") == 0) {
                         putMask();
-                        while (i < len && !isDelimiter(in[i])) {
+                        while (i < len && in[i] != '\n' && in[i] != '\r') {
                             ++i;
                         }
                     } else if (i < len && (in[i] == '"' || in[i] == '\'')) {
+                        // Кавычки сохраняем, содержимое маскируем целиком.
+                        // Экранированная кавычка (\" или \') не закрывает значение.
                         const char quote = in[i];
                         put(quote);
                         ++i;
-                        while (i < len && in[i] != quote) {
+                        while (i < len) {
+                            if (in[i] == '\\' && i + 1 < len) {
+                                i += 2;
+                                continue;
+                            }
+                            if (in[i] == quote) {
+                                break;
+                            }
                             ++i;
                         }
                         putMask();
@@ -433,8 +451,11 @@ public:
                             ++i;
                         }
                     } else {
+                        // Без кавычек маскируем значение до конца поля: в
+                        // "Authorization: Basic ..." и "password: a b" пробел
+                        // не означает конец секрета.
                         putMask();
-                        while (i < len && !isDelimiter(in[i])) {
+                        while (i < len && !isValueEnd(in[i])) {
                             ++i;
                         }
                     }
@@ -451,6 +472,45 @@ public:
     }
 
 private:
+    /// Длина строки в том виде, в каком она попадёт в snapshotText: с
+    /// маскированием и завершающим '\n'.
+    std::size_t formattedLength(const Entry* entry, bool redact) const
+    {
+        if (entry == nullptr) {
+            return 0;
+        }
+        const std::size_t len = entry->len < kTextSize ? entry->len : kTextSize - 1;
+        if (!redact) {
+            return len + 1;
+        }
+        char line[kTextSize + 1];
+        std::memcpy(line, entry->text, len);
+        line[len] = '\0';
+        char redacted[kMaxLine];
+        const std::size_t outLen = redactLine(line, len, redacted, sizeof(redacted));
+        return outLen + 1;
+    }
+
+    void appendLine(std::string& out, const Entry* entry, bool redact) const
+    {
+        if (entry == nullptr) {
+            return;
+        }
+        const std::size_t len = entry->len < kTextSize ? entry->len : kTextSize - 1;
+        char line[kTextSize + 1];
+        std::memcpy(line, entry->text, len);
+        line[len] = '\0';
+
+        if (redact) {
+            char redacted[kMaxLine];
+            const std::size_t outLen = redactLine(line, len, redacted, sizeof(redacted));
+            out.append(redacted, outLen);
+        } else {
+            out.append(line, len);
+        }
+        out.push_back('\n');
+    }
+
     static uint8_t levelToNumber(char level)
     {
         switch (level) {
@@ -487,7 +547,8 @@ private:
     {
         static const char* const keys[] = {
             "password", "passwd", "pass", "token", "access_token", "refresh_token",
-            "secret", "api_key", "apikey", "authorization",
+            "secret", "api_key", "apikey", "api-key", "x-api-key",
+            "authorization", "proxy-authorization",
         };
         for (const char* key : keys) {
             const std::size_t keyLen = std::strlen(key);

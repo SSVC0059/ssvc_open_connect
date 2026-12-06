@@ -105,12 +105,15 @@ void HandlerRegistrator::registerSensorHandlers() const
 void HandlerRegistrator::registerTelegramBot() const
 {
 
+    // Токен бота даёт полный доступ к боту, поэтому и чтение, и запись —
+    // только для администратора. Раньше здесь стоял IS_AUTHENTICATED, и
+    // любой пользователь с валидным JWT мог прочитать или подменить токен.
     _server.on("/rest/telegram/config", HTTP_PUT,
       _securityManager->wrapCallback(
           [](AsyncWebServerRequest* request, JsonVariant& json) {
               TelegramBotHandler::updateSettings(request, json);
           },
-          AuthenticationPredicates::IS_AUTHENTICATED));
+          AuthenticationPredicates::IS_ADMIN));
 
 
     _server.on("/rest/telegram/config", HTTP_GET,
@@ -118,7 +121,7 @@ void HandlerRegistrator::registerTelegramBot() const
       [](AsyncWebServerRequest* request) {
           TelegramBotHandler::getSettings(request);
       },
-      AuthenticationPredicates::IS_AUTHENTICATED));
+      AuthenticationPredicates::IS_ADMIN));
 
 }
 

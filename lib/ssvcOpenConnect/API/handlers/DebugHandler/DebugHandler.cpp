@@ -75,7 +75,9 @@ void DebugHandler::downloadLog(AsyncWebServerRequest* request)
 void DebugHandler::clearLog(AsyncWebServerRequest* request)
 {
     DebugLog::instance().clear();
-    request->send(200, "application/json", R"({"cleared":true})");
+    auto* response = request->beginResponse(200, "application/json", R"({"cleared":true})");
+    response->addHeader("Cache-Control", "no-store");
+    request->send(response);
 }
 
 void DebugHandler::getReport(AsyncWebServerRequest* request)
@@ -91,12 +93,21 @@ void DebugHandler::sendLog(AsyncWebServerRequest* request, bool download)
     }
 
     constexpr std::size_t kLogTailBytes = 32768;
+    constexpr std::size_t kHeapReserve = 16 * 1024;
     const std::string header = DiagnosticsReport::buildLogHeader();
-    const std::string text = DebugLog::instance().snapshotText(kLogTailBytes);
 
+    // Проверка до сборки: snapshotText сам по себе выделяет до kLogTailBytes,
+    // а String ниже — ещё примерно столько же. При нехватке памяти лучше
+    // вернуть 503, чем упасть в bad_alloc и перезагрузиться.
+    if (ESP.getFreeHeap() < kLogTailBytes + header.size() + kHeapReserve) {
+        request->send(503, "application/json", R"({"error":"low_heap"})");
+        return;
+    }
+
+    const std::string text = DebugLog::instance().snapshotText(kLogTailBytes);
     const std::size_t needed = header.size() + text.size() + 1;
     // String копирует содержимое в response, поэтому нужен запас примерно 2x.
-    if (ESP.getFreeHeap() < needed * 2 + 16 * 1024) {
+    if (ESP.getFreeHeap() < needed * 2 + kHeapReserve) {
         request->send(503, "application/json", R"({"error":"low_heap"})");
         return;
     }
@@ -120,7 +131,8 @@ void DebugHandler::sendLog(AsyncWebServerRequest* request, bool download)
 
 void DebugHandler::sendReport(AsyncWebServerRequest* request, bool download)
 {
-    // String и копия тела ответа живут во внутренней RAM; JSON-документ — в PSRAM.
+    constexpr std::size_t kHeapReserve = 16 * 1024;
+    // Минимум, при котором вообще имеет смысл строить отчёт.
     if (ESP.getFreeHeap() < 64 * 1024) {
         request->send(503, "application/json", R"({"error":"low_heap"})");
         return;
@@ -131,8 +143,21 @@ void DebugHandler::sendReport(AsyncWebServerRequest* request, bool download)
     // 16 КБ хватает, чтобы увидеть последние события; полный лог отдаёт /debug/log.
     DiagnosticsReport::buildJson(doc, true, 16 * 1024);
 
+    // Точный размер считаем до сериализации: так heap-проверка соответствует
+    // реальной нагрузке, а не фиксированному порогу.
+    const std::size_t jsonSize = measureJsonPretty(doc);
+    if (jsonSize == 0) {
+        request->send(500, "application/json", R"({"error":"report_failed"})");
+        return;
+    }
+    // String и копия тела ответа живут во внутренней RAM; JSON-документ — в PSRAM.
+    if (ESP.getFreeHeap() < jsonSize * 2 + kHeapReserve) {
+        request->send(503, "application/json", R"({"error":"low_heap"})");
+        return;
+    }
+
     String json;
-    json.reserve(32768);
+    json.reserve(jsonSize);
     serializeJsonPretty(doc, json);
     if (json.length() == 0) {
         request->send(500, "application/json", R"({"error":"report_failed"})");

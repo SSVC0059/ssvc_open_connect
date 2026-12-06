@@ -5,6 +5,7 @@
 #include <string>
 
 #include "core/DebugLog/DebugLogRing.h"
+#include "commons/SafeJsonText.h"
 
 namespace {
 
@@ -74,6 +75,34 @@ TEST_CASE("DebugLogRing truncates long lines")
     CHECK(entry->len == DebugLogRing::kTextSize - 1);
 }
 
+TEST_CASE("DebugLogRing redacts authorization headers and api keys")
+{
+    const std::string basic = redacted("Authorization: Basic dXNlcjpwYXNz");
+    CHECK(basic.find("dXNlcjpwYXNz") == std::string::npos);
+
+    const std::string digest =
+        redacted(R"(Authorization: Digest username="u", response="secret")");
+    CHECK(digest.find("response=") == std::string::npos);
+    CHECK(digest.find("secret") == std::string::npos);
+
+    const std::string apiKey = redacted("X-Api-Key: SECRET123");
+    CHECK(apiKey.find("SECRET123") == std::string::npos);
+
+    const std::string plainApiKey = redacted("api-key=SECRET456");
+    CHECK(plainApiKey.find("SECRET456") == std::string::npos);
+
+    // Значение без кавычек маскируется до конца поля, а не до первого пробела.
+    const std::string spaced = redacted("password: abc def, next");
+    CHECK(spaced.find("abc") == std::string::npos);
+    CHECK(spaced.find("def") == std::string::npos);
+    CHECK(spaced.find("next") != std::string::npos);
+
+    // Экранированная кавычка внутри JSON-значения не считается закрывающей.
+    const std::string escaped = redacted(R"({"password":"abc\"def","user":"bob"})");
+    CHECK(escaped.find("def") == std::string::npos);
+    CHECK(escaped.find("bob") != std::string::npos);
+}
+
 TEST_CASE("DebugLogRing snapshot respects max bytes at line boundary")
 {
     DebugLogRing::Entry storage[4]{};
@@ -140,8 +169,20 @@ TEST_CASE("DebugLogRing escapes control bytes instead of emitting them raw")
     CHECK(output.find("B") != std::string::npos);
 }
 
-TEST_CASE("DebugLogRing clear resets counters")
+TEST_CASE("SafeJsonText escapes control bytes and clamps age")
 {
+    // SSID и параметры команд могут содержать C0/DEL: ArduinoJson отдаёт их
+    // сырыми, и JSON.parse в браузере падает.
+    CHECK(diagnostics_text::sanitizeControls(std::string("a\x01\x7F" "b")) ==
+          std::string("a\\x01\\x7Fb"));
+    CHECK(diagnostics_text::sanitizeControls("plain") == "plain");
+
+    // После ~24,8 суток uptime разница не должна становиться отрицательной.
+    CHECK(diagnostics_text::ageMs(1000, 400) == 600);
+    CHECK(diagnostics_text::ageMs(0, 0xFFFFFFFFu) > 0);
+}
+
+TEST_CASE("DebugLogRing clear resets counters"){
     DebugLogRing::Entry storage[2]{};
     DebugLogRing ring(storage, 2);
     const char* one = "[ 1][I][test] one";

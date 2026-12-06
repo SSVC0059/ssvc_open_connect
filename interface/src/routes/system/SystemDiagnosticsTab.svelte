@@ -261,16 +261,16 @@
 	const filteredLog = $derived.by((): string => {
 		if (!logText) return '';
 		if (logFilter === 'all') return logText;
-		const marker = logFilter === 'error' ? '][E]' : '][W]';
-		const idfMarker = logFilter === 'error' ? 'E (' : 'W (';
+		// Пункт «WARN и ERROR» должен показывать оба уровня: раньше ERROR
+		// отфильтровывались, хотя это самые важные записи.
+		const markers =
+			logFilter === 'error' ? ['][E]', 'E ('] : ['][W]', 'W (', '][E]', 'E ('];
 		return logText
 			.split('\n')
 			.filter(
 				(line) =>
 					line.startsWith('#') ||
-					line.includes(marker) ||
-					line.startsWith(idfMarker) ||
-					line.includes(idfMarker)
+					markers.some((marker) => line.includes(marker))
 			)
 			.join('\n');
 	});

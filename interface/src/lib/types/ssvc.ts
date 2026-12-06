@@ -205,7 +205,10 @@ export type SsvcSettings = {
 // ======================== Настройки Telegram ======================== //
 
 export type TelegramConfig = {
-	token: string;
+	/** Token никогда не приходит с контроллера; при сохранении — только новый. */
+	token?: string;
+	/** Признак того, что токен уже сохранён на контроллере. */
+	token_set?: boolean;
 	chat_id: string;
 };
 

@@ -9,6 +9,7 @@
 #include "core/StatefulServices/OpenConnectHardwareSettingsService/OpenConnectHardwareSettingsService.h"
 #include "core/UartDiagnostics/UartDiagnostics.h"
 #include "core/WifiDiagnostics/WifiDiagnostics.h"
+#include "commons/SafeJsonText.h"
 
 #include <Arduino.h>
 #include <ESPFS.h>
@@ -137,6 +138,26 @@ const char* resetReasonName(const esp_reset_reason_t reason)
         return "brownout";
     case ESP_RST_SDIO:
         return "sdio";
+#ifdef ESP_RST_USB
+    case ESP_RST_USB:
+        return "usb";
+#endif
+#ifdef ESP_RST_JTAG
+    case ESP_RST_JTAG:
+        return "jtag";
+#endif
+#ifdef ESP_RST_EFUSE
+    case ESP_RST_EFUSE:
+        return "efuse";
+#endif
+#ifdef ESP_RST_PWR_GLITCH
+    case ESP_RST_PWR_GLITCH:
+        return "power_glitch";
+#endif
+#ifdef ESP_RST_CPU_LOCKUP
+    case ESP_RST_CPU_LOCKUP:
+        return "cpu_lockup";
+#endif
     default:
         return "unknown";
     }
@@ -299,7 +320,7 @@ void buildJson(JsonDocument& doc, bool full, std::size_t logBytes)
         logTransfer["last_activity_age_ms"] = -1;
     } else {
         logTransfer["last_activity_age_ms"] =
-            static_cast<int32_t>(millis() - transfer.lastActivityMs());
+            diagnostics_text::ageMs(millis(), transfer.lastActivityMs());
     }
     if (!transferSnapshot.fileName.empty()) {
         logTransfer["file_name"] = transferSnapshot.fileName;
@@ -338,7 +359,7 @@ void buildJson(JsonDocument& doc, bool full, std::size_t logBytes)
         SsvcSettings::init().fillSettings(ssvc);
 
         JsonObject network = config["network"].to<JsonObject>();
-        network["wifi_ssid"] = WiFi.SSID();
+        network["wifi_ssid"] = diagnostics_text::sanitizeControls(WiFi.SSID().c_str());
         network["wifi_bssid"] = WiFi.BSSIDstr();
         network["wifi_channel"] = WiFi.channel();
         network["wifi_ip"] = WiFi.localIP().toString();

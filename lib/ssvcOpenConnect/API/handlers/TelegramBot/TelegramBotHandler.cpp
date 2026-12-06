@@ -93,7 +93,20 @@ void TelegramBotHandler::updateSettings(AsyncWebServerRequest* request, JsonVari
 
     if (json["chat_id"].is<const char*>() || json["chat_id"].is<std::string>()) {
         const String chat_id = sanitizeTelegramValue(json["chat_id"].as<String>());
-        ESP_LOGD(TAG, "Received chat_id: %s", chat_id.c_str());
+        if (chat_id.isEmpty()) {
+            root["result"] = false;
+            root["error"] = "empty_chat_id";
+            response->addHeader("Cache-Control", "no-store");
+            response->setLength();
+            String str;
+            serializeJson(root, str);
+            request->send(400, "application/json", str);
+            delete response;
+            return;
+        }
+        // Сам Chat ID в лог не пишем: это персональный идентификатор.
+        ESP_LOGD(TAG, "Received chat_id (%u chars)",
+                 static_cast<unsigned>(chat_id.length()));
         TelegramBotClient::bot().setChatID(chat_id);
         chatIdUpdated = true;
         result = true;
@@ -119,6 +132,7 @@ void TelegramBotHandler::updateSettings(AsyncWebServerRequest* request, JsonVari
     ESP_LOGI(TAG, "Telegram settings saved (token=%s, chat_id=%s)",
              tokenUpdated ? "updated" : "unchanged",
              chatIdUpdated ? "updated" : "unchanged");
+    response->addHeader("Cache-Control", "no-store");
     response->setLength();
     request->send(response);
 }
@@ -131,20 +145,25 @@ void TelegramBotHandler::getSettings(AsyncWebServerRequest* request)
     // Источник истины — сохранённые настройки, а не runtime-поля клиента:
     // при выключенной подсистеме бот ещё не запускался и его token пуст,
     // хотя в /config/telegram.json токен уже может быть сохранён.
-    String token;
+    //
+    // Сам токен не возвращается: он даёт полный доступ к боту. Интерфейсу
+    // достаточно знать, задан ли он (token_set), чтобы не требовать повторный
+    // ввод при каждом сохранении Chat ID.
     String chat_id;
+    bool tokenSet = false;
     if (TelegramSettingsService* settings = TelegramSettingsService::getInstance()) {
         settings->read([&](const TelegramSettings& value) {
-            token = sanitizeTelegramValue(value.botToken);
+            tokenSet = !sanitizeTelegramValue(value.botToken).isEmpty();
             chat_id = sanitizeTelegramValue(value.chatId);
         });
     } else {
-        token = sanitizeTelegramValue(TelegramBotClient::bot().getBotToken());
+        tokenSet = !sanitizeTelegramValue(TelegramBotClient::bot().getBotToken()).isEmpty();
         chat_id = sanitizeTelegramValue(TelegramBotClient::bot().getChatId());
     }
 
-    root["token"] = token.c_str();
+    root["token_set"] = tokenSet;
     root["chat_id"] = chat_id.c_str();
+    response->addHeader("Cache-Control", "no-store");
     response->setLength();
     request->send(response);
 }

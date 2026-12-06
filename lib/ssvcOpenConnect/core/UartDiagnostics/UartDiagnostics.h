@@ -74,7 +74,7 @@ public:
     void onOversizeFrame();
     void onDiscardedBytes(std::size_t bytes);
     void onFrameTimeout();
-    void onParseError(const char* error, const char* frame);
+    void onParseError(const char* error, const char* frame, int currentErrorCounter = -1);
     void onValidFrame();
     void onLinkLost(const char* reason);
     void onLinkRecovered();

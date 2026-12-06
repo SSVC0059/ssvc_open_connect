@@ -233,8 +233,17 @@ bool TelegramBotClient::runBootSequence() {
         return false;
     }
 
-    ESP_LOGI("TelegramBotClient", "Chat ID: %s, token length: %u chars, heap=%u",
-             chatID.c_str(), static_cast<unsigned>(token.length()),
+    if (chatID.isEmpty()) {
+        // Без Chat ID бот не сможет отправить ни уведомление, ни приветствие.
+        // Раньше подсистема стартовала и молча не работала.
+        ESP_LOGE("TelegramBotClient", "Chat ID is empty");
+        return false;
+    }
+
+    // Сам Chat ID в журнал не пишем: это персональный идентификатор.
+    // Длины достаточно, чтобы отличить пустое значение от заданного.
+    ESP_LOGI("TelegramBotClient", "Chat ID set (%u chars), token length: %u chars, heap=%u",
+             static_cast<unsigned>(chatID.length()), static_cast<unsigned>(token.length()),
              static_cast<unsigned>(ESP.getFreeHeap()));
 
     _bot.setToken(token.c_str());
