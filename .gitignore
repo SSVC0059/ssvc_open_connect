@@ -53,3 +53,6 @@ CODE_REVIEW.md
 *.swp
 *.swo
 *~
+
+# Dependency files, появляются при сборке в корне (scons -M)
+*.d

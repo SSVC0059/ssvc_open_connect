@@ -234,6 +234,12 @@ void TelegramBotClient::startSession() {
     // запрос без ожидания ответа и разбирает его на следующем тике.
     _bot.setPollMode(fb::Poll::Async, kPollPeriodMs);
 
+    // setTimeout() ограничивает только ожидание ответа на HTTP-запрос.
+    // Рукопожатие TLS идёт в отдельном цикле с handshake_timeout, который в
+    // arduino-esp32 2.0.17 по умолчанию 120 с: при молчащем TCP воркер висел
+    // бы две минуты, игнорируя shutoff(). Задаём те же 12 с, что и для HTTP.
+    _bot.client.setHandshakeTimeout(kHandshakeTimeoutSec);
+
     // Инлайн-кнопки приходят как callback_query. Без явной подписки FastBot2
     // вычитывает update'ы, но обработчик не вызывается, и кнопка молча «висит».
     _bot.attachUpdate([](fb::Update& update) {
@@ -247,7 +253,11 @@ void TelegramBotClient::startSession() {
     _bootAttempt = 0;
     _nextBootAttemptMs = 0;
     _nextStatusMs = 0;
+    // 0 означает «опрос ещё не выполнялся»: условие millis() - 0 >= 0 истинно,
+    // значит настройки прочитаются сразу, а не через 5 с.
+    _nextSettingsPollMs = 0;
     _bootFailureReported = false;
+    _helloSent = false;
     _apiReady = false;
     statusMessageID = 0;
     token = "";
@@ -342,15 +352,20 @@ void TelegramBotClient::runWorker() {
 
             // Подбираем актуальные настройки на каждой попытке: токен и Chat ID
             // можно сохранить из интерфейса, не дожидаясь перезапуска.
-            const String prevToken = token;
-            const String prevChat  = chatID;
-            readSettingsFromService();
-            if (token != prevToken) {
-                _bot.setToken(token.c_str());
-            }
-            if (prevToken != token || prevChat != chatID) {
-                _bootAttempt = 0;
-                _nextBootAttemptMs = 0;
+            // Не чаще раза в 5 с: read() берёт мьютекс сервиса и копирует две
+            // String, а при недоступном API эта ветка крутится минутами.
+            if (static_cast<int32_t>(millis() - _nextSettingsPollMs) >= 0) {
+                _nextSettingsPollMs = millis() + kSettingsPollMs;
+                const String prevToken = token;
+                const String prevChat  = chatID;
+                readSettingsFromService();
+                if (token != prevToken) {
+                    _bot.setToken(token.c_str());
+                }
+                if (prevToken != token || prevChat != chatID) {
+                    _bootAttempt = 0;
+                    _nextBootAttemptMs = 0;
+                }
             }
 
             if (token.isEmpty() || chatID.isEmpty()) {
@@ -426,7 +441,12 @@ void TelegramBotClient::runWorker() {
                         }
 #endif
 
-                        sendHello();
+                        // Приветствие — один раз за сессию. Без флага каждый обрыв
+                        // Wi-Fi и переподключение слали бы в чат новое «Привет!».
+                        if (!_helloSent) {
+                            sendHello();
+                            _helloSent = true;
+                        }
                     } else {
                         if (!_runRequested) {
                             continue;
@@ -535,7 +555,7 @@ void TelegramBotClient::pollUpdates() {
     if (!_runRequested || !_apiReady) {
         return;
     }
-    // tick() сам решает, пора ли опрашивать getUpdates (Poll::Sync, 4 с),
+    // tick() сам решает, пора ли опрашивать getUpdates (Poll::Async, 5 с),
     // и вызывает attachUpdate-обработчик для каждого пришедшего update.
     _bot.tick();
 }
@@ -947,17 +967,43 @@ void TelegramBotClient::updateMessage(const std::string& message, uint32_t messa
     }
 
     fb::Result result = _bot.editText(et);
-    if (!result || result.isError()) {
-        // Раньше ошибка редактирования терялась: сообщение просто переставало
-        // обновляться, и причину не было видно ни в журнале, ни в интерфейсе.
-        // Пишем не чаще раза в минуту, чтобы не вытеснять журнал.
-        static uint32_t s_lastEditErrorMs = 0;
-        const uint32_t now = millis();
-        if (s_lastEditErrorMs == 0 || (now - s_lastEditErrorMs) > 60000) {
-            s_lastEditErrorMs = now;
-            logTelegramSendFailure("editText", result);
-            statusMessageID = 0;  // следующая отправка создаст новое сообщение
+    if (result && !result.isError()) {
+        return;
+    }
+
+    // Ошибки редактирования делятся на три вида, и реагировать на них нужно
+    // по-разному. Раньше все они сбрасывали statusMessageID, из-за чего в чате
+    // появлялся дубль статуса, а старое сообщение с кнопкой «Прервать
+    // ректификацию» оставалось навсегда — и кнопка на нём продолжала работать
+    // даже после завершения процесса.
+    if (result.isError()) {
+        String description;
+        result.getError().toString(description);
+
+        // Штатный ответ, когда текст не изменился (например, температуры
+        // стабильны). Это не ошибка: сообщение на месте, id менять нельзя.
+        if (description.indexOf("message is not modified") >= 0) {
+            return;
         }
+
+        // Сообщение удалено или уже не редактируется — только здесь имеет
+        // смысл создать новое при следующей отправке.
+        if (description.indexOf("message to edit not found") >= 0 ||
+            description.indexOf("message can't be edited") >= 0) {
+            statusMessageID = 0;
+            ESP_LOGW("TelegramBotClient", "Status message unavailable (%s) — will resend",
+                     description.c_str());
+        }
+    }
+    // Сетевой сбой (!result) id не трогает: сообщение цело, следующий цикл
+    // отредактирует его как обычно.
+
+    // Пишем не чаще раза в минуту, чтобы не вытеснять журнал на 256 записей.
+    static uint32_t s_lastEditErrorMs = 0;
+    const uint32_t now = millis();
+    if (s_lastEditErrorMs == 0 || (now - s_lastEditErrorMs) > 60000) {
+        s_lastEditErrorMs = now;
+        logTelegramSendFailure("editText", result);
     }
 }
 

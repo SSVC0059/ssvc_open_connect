@@ -53,7 +53,11 @@ void TelegramBotSubsystem::enable() {
         tls_heap::reportMissingPsram();
     }
 
-    if (bot->isApiReady()) {
+    // Готовности мало: после disable() клиент сбрасывает _apiReady не сразу,
+    // а _runRequested — сразу. Проверять только isApiReady() нельзя: быстрый
+    // enable() после disable() вернулся бы, не запустив воркер, и подсистема
+    // осталась бы «включённой» с мёртвым ботом до перезагрузки.
+    if (bot->isApiReady() && bot->isWorkerRunning()) {
         return;
     }
 
@@ -69,6 +73,8 @@ void TelegramBotSubsystem::enable() {
     }
 
     ESP_LOGI("TelegramBotSubsystem", "Starting Telegram Bot (background boot)");
+    // startBoot() идемпотентен: если воркер уже создан, он лишь выставит
+    // _runRequested и не станет создавать вторую задачу.
     if (!bot->startBoot(settingsService, onTelegramBootDone, this)) {
         ESP_LOGE("TelegramBotSubsystem", "Failed to start Telegram Bot worker");
     }

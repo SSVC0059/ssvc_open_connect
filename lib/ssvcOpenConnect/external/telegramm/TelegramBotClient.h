@@ -5,7 +5,9 @@
 #include <unordered_map>
 #include <iomanip>
 #include <atomic>
+#include <map>
 #include <string>
+#include <vector>
 
 #include <WiFi.h>
 #include <FastBot2.h>
@@ -44,6 +46,10 @@ public:
                    void* onDoneCtx = nullptr);
     /// true, пока подсистема включена, но бот ещё не готов к работе.
     bool isBootInProgress() const { return _runRequested && !_apiReady; }
+    /// true, пока воркер должен работать. После shutoff() становится false
+    /// раньше, чем воркер успевает сбросить _apiReady, поэтому проверять
+    /// готовность нужно вместе с этим флагом.
+    bool isWorkerRunning() const { return _runRequested.load(); }
     /// Останавливает воркер. Задача и TLS-клиент сохраняются для повторного включения.
     void shutoff();
 
@@ -118,6 +124,9 @@ private:
     bool _sessionActive = false;
     bool _timeWaitDone = false;
     bool _bootFailureReported = false;
+    /// Приветствие отправлено в текущей сессии: не дублируем его при
+    /// переподключении после обрыва Wi-Fi.
+    bool _helloSent = false;
     uint32_t _bootAttempt = 0;
     uint32_t _nextBootAttemptMs = 0;
     uint32_t _nextStatusMs = 0;
@@ -145,6 +154,8 @@ private:
     static constexpr uint32_t kSettingsPollMs = 5000;
     /// Период getUpdates для inline-кнопок. Async-режим не блокирует задачу.
     static constexpr uint16_t kPollPeriodMs = 5000;
+    /// Таймаут рукопожатия TLS и ожидания HTTP-ответа, секунды.
+    static constexpr unsigned long kHandshakeTimeoutSec = 12;
     static constexpr uint32_t kBootRetryMinMs = 15000;
     static constexpr uint32_t kBootRetryMaxMs = 300000;
     // Ниже этих значений TLS-рукопожатие mbedTLS почти гарантированно падает.
