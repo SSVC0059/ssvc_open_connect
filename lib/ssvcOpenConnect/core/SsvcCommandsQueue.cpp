@@ -22,6 +22,7 @@
 
 #include <cstdlib>
 #include <cstring>
+#include <esp_timer.h>
 #include <limits>
 
 #define TAG "SsvcCommandsQueue"
@@ -716,16 +717,49 @@ void SsvcCommandsQueue::commandProcessorTask(void *pvParameters) {
         // маршрутизируется в callback ожидаемого бита.
         command_success = false;
         EventBits_t bits = 0;
-        const TickType_t waitStart = xTaskGetTickCount();
-        const TickType_t responseDeadline = waitStart + cmd->timeout;
-        while (bits == 0) {
-          const TickType_t left = responseDeadline - xTaskGetTickCount();
-          if (left <= 0) {
+        // Дедлайн считается в микросекундах монотонного таймера, а не в тиках.
+        // TickType_t беззнаковый и 32-битный: `deadline - now` при перескоке
+        // дедлайна или обнулении счётчика тиков давало не «время вышло», а
+        // ~4,29e9 тиков ожидания, то есть команда ждала ответа почти сутки
+        // вместо своего таймаута. Здесь вычитание 64-битное и знаковое, а
+        // «вышло время» проверяется как remaining <= 0 без переполнения.
+        const int64_t waitStartUs = esp_timer_get_time();
+        const int64_t timeoutUs =
+            static_cast<int64_t>(cmd->timeout) * portTICK_PERIOD_MS * 1000;
+        const int64_t responseDeadlineUs = waitStartUs + timeoutUs;
+        // Таймаут меньше секунды не бывает штатно: TIMEOUT — 3000 тиков при
+        // 1000 Гц. Если сюда пришло такое значение, это ошибка вызывающего, и
+        // её надо видеть сразу, а не по «странным» пропускам ответов.
+        if (timeoutUs < 1000000) {
+          ESP_LOGW(TAG,
+                   "Command %d: подозрительно малый таймаут %lld мкс (%u тиков)",
+                   static_cast<int>(cmd->type), static_cast<long long>(timeoutUs),
+                   static_cast<unsigned>(cmd->timeout));
+        }
+        while (true) {
+          const int64_t remainingUs = responseDeadlineUs - esp_timer_get_time();
+          if (remainingUs <= 0) {
             break;
           }
-          const TickType_t slice = left < kSafetyPollTicks ? left : kSafetyPollTicks;
+          // xEventGroupWaitBits просыпается только по битам из маски, но
+          // возвращает ВСЁ значение группы, включая посторонние биты. Поэтому
+          // выход из ожидания определяется по маске, а не по «bits != 0»:
+          // телеметрия ставит BIT0 примерно раз в секунду, и проверка «любой
+          // бит» обрывала ожидание на первом же срезе (100 мс) с вердиктом
+          // «нет ответа» — при том что ответ на VERSION приходит за ~220 мс, а
+          // таймаут 3000 мс. Именно это давало шторм «no response» на одних
+          // устройствах и нормальную работу на других: исход зависел от того,
+          // успевал ли ответ прийти до очередного кадра телеметрии.
+          TickType_t slice =
+              static_cast<TickType_t>(remainingUs / (portTICK_PERIOD_MS * 1000));
+          if (slice == 0) {
+            slice = 1;
+          }
+          if (slice > kSafetyPollTicks) {
+            slice = kSafetyPollTicks;
+          }
           bits = xEventGroupWaitBits(eventGroup, responseMask, pdTRUE, pdFALSE, slice);
-          if (bits != 0) {
+          if ((bits & responseMask) != 0) {
             break;
           }
           // STOP ждёт в safety-очереди, а не в этом ожидании: «мёртвая» команда
@@ -771,10 +805,9 @@ void SsvcCommandsQueue::commandProcessorTask(void *pvParameters) {
           // Фактически выжданное время печатается вместе с настройкой таймаута:
           // по одному интервалу между WARN нельзя отличить «устройство молчит»
           // от «ожидание оборвалось раньше срока».
-          const uint32_t waitedMs =
-              static_cast<uint32_t>(xTaskGetTickCount() - waitStart) * portTICK_PERIOD_MS;
-          const uint32_t timeoutMs =
-              static_cast<uint32_t>(cmd->timeout) * portTICK_PERIOD_MS;
+          const uint32_t waitedMs = static_cast<uint32_t>(
+              (esp_timer_get_time() - waitStartUs) / 1000);
+          const uint32_t timeoutMs = static_cast<uint32_t>(timeoutUs / 1000);
           // При уже поднятом UART_LINK_LOST отсутствие ответа — ожидаемое
           // следствие, а не новое событие. Не забиваем журнал одним и тем же
           // WARN каждые несколько секунд.
