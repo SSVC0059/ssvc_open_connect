@@ -3419,7 +3419,7 @@
 <p>Обновляет конфигурацию Telegram бота, например, токен доступа или ID чата.</p>
 <p><strong>Эндпоинт:</strong> <code>PUT /rest/telegram/config</code></p>
 <p><strong>Метод:</strong> <code>PUT</code></p>
-<p><strong>Аутентификация:</strong> Требуется</p>
+<p><strong>Аутентификация:</strong> администратор</p>
 <h3 id="curl">Пример запроса (curl)</h3>
 <div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-X<span class="w"> </span>PUT<span class="w"> </span>http://DEVICE_IP/rest/telegram/config<span class="w"> </span><span class="se">\</span>
 <span class="w">     </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer YOUR_AUTH_TOKEN"</span><span class="w"> </span><span class="se">\</span>
@@ -3430,30 +3430,33 @@
 <span class="s1">         }'</span>
 </code></pre></div>
 <h3 id="_1">Тело запроса</h3>
-<p>JSON-объект с обновленными параметрами конфигурации.</p>
+<p>JSON-объект с обновлёнными параметрами конфигурации.</p>
 <p><strong>Пример тела запроса:</strong></p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">"token"</span><span class="p">:</span><span class="w"> </span><span class="s2">"YOUR_NEW_BOT_TOKEN"</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">"chat_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"YOUR_CHAT_ID"</span>
 <span class="p">}</span>
 </code></pre></div>
-<p>Токен можно сохранить и при выключенной подсистеме Telegram: настройки
-записываются в конфиг, а бот прочитает их при следующем включении и
-перезагрузке. Управляющие байты из значений удаляются, пустой токен
-отвергается.</p>
+<p>Поле <code>token</code> необязательно: если его нет, сохраняется прежний токен. Это
+позволяет сменить Chat ID, не вводя токен заново. Токен можно сохранить и при
+выключенной подсистеме Telegram: настройки записываются в конфиг, а бот
+прочитает их при следующем включении и перезагрузке. Управляющие байты из
+значений удаляются; пустой токен или пустой Chat ID отвергается.</p>
 <h3 id="_2">Ответы</h3>
 <ul>
 <li><strong><code>200 OK</code></strong>: Настройки успешно обновлены.</li>
-<li><strong><code>400 Bad Request</code></strong>: Ошибка в формате запроса или пустой токен.</li>
-<li><strong><code>401 Unauthorized</code></strong>: Ошибка аутентификации.</li>
+<li><strong><code>400 Bad Request</code></strong>: Ошибка в формате запроса, пустой токен
+    (<code>empty_token</code>) или пустой Chat ID (<code>empty_chat_id</code>).</li>
+<li><strong><code>401 Unauthorized</code></strong>: Ошибка аутентификации или пользователь не
+    администратор.</li>
 <li><strong><code>500 Internal Server Error</code></strong>: Внутренняя ошибка сервера.</li>
 </ul>
 <hr>
 <h2 id="telegram_1">Получение настроек Telegram бота</h2>
-<p>Возвращает текущую конфигурацию Telegram бота.</p>
+<p>Возвращает текущую конфигурацию Telegram бота без самого токена.</p>
 <p><strong>Эндпоинт:</strong> <code>GET /rest/telegram/config</code></p>
 <p><strong>Метод:</strong> <code>GET</code></p>
-<p><strong>Аутентификация:</strong> Требуется</p>
+<p><strong>Аутентификация:</strong> администратор</p>
 <h3 id="curl_1">Пример запроса (curl)</h3>
 <div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-X<span class="w"> </span>GET<span class="w"> </span>http://DEVICE_IP/rest/telegram/config<span class="w"> </span><span class="se">\</span>
 <span class="w">     </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer YOUR_AUTH_TOKEN"</span>
@@ -3464,13 +3467,15 @@
 <p><strong><code>200 OK</code></strong>: Успешный ответ с текущими настройками.</p>
 <p><strong>Пример ответа:</strong></p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
-<span class="w">  </span><span class="nt">"token"</span><span class="p">:</span><span class="w"> </span><span class="s2">"YOUR_CURRENT_BOT_TOKEN"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"token_set"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">"chat_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"YOUR_CHAT_ID"</span>
 <span class="p">}</span>
 </code></pre></div>
-<p>Настройки читаются из сохранённого конфига, поэтому токен виден и при
-выключенной подсистеме.
-*   <strong><code>401 Unauthorized</code></strong>: Ошибка аутентификации.
+<p>Настройки читаются из сохранённого конфига, поэтому <code>token_set</code> и <code>chat_id</code>
+доступны и при выключенной подсистеме. Сам токен не возвращается: он даёт
+полный доступ к боту, а интерфейсу достаточно знать, что он задан.
+*   <strong><code>401 Unauthorized</code></strong>: Ошибка аутентификации или пользователь не
+администратор.
 *   <strong><code>500 Internal Server Error</code></strong>: Внутренняя ошибка сервера.</p>
 </li>
 </ul>
