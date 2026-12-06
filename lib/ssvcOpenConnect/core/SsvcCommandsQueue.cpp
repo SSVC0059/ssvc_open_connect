@@ -645,8 +645,16 @@ void SsvcCommandsQueue::commandProcessorTask(void *pvParameters) {
                    static_cast<int>(cmd->type));
         } else {
           outcome = AttemptOutcome::NoResponse;
-          ESP_LOGW(TAG, "Command %d: no response, outcome unknown",
-                   static_cast<int>(cmd->type));
+          // При уже поднятом UART_LINK_LOST отсутствие ответа — ожидаемое
+          // следствие, а не новое событие. Не забиваем журнал одним и тем же
+          // WARN каждые несколько секунд.
+          if (SsvcConnector::getConnector().uartCommunicationError) {
+            ESP_LOGD(TAG, "Command %d: no response while UART link is lost",
+                     static_cast<int>(cmd->type));
+          } else {
+            ESP_LOGW(TAG, "Command %d: no response, outcome unknown",
+                     static_cast<int>(cmd->type));
+          }
         }
 
         if (preemptedBySafety) {

@@ -64,6 +64,8 @@ void TelegramBotHandler::updateSettings(AsyncWebServerRequest* request, JsonVari
     AsyncJsonResponse* response = new AsyncJsonResponse();
     JsonObject root = response->getRoot();
     bool result = false;
+    bool tokenUpdated = false;
+    bool chatIdUpdated = false;
 
     if (!json.is<JsonObject>()) {
         request->send(400, "text/plain", "Invalid JSON format");
@@ -85,6 +87,7 @@ void TelegramBotHandler::updateSettings(AsyncWebServerRequest* request, JsonVari
         }
         ESP_LOGD(TAG, "Received token (%u chars)", static_cast<unsigned>(token.length()));
         TelegramBotClient::bot().setBotToken(token);
+        tokenUpdated = true;
         result = true;
     }
 
@@ -92,11 +95,13 @@ void TelegramBotHandler::updateSettings(AsyncWebServerRequest* request, JsonVari
         const String chat_id = sanitizeTelegramValue(json["chat_id"].as<String>());
         ESP_LOGD(TAG, "Received chat_id: %s", chat_id.c_str());
         TelegramBotClient::bot().setChatID(chat_id);
+        chatIdUpdated = true;
         result = true;
     } else if (!json["chat_id"].isNull()) {
         char buf[24];
         snprintf(buf, sizeof(buf), "%lld", (long long)json["chat_id"].as<int64_t>());
         TelegramBotClient::bot().setChatID(String(buf));
+        chatIdUpdated = true;
         result = true;
     }
 
@@ -110,7 +115,10 @@ void TelegramBotHandler::updateSettings(AsyncWebServerRequest* request, JsonVari
         delete response;
         return;
     }
-    ESP_LOGD(TAG, "Settings updated");
+    // Значения token/chat_id в лог не попадают: они дают доступ к боту.
+    ESP_LOGI(TAG, "Telegram settings saved (token=%s, chat_id=%s)",
+             tokenUpdated ? "updated" : "unchanged",
+             chatIdUpdated ? "updated" : "unchanged");
     response->setLength();
     request->send(response);
 }

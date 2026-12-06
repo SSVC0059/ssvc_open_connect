@@ -33,6 +33,11 @@ void setup() {
   ESP_LOGI("main", "Free heap: %d", ESP.getFreeHeap());
   ESP_LOGI("main", "Min free heap: %d", ESP.getMinFreeHeap());
 
+  // Ночная CI-сборка передаёт уникальный BUILD_ID; в обычных сборках его нет.
+#ifdef BUILD_ID
+  ESP_LOGI("main", "Build ID: %s", BUILD_ID);
+#endif
+
   // Настройка mDNS имени, если определено
 #ifdef FACTORY_WIFI_HOSTNAME
   esp32sveltekit.setMDNSAppName(FACTORY_WIFI_HOSTNAME);

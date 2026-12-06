@@ -83,6 +83,7 @@ jobs:
           path: docs/calculator
 
       # Версия прошивки и тег = маска v0.2.6-nightly (три сегмента из platformio.ini, последняя цифра отбрасывается).
+      # BUILD_ID уникален для каждого запуска и встраивается только в ночную прошивку.
       - name: Set nightly version
         id: ver
         run: |
@@ -92,8 +93,11 @@ jobs:
             BASE="0.0.0"
           fi
           FULL="${BASE}-nightly"
-          echo "full=$FULL" >> $GITHUB_OUTPUT
-          echo "Using version: $FULL (tag: v${BASE}-nightly)"
+          BUILD_ID="${GITHUB_RUN_NUMBER}-${GITHUB_SHA:0:7}"
+          echo "full=$FULL" >> "$GITHUB_OUTPUT"
+          echo "build_id=$BUILD_ID" >> "$GITHUB_OUTPUT"
+          echo "PLATFORMIO_BUILD_FLAGS=-D BUILD_ID=\\\"${BUILD_ID}\\\"" >> "$GITHUB_ENV"
+          echo "Using version: $FULL (tag: v${BASE}-nightly), build id: $BUILD_ID"
           sed -i '/APP_VERSION/s/[0-9]\+\.[0-9]\+\(\.[0-9]\+\)*/'"${FULL}"'/' platformio.ini
           grep APP_VERSION platformio.ini
 
@@ -146,6 +150,7 @@ jobs:
         run: echo "date=$(date +'%Y-%m-%d')" >> $GITHUB_OUTPUT
 
       # Тег v{BASE}-nightly (BASE = три сегмента, без последней цифры). Удаляем старый ночной релиз, затем создаём новый.
+      # Build ID совпадает с тем, что встроен в прошивку: {run_number}-{sha7}.
       - name: Set nightly tag and delete old release
         id: tag
         env:
@@ -154,16 +159,20 @@ jobs:
           BASE=$(grep -E 'APP_VERSION' platformio.ini | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
           [[ -z "$BASE" ]] && BASE="0.0.0"
           TAG="v${BASE}-nightly"
-          echo "tag=$TAG" >> $GITHUB_OUTPUT
-          echo "base=$BASE" >> $GITHUB_OUTPUT
-          echo "Using tag: $TAG (base: $BASE)"
+          VERSION="${BASE}-nightly"
+          BUILD_ID="${GITHUB_RUN_NUMBER}-${GITHUB_SHA:0:7}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "build_id=$BUILD_ID" >> "$GITHUB_OUTPUT"
+          echo "Using tag: $TAG (version: $VERSION, build id: $BUILD_ID)"
           gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
 
       - name: Create Release and Upload Assets
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.tag.outputs.tag }}
-          name: "Nightly (${{ steps.date.outputs.date }})"
+          name: "Nightly ${{ steps.tag.outputs.version }} (${{ steps.tag.outputs.build_id }}) — ${{ steps.date.outputs.date }}"
           draft: false
           prerelease: true
           overwrite_files: true
@@ -171,8 +180,11 @@ jobs:
             ⚠️ **Экспериментальная сборка** — может быть нестабильной.
             Обновляется ежедневно. Используйте только если понимаете риски.
 
-            **Собран по версии:** ${{ steps.tag.outputs.base }}
+            **Версия:** ${{ steps.tag.outputs.version }}
+            **Build ID:** ${{ steps.tag.outputs.build_id }}
+            **Коммит:** ${{ github.sha }}
             **Ветка:** ${{ github.ref_name }}
+            **Дата:** ${{ steps.date.outputs.date }}
           files: |
             release-assets/*.bin
             release-assets/*.md5

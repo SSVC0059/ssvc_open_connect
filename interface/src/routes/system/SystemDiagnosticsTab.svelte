@@ -26,6 +26,7 @@
 	import List from '~icons/tabler/list';
 	import Database from '~icons/tabler/database';
 	import Cpu from '~icons/tabler/cpu';
+	import Tag from '~icons/tabler/tag';
 	import Cancel from '~icons/tabler/x';
 
 	type Row = {
@@ -237,6 +238,11 @@
 		const f = status?.firmware;
 		if (!s || !l || !f) return [];
 		return [
+			{
+				icon: Tag,
+				name: 'Прошивка',
+				value: `v${f.version}${f.build_id ? ` · ${f.build_id}` : ''}`
+			},
 			{
 				icon: Bug,
 				name: 'Лог',

@@ -18,6 +18,7 @@ export interface DebugFeatures {
 export interface DebugFirmware {
 	version: string;
 	target: string;
+	build_id?: string;
 	build_date?: string;
 	build_time?: string;
 	sdk_version?: string;

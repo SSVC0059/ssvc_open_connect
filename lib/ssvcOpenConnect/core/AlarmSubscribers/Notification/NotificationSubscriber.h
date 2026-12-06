@@ -48,8 +48,10 @@ private:
     static void reAlarmTimerCallback(TimerHandle_t xTimer); // <-- Должен принимать TimerHandle_t
     void reAlarmTimerAction() const;
 
-    // Вспомогательный метод для отправки фактического уведомления
-    void sendNotification(const AlarmEvent& event) const;
+    // Вспомогательный метод для отправки фактического уведомления.
+    // repeat=true — повтор по таймеру; push отправляется, но в лог идёт DEBUG,
+    // чтобы не дублировать первое событие каждые 10 секунд.
+    void sendNotification(const AlarmEvent& event, bool repeat = false) const;
 };
 
 #endif //SSVC_OPEN_CONNECT_LOGSUBSCRIBER_H

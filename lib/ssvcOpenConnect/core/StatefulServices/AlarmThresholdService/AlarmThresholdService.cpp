@@ -38,7 +38,7 @@ static bool areThresholdsEqual(const ThresholdSettings& a, const ThresholdSettin
 // Читает состояние в JSON для отправки клиенту или сохранения
 // Реализация AlarmThresholdsState::read
 void AlarmThresholdsState::read(const AlarmThresholdsState& state, const JsonObject& root) {
-    ESP_LOGI(TAG, "Starting JSON serialization (READ) for Alarm Thresholds.");
+    ESP_LOGD(TAG, "Starting JSON serialization (READ) for Alarm Thresholds.");
 
     // Исправление: Используем createNestedObject для создания и заполнения.
     const auto thresholds = root["thresholds"].to<JsonObject>();
@@ -53,14 +53,14 @@ void AlarmThresholdsState::read(const AlarmThresholdsState& state, const JsonObj
                  pair.first.c_str(), pair.second.enabled ? "True" : "False", pair.second.critical_threshold);
         count++;
     }
-    ESP_LOGI(TAG, "Finished JSON serialization. Total sensors serialized: %d", count);
+    ESP_LOGD(TAG, "Finished JSON serialization. Total sensors serialized: %d", count);
 }
 
 // AlarmThresholdService.cpp
 
 // Реализация AlarmThresholdsState::update
 StateUpdateResult AlarmThresholdsState::update(const JsonObject& root, AlarmThresholdsState& state) {
-    ESP_LOGI(TAG, "Starting JSON deserialization (UPDATE) for Alarm Thresholds.");
+    ESP_LOGD(TAG, "Starting JSON deserialization (UPDATE) for Alarm Thresholds.");
 
     // Определение фазы загрузки: если SensorManager пуст, то это, скорее всего, ранний boot.
     // Это позволяет нам загрузить настройки, даже если датчики еще не обнаружены.
@@ -129,7 +129,7 @@ StateUpdateResult AlarmThresholdsState::update(const JsonObject& root, AlarmThre
         }
     }
 
-    ESP_LOGI(TAG, "Finished processing incoming settings. Updated/added %d sensors.", updated_count);
+    ESP_LOGD(TAG, "Finished processing incoming settings. Updated/added %d sensors.", updated_count);
 
     // Удаление настроек для датчиков, которые больше не зарегистрированы
     int deleted_count = 0;
@@ -152,11 +152,18 @@ StateUpdateResult AlarmThresholdsState::update(const JsonObject& root, AlarmThre
             }
         }
     } else {
-        ESP_LOGI(TAG, "Skipping deletion logic: SensorManager is empty (likely during early boot).");
+        ESP_LOGD(TAG, "Skipping deletion logic: SensorManager is empty (likely during early boot).");
     }
 
-    ESP_LOGI(TAG, "Finished UPDATE. Deleted %d sensor settings. Result: %s",
-             deleted_count, changed ? "CHANGED" : "UNCHANGED");
+    // При каждом чтении настроек результат обычно UNCHANGED; на INFO это
+    // давало пару строк на каждый GET. Изменение состояния оставляем заметным.
+    if (changed) {
+        ESP_LOGI(TAG, "Finished UPDATE. Deleted %d sensor settings. Result: CHANGED",
+                 deleted_count);
+    } else {
+        ESP_LOGD(TAG, "Finished UPDATE. Deleted %d sensor settings. Result: UNCHANGED",
+                 deleted_count);
+    }
     return changed ? StateUpdateResult::CHANGED : StateUpdateResult::UNCHANGED;
 }
 

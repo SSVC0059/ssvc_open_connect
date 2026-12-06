@@ -22,6 +22,12 @@
 #include <freertos/task.h>
 #include <sstream>
 
+// Задаётся только в ночной CI-сборке через PLATFORMIO_BUILD_FLAGS.
+// В обычных и локальных сборках поле отсутствует.
+#ifndef BUILD_ID
+#define BUILD_ID ""
+#endif
+
 namespace {
 
 const char* linkStateName(const SsvcConnector::LinkState state)
@@ -163,6 +169,9 @@ void buildJson(JsonDocument& doc, bool full, std::size_t logBytes)
     JsonObject firmware = root["firmware"].to<JsonObject>();
     firmware["version"] = APP_VERSION;
     firmware["target"] = BUILD_TARGET;
+    if (BUILD_ID[0] != '\0') {
+        firmware["build_id"] = BUILD_ID;
+    }
     firmware["build_date"] = __DATE__;
     firmware["build_time"] = __TIME__;
     firmware["sdk_version"] = ESP.getSdkVersion();
@@ -365,8 +374,11 @@ std::string buildLogHeader()
 
     std::ostringstream out;
     out << "# SSVC OpenConnect debug log\n";
-    out << "# firmware=" << APP_VERSION << " target=" << BUILD_TARGET
-        << " uptime_ms=" << static_cast<uint32_t>(millis())
+    out << "# firmware=" << APP_VERSION << " target=" << BUILD_TARGET;
+    if (BUILD_ID[0] != '\0') {
+        out << " build=" << BUILD_ID;
+    }
+    out << " uptime_ms=" << static_cast<uint32_t>(millis())
         << " reset=" << resetReasonName(esp_reset_reason()) << "\n";
     out << "# log: entries=" << log.entries << " capacity=" << log.capacity
         << " dropped=" << log.dropped << " overwritten=" << log.overwritten
