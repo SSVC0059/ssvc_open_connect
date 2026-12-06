@@ -177,12 +177,17 @@ TEST_CASE("SafeJsonText escapes control bytes and clamps age")
           std::string("a\\x01\\x7Fb"));
     CHECK(diagnostics_text::sanitizeControls("plain") == "plain");
 
+    // Встроенный NUL не должен обрывать std::string-версию.
+    CHECK(diagnostics_text::sanitizeControls(std::string("a\0b", 3)) ==
+          std::string("a\\x00b"));
+
     // После ~24,8 суток uptime разница не должна становиться отрицательной.
     CHECK(diagnostics_text::ageMs(1000, 400) == 600);
     CHECK(diagnostics_text::ageMs(0, 0xFFFFFFFFu) > 0);
 }
 
-TEST_CASE("DebugLogRing clear resets counters"){
+TEST_CASE("DebugLogRing clear resets counters")
+{
     DebugLogRing::Entry storage[2]{};
     DebugLogRing ring(storage, 2);
     const char* one = "[ 1][I][test] one";

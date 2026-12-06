@@ -53,7 +53,9 @@ DebugLog& DebugLog::instance()
 
 bool DebugLog::active()
 {
-    return s_active.load(std::memory_order_acquire);
+    // Парный release-записи в begin(): по умолчанию у atomic.load() порядок
+    // seq_cst, он включает и acquire-семантику.
+    return s_active.load();
 }
 
 void DebugLog::begin()
@@ -100,7 +102,7 @@ void DebugLog::begin()
     // умолчанию ERROR. Поднимаем его до INFO, иначе IDF-логи не дойдут до хука.
     esp_log_level_set("*", ESP_LOG_INFO);
 
-    s_active.store(true, std::memory_order_release);
+    s_active.store(true);
     ESP_LOGI("DebugLog", "лог включён: %u записей x %u Б (%s), всего %u Б",
              static_cast<unsigned>(_ring.capacity()),
              static_cast<unsigned>(sizeof(DebugLogRing::Entry)),
@@ -121,7 +123,7 @@ void DebugLog::captureRaw(const char* data, std::size_t len)
     // capture вызывается из произвольных задач, включая стек Wi-Fi/HTTP.
     // Ждать мьютекс нельзя: лучше потерять строку, чем задержать чужую задачу.
     if (xSemaphoreTake(self._mutex, 0) != pdTRUE) {
-        self._dropped.fetch_add(1, std::memory_order_relaxed);
+        self._dropped.fetch_add(1);
         return;
     }
     self.appendLocked(data, len);
@@ -222,7 +224,7 @@ void DebugLog::clear()
     }
     _ring.clear();
     _pendingLen = 0;
-    _dropped.store(0, std::memory_order_relaxed);
+    _dropped.store(0);
     if (_mutex != nullptr) {
         xSemaphoreGive(_mutex);
     }
@@ -234,7 +236,7 @@ DebugLog::Stats DebugLog::stats() const
     s.installed = _ring.configured();
     s.psram = _psram;
     s.capacity = _ring.capacity();
-    s.dropped = _dropped.load(std::memory_order_relaxed);
+    s.dropped = _dropped.load();
     s.level = "INFO";
 
     if (_mutex != nullptr && xSemaphoreTake(_mutex, pdMS_TO_TICKS(50)) == pdTRUE) {

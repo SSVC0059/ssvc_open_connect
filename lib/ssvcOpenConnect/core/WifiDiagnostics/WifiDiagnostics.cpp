@@ -346,7 +346,8 @@ void WifiDiagnostics::fillJson(JsonObject& out) const
         last["rssi"] = latest.rssi;
         last["channel"] = latest.channel;
         last["ssid"] = diagnostics_text::sanitizeControls(latest.ssid);
-        last["bssid"] = latest.bssid;
+        // latest — const-ссылка: const char(&)[18] ArduinoJson не копирует.
+        last["bssid"] = static_cast<const char*>(latest.bssid);
     }
 
     JsonArray history = out["disconnect_history"].to<JsonArray>();

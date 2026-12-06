@@ -66,6 +66,10 @@ void TelegramBotHandler::updateSettings(AsyncWebServerRequest* request, JsonVari
     bool result = false;
     bool tokenUpdated = false;
     bool chatIdUpdated = false;
+    bool hasToken = false;
+    bool hasChatId = false;
+    String token;
+    String chat_id;
 
     if (!json.is<JsonObject>()) {
         request->send(400, "text/plain", "Invalid JSON format");
@@ -73,11 +77,14 @@ void TelegramBotHandler::updateSettings(AsyncWebServerRequest* request, JsonVari
         return;
     }
 
+    // Сначала валидируем оба поля и только потом пишем в сервис: иначе запрос
+    // с валидным токеном и пустым Chat ID уже сохранял токен, но отвечал 400.
     if (json["token"].is<std::string>()) {
-        const String token = sanitizeTelegramValue(json["token"].as<String>());
+        token = sanitizeTelegramValue(json["token"].as<String>());
         if (token.isEmpty()) {
             root["result"] = false;
             root["error"] = "empty_token";
+            response->addHeader("Cache-Control", "no-store");
             response->setLength();
             String str;
             serializeJson(root, str);
@@ -85,14 +92,11 @@ void TelegramBotHandler::updateSettings(AsyncWebServerRequest* request, JsonVari
             delete response;
             return;
         }
-        ESP_LOGD(TAG, "Received token (%u chars)", static_cast<unsigned>(token.length()));
-        TelegramBotClient::bot().setBotToken(token);
-        tokenUpdated = true;
-        result = true;
+        hasToken = true;
     }
 
     if (json["chat_id"].is<const char*>() || json["chat_id"].is<std::string>()) {
-        const String chat_id = sanitizeTelegramValue(json["chat_id"].as<String>());
+        chat_id = sanitizeTelegramValue(json["chat_id"].as<String>());
         if (chat_id.isEmpty()) {
             root["result"] = false;
             root["error"] = "empty_chat_id";
@@ -104,16 +108,26 @@ void TelegramBotHandler::updateSettings(AsyncWebServerRequest* request, JsonVari
             delete response;
             return;
         }
+        hasChatId = true;
+    } else if (!json["chat_id"].isNull()) {
+        char buf[24];
+        snprintf(buf, sizeof(buf), "%lld", (long long)json["chat_id"].as<int64_t>());
+        chat_id = buf;
+        hasChatId = true;
+    }
+
+    if (hasToken) {
+        ESP_LOGD(TAG, "Received token (%u chars)", static_cast<unsigned>(token.length()));
+        TelegramBotClient::bot().setBotToken(token);
+        tokenUpdated = true;
+        result = true;
+    }
+
+    if (hasChatId) {
         // Сам Chat ID в лог не пишем: это персональный идентификатор.
         ESP_LOGD(TAG, "Received chat_id (%u chars)",
                  static_cast<unsigned>(chat_id.length()));
         TelegramBotClient::bot().setChatID(chat_id);
-        chatIdUpdated = true;
-        result = true;
-    } else if (!json["chat_id"].isNull()) {
-        char buf[24];
-        snprintf(buf, sizeof(buf), "%lld", (long long)json["chat_id"].as<int64_t>());
-        TelegramBotClient::bot().setChatID(String(buf));
         chatIdUpdated = true;
         result = true;
     }
@@ -121,6 +135,7 @@ void TelegramBotHandler::updateSettings(AsyncWebServerRequest* request, JsonVari
     root["result"] = result;
     if (!result) {
         ESP_LOGD(TAG, "No valid settings provided");
+        response->addHeader("Cache-Control", "no-store");
         response->setLength();
         String str;
         serializeJson(root, str);

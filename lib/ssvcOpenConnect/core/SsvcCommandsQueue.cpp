@@ -1055,7 +1055,7 @@ bool SsvcCommandsQueue::pushCommandInQueue(const SsvcCommandType type,
   if (commandIdOut != nullptr) {
     *commandIdOut = commandId;
   }
-  _totalAccepted.fetch_add(1, std::memory_order_relaxed);
+  _totalAccepted.fetch_add(1);
   ESP_LOGD(TAG, "Command type %d enqueued successfully (id=%u).", static_cast<int>(type),
            static_cast<unsigned>(commandId));
   return true;
@@ -1156,7 +1156,7 @@ void SsvcCommandsQueue::journalRejected(const char* command,
                                         const std::string& parameters,
                                         const char* reason) const
 {
-  _totalRejected.fetch_add(1, std::memory_order_relaxed);
+  _totalRejected.fetch_add(1);
   const uint32_t now = millis();
   const std::lock_guard<std::mutex> lock(_journalMutex);
   CommandRecord& record = beginRecordLocked(command, parameters, now);
@@ -1196,7 +1196,7 @@ void SsvcCommandsQueue::journalMarkSent(const uint32_t id) const
   if (record->startedAt == 0) {
     record->startedAt = millis();
   }
-  _totalSent.fetch_add(1, std::memory_order_relaxed);
+  _totalSent.fetch_add(1);
 }
 
 /// Терминальное состояние записи: done/rejected/timeout или sent-как-итог.
@@ -1219,13 +1219,13 @@ void SsvcCommandsQueue::journalFinish(const uint32_t id, const SsvcCommandState 
 
   switch (state) {
   case SsvcCommandState::Done:
-    _totalDone.fetch_add(1, std::memory_order_relaxed);
+    _totalDone.fetch_add(1);
     break;
   case SsvcCommandState::Rejected:
-    _totalRejected.fetch_add(1, std::memory_order_relaxed);
+    _totalRejected.fetch_add(1);
     break;
   case SsvcCommandState::Timeout:
-    _totalTimeout.fetch_add(1, std::memory_order_relaxed);
+    _totalTimeout.fetch_add(1);
     break;
   default:
     break;
@@ -1323,11 +1323,11 @@ void SsvcCommandsQueue::fillDiagnosticsJson(JsonObject& out) const
 
   out["queue_depth"] = availableCommands();
   out["safety_queue_depth"] = availableSafetyCommands();
-  out["accepted"] = _totalAccepted.load(std::memory_order_relaxed);
-  out["rejected"] = _totalRejected.load(std::memory_order_relaxed);
-  out["done"] = _totalDone.load(std::memory_order_relaxed);
-  out["timeout"] = _totalTimeout.load(std::memory_order_relaxed);
-  out["sent"] = _totalSent.load(std::memory_order_relaxed);
+  out["accepted"] = _totalAccepted.load();
+  out["rejected"] = _totalRejected.load();
+  out["done"] = _totalDone.load();
+  out["timeout"] = _totalTimeout.load();
+  out["sent"] = _totalSent.load();
 
   JsonArray journal = out["journal"].to<JsonArray>();
   for (std::size_t i = 0; i < count; ++i) {

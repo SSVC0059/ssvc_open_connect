@@ -19,6 +19,7 @@
 #include <ctime>
 #include <esp_core_dump.h>
 #include <esp_heap_caps.h>
+#include <esp_idf_version.h>
 #include <esp_system.h>
 #include <freertos/task.h>
 #include <sstream>
@@ -138,23 +139,19 @@ const char* resetReasonName(const esp_reset_reason_t reason)
         return "brownout";
     case ESP_RST_SDIO:
         return "sdio";
-#ifdef ESP_RST_USB
+// ESP_RST_* — элементы enum, а не макросы, поэтому #ifdef для них всегда ложен.
+// USB и JTAG появились в IDF 5.2, EFUSE/PWR_GLITCH/CPU_LOCKUP — в 5.3.
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 2, 0)
     case ESP_RST_USB:
         return "usb";
-#endif
-#ifdef ESP_RST_JTAG
     case ESP_RST_JTAG:
         return "jtag";
 #endif
-#ifdef ESP_RST_EFUSE
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 3, 0)
     case ESP_RST_EFUSE:
         return "efuse";
-#endif
-#ifdef ESP_RST_PWR_GLITCH
     case ESP_RST_PWR_GLITCH:
         return "power_glitch";
-#endif
-#ifdef ESP_RST_CPU_LOCKUP
     case ESP_RST_CPU_LOCKUP:
         return "cpu_lockup";
 #endif
@@ -279,12 +276,18 @@ void buildJson(JsonDocument& doc, bool full, std::size_t logBytes)
     SsvcConnector& connector = SsvcConnector::getConnector();
     JsonObject uart = root["uart"].to<JsonObject>();
     uart["link_state"] = linkStateName(connector.linkState());
-    uart["error"] = connector.uartCommunicationError.load(std::memory_order_relaxed);
+    uart["error"] = connector.uartCommunicationError.load();
     UartDiagnostics::instance().fillJson(uart);
     if (full) {
         const std::string lastMessage = redactedText(connector.getLastMessage(), 512);
-        const std::string lastResponse = redactedText(connector.getLastResponse(), 512);
-        const std::string lastRequest = redactedText(connector.getLastResponseRequest(), 128);
+        // Ответ и запрос читаются одним снимком: иначе между двумя вызовами
+        // телеметрия успевает записать новый ответ и в отчёт попадает пара
+        // «предыдущий ответ — новая команда».
+        std::string rawResponse;
+        std::string rawRequest;
+        connector.getResponseSnapshot(rawResponse, rawRequest);
+        const std::string lastResponse = redactedText(rawResponse, 512);
+        const std::string lastRequest = redactedText(rawRequest, 128);
         if (!lastMessage.empty()) {
             uart["last_message"] = lastMessage;
         }
@@ -405,7 +408,7 @@ std::string buildLogHeader()
         << " dropped=" << log.dropped << " overwritten=" << log.overwritten
         << " level=" << log.level << "\n";
     out << "# uart: link=" << linkStateName(connector.linkState())
-        << " error=" << (connector.uartCommunicationError.load(std::memory_order_relaxed) ? "true"
+        << " error=" << (connector.uartCommunicationError.load() ? "true"
                                                                                           : "false")
         << " rx=" << uart.rxBytes << " tx=" << uart.txBytes << " frames=" << uart.framesOk
         << " parse_errors=" << uart.parseErrors << " silence_steps=" << uart.silenceSteps

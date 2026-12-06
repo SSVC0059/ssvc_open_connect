@@ -40,110 +40,108 @@ void UartDiagnostics::onRxBytes(std::size_t bytes)
     if (bytes == 0) {
         return;
     }
-    _rxBytes.fetch_add(static_cast<uint32_t>(bytes), std::memory_order_relaxed);
-    _lastRxMs.store(millis(), std::memory_order_relaxed);
-    _hasRx.store(true, std::memory_order_relaxed);
+    _rxBytes.fetch_add(static_cast<uint32_t>(bytes));
+    _lastRxMs.store(millis());
+    _hasRx.store(true);
 }
 
 void UartDiagnostics::onBacklog(std::size_t bytes)
 {
     const uint32_t value = static_cast<uint32_t>(bytes);
-    _backlogLast.store(value, std::memory_order_relaxed);
-    uint32_t previous = _backlogMax.load(std::memory_order_relaxed);
+    _backlogLast.store(value);
+    uint32_t previous = _backlogMax.load();
     while (value > previous &&
-           !_backlogMax.compare_exchange_weak(previous, value, std::memory_order_relaxed)) {
+           !_backlogMax.compare_exchange_weak(previous, value)) {
     }
 }
 
 void UartDiagnostics::onDriverError(int code)
 {
-    _driverErrors.fetch_add(1, std::memory_order_relaxed);
-    _lastDriverError.store(code, std::memory_order_relaxed);
-    _lastDriverErrorMs.store(millis(), std::memory_order_relaxed);
-    _hasDriverError.store(true, std::memory_order_relaxed);
+    _driverErrors.fetch_add(1);
+    _lastDriverError.store(code);
+    _lastDriverErrorMs.store(millis());
+    _hasDriverError.store(true);
 }
 
 void UartDiagnostics::onSilenceStep(int currentErrorCounter, bool logBlocked)
 {
-    _silenceSteps.fetch_add(1, std::memory_order_relaxed);
+    _silenceSteps.fetch_add(1);
     if (logBlocked) {
-        _silenceStepsBlocked.fetch_add(1, std::memory_order_relaxed);
+        _silenceStepsBlocked.fetch_add(1);
     }
-    _currentErrorCounter.store(static_cast<uint32_t>(currentErrorCounter),
-                               std::memory_order_relaxed);
+    _currentErrorCounter.store(static_cast<uint32_t>(currentErrorCounter));
 }
 
 void UartDiagnostics::onPartialFrameTimeout(std::size_t droppedBytes)
 {
-    _partialFrameDrops.fetch_add(1, std::memory_order_relaxed);
-    _discardedBytes.fetch_add(static_cast<uint32_t>(droppedBytes), std::memory_order_relaxed);
+    _partialFrameDrops.fetch_add(1);
+    _discardedBytes.fetch_add(static_cast<uint32_t>(droppedBytes));
 }
 
 void UartDiagnostics::onOversizeFrame()
 {
-    _oversizeFrames.fetch_add(1, std::memory_order_relaxed);
+    _oversizeFrames.fetch_add(1);
 }
 
 void UartDiagnostics::onDiscardedBytes(std::size_t bytes)
 {
-    _discardedBytes.fetch_add(static_cast<uint32_t>(bytes), std::memory_order_relaxed);
+    _discardedBytes.fetch_add(static_cast<uint32_t>(bytes));
 }
 
 void UartDiagnostics::onFrameTimeout()
 {
-    _frameTimeouts.fetch_add(1, std::memory_order_relaxed);
+    _frameTimeouts.fetch_add(1);
 }
 
 void UartDiagnostics::onParseError(const char* error, const char* frame, int currentErrorCounter)
 {
-    _parseErrors.fetch_add(1, std::memory_order_relaxed);
+    _parseErrors.fetch_add(1);
     // Порог ошибок разбора может сработать раньше шага тишины (5 битых кадров
     // приходят быстрее, чем за 5 секунд). Без этого UI показывал 0/5 в момент
     // поднятия UART_LINK_LOST.
     if (currentErrorCounter >= 0) {
-        _currentErrorCounter.store(static_cast<uint32_t>(currentErrorCounter),
-                                   std::memory_order_relaxed);
+        _currentErrorCounter.store(static_cast<uint32_t>(currentErrorCounter));
     }
-    _lastParseErrorMs.store(millis(), std::memory_order_relaxed);
-    _hasParseError.store(true, std::memory_order_relaxed);
+    _lastParseErrorMs.store(millis());
+    _hasParseError.store(true);
     rememberParseError(error, frame);
 }
 
 void UartDiagnostics::onValidFrame()
 {
-    _framesOk.fetch_add(1, std::memory_order_relaxed);
-    _currentErrorCounter.store(0, std::memory_order_relaxed);
-    _lastValidFrameMs.store(millis(), std::memory_order_relaxed);
-    _hasValidFrame.store(true, std::memory_order_relaxed);
+    _framesOk.fetch_add(1);
+    _currentErrorCounter.store(0);
+    _lastValidFrameMs.store(millis());
+    _hasValidFrame.store(true);
 }
 
 void UartDiagnostics::onLinkLost(const char* reason)
 {
-    _linkLost.fetch_add(1, std::memory_order_relaxed);
-    _lastLinkLostMs.store(millis(), std::memory_order_relaxed);
-    _hasLinkLost.store(true, std::memory_order_relaxed);
+    _linkLost.fetch_add(1);
+    _lastLinkLostMs.store(millis());
+    _hasLinkLost.store(true);
     rememberLinkEvent(reason, true);
 }
 
 void UartDiagnostics::onLinkRecovered()
 {
-    _linkRecovered.fetch_add(1, std::memory_order_relaxed);
-    _lastLinkRecoveredMs.store(millis(), std::memory_order_relaxed);
-    _hasLinkRecovered.store(true, std::memory_order_relaxed);
+    _linkRecovered.fetch_add(1);
+    _lastLinkRecoveredMs.store(millis());
+    _hasLinkRecovered.store(true);
     rememberLinkEvent("recovered", false);
 }
 
 void UartDiagnostics::onTx(std::size_t requestedBytes, ssize_t writtenBytes, bool drained)
 {
-    _txCommands.fetch_add(1, std::memory_order_relaxed);
+    _txCommands.fetch_add(1);
     if (writtenBytes > 0) {
-        _txBytes.fetch_add(static_cast<uint32_t>(writtenBytes), std::memory_order_relaxed);
+        _txBytes.fetch_add(static_cast<uint32_t>(writtenBytes));
     }
     if (writtenBytes < 0 || static_cast<std::size_t>(writtenBytes) != requestedBytes) {
-        _txWriteFailures.fetch_add(1, std::memory_order_relaxed);
+        _txWriteFailures.fetch_add(1);
     }
     if (!drained) {
-        _txDrainTimeouts.fetch_add(1, std::memory_order_relaxed);
+        _txDrainTimeouts.fetch_add(1);
     }
 }
 
@@ -180,41 +178,41 @@ void UartDiagnostics::rememberLinkEvent(const char* reason, bool lost)
 
 void UartDiagnostics::fillJson(JsonObject& out) const
 {
-    out["rx_bytes"] = _rxBytes.load(std::memory_order_relaxed);
-    out["tx_bytes"] = _txBytes.load(std::memory_order_relaxed);
-    out["frames_ok"] = _framesOk.load(std::memory_order_relaxed);
-    out["parse_errors"] = _parseErrors.load(std::memory_order_relaxed);
-    out["silence_steps"] = _silenceSteps.load(std::memory_order_relaxed);
-    out["silence_steps_blocked"] = _silenceStepsBlocked.load(std::memory_order_relaxed);
-    out["link_lost"] = _linkLost.load(std::memory_order_relaxed);
-    out["link_recovered"] = _linkRecovered.load(std::memory_order_relaxed);
-    out["driver_errors"] = _driverErrors.load(std::memory_order_relaxed);
-    out["oversize_frames"] = _oversizeFrames.load(std::memory_order_relaxed);
-    out["frame_timeouts"] = _frameTimeouts.load(std::memory_order_relaxed);
-    out["partial_frame_drops"] = _partialFrameDrops.load(std::memory_order_relaxed);
-    out["discarded_bytes"] = _discardedBytes.load(std::memory_order_relaxed);
-    out["backlog_last"] = _backlogLast.load(std::memory_order_relaxed);
-    out["backlog_max"] = _backlogMax.load(std::memory_order_relaxed);
-    out["tx_commands"] = _txCommands.load(std::memory_order_relaxed);
-    out["tx_write_failures"] = _txWriteFailures.load(std::memory_order_relaxed);
-    out["tx_drain_timeouts"] = _txDrainTimeouts.load(std::memory_order_relaxed);
-    out["current_error_counter"] = _currentErrorCounter.load(std::memory_order_relaxed);
+    out["rx_bytes"] = _rxBytes.load();
+    out["tx_bytes"] = _txBytes.load();
+    out["frames_ok"] = _framesOk.load();
+    out["parse_errors"] = _parseErrors.load();
+    out["silence_steps"] = _silenceSteps.load();
+    out["silence_steps_blocked"] = _silenceStepsBlocked.load();
+    out["link_lost"] = _linkLost.load();
+    out["link_recovered"] = _linkRecovered.load();
+    out["driver_errors"] = _driverErrors.load();
+    out["oversize_frames"] = _oversizeFrames.load();
+    out["frame_timeouts"] = _frameTimeouts.load();
+    out["partial_frame_drops"] = _partialFrameDrops.load();
+    out["discarded_bytes"] = _discardedBytes.load();
+    out["backlog_last"] = _backlogLast.load();
+    out["backlog_max"] = _backlogMax.load();
+    out["tx_commands"] = _txCommands.load();
+    out["tx_write_failures"] = _txWriteFailures.load();
+    out["tx_drain_timeouts"] = _txDrainTimeouts.load();
+    out["current_error_counter"] = _currentErrorCounter.load();
     out["threshold"] = kErrorThreshold;
 
     out["last_rx_age_ms"] =
-        ageMs(_hasRx.load(std::memory_order_relaxed), _lastRxMs.load(std::memory_order_relaxed));
-    out["last_valid_frame_age_ms"] = ageMs(_hasValidFrame.load(std::memory_order_relaxed),
-                                           _lastValidFrameMs.load(std::memory_order_relaxed));
-    out["last_parse_error_age_ms"] = ageMs(_hasParseError.load(std::memory_order_relaxed),
-                                            _lastParseErrorMs.load(std::memory_order_relaxed));
-    out["last_link_lost_age_ms"] = ageMs(_hasLinkLost.load(std::memory_order_relaxed),
-                                         _lastLinkLostMs.load(std::memory_order_relaxed));
+        ageMs(_hasRx.load(), _lastRxMs.load());
+    out["last_valid_frame_age_ms"] = ageMs(_hasValidFrame.load(),
+                                           _lastValidFrameMs.load());
+    out["last_parse_error_age_ms"] = ageMs(_hasParseError.load(),
+                                            _lastParseErrorMs.load());
+    out["last_link_lost_age_ms"] = ageMs(_hasLinkLost.load(),
+                                         _lastLinkLostMs.load());
     out["last_link_recovered_age_ms"] =
-        ageMs(_hasLinkRecovered.load(std::memory_order_relaxed),
-              _lastLinkRecoveredMs.load(std::memory_order_relaxed));
-    out["last_driver_error_age_ms"] = ageMs(_hasDriverError.load(std::memory_order_relaxed),
-                                             _lastDriverErrorMs.load(std::memory_order_relaxed));
-    out["last_driver_error"] = _lastDriverError.load(std::memory_order_relaxed);
+        ageMs(_hasLinkRecovered.load(),
+              _lastLinkRecoveredMs.load());
+    out["last_driver_error_age_ms"] = ageMs(_hasDriverError.load(),
+                                             _lastDriverErrorMs.load());
+    out["last_driver_error"] = _lastDriverError.load();
 
     ParseErrorRecord parseHistory[kParseHistory];
     LinkEventRecord linkHistory[kLinkHistory];
@@ -241,7 +239,10 @@ void UartDiagnostics::fillJson(JsonObject& out) const
         char redacted[sizeof(record.frame)];
         last["t_ms"] = record.t_ms;
         last["age_ms"] = diagnostics_text::ageMs(millis(), record.t_ms);
-        last["error"] = record.error;
+        // record — const-ссылка, поэтому record.error имеет тип const char(&)[40].
+        // ArduinoJson считает такую строку статической и сохраняет указатель,
+        // а не копию; после выхода из fillJson() он вёл бы в мёртвый стек.
+        last["error"] = static_cast<const char*>(record.error);
         last["frame"] = redactedFrame(record.frame, redacted, sizeof(redacted));
     }
 
@@ -268,38 +269,38 @@ void UartDiagnostics::fillJson(JsonObject& out) const
 UartDiagnostics::Stats UartDiagnostics::stats() const
 {
     Stats s;
-    s.rxBytes = _rxBytes.load(std::memory_order_relaxed);
-    s.txBytes = _txBytes.load(std::memory_order_relaxed);
-    s.framesOk = _framesOk.load(std::memory_order_relaxed);
-    s.parseErrors = _parseErrors.load(std::memory_order_relaxed);
-    s.silenceSteps = _silenceSteps.load(std::memory_order_relaxed);
-    s.silenceStepsBlocked = _silenceStepsBlocked.load(std::memory_order_relaxed);
-    s.linkLost = _linkLost.load(std::memory_order_relaxed);
-    s.linkRecovered = _linkRecovered.load(std::memory_order_relaxed);
-    s.driverErrors = _driverErrors.load(std::memory_order_relaxed);
-    s.oversizeFrames = _oversizeFrames.load(std::memory_order_relaxed);
-    s.frameTimeouts = _frameTimeouts.load(std::memory_order_relaxed);
-    s.partialFrameDrops = _partialFrameDrops.load(std::memory_order_relaxed);
-    s.discardedBytes = _discardedBytes.load(std::memory_order_relaxed);
-    s.backlogLast = _backlogLast.load(std::memory_order_relaxed);
-    s.backlogMax = _backlogMax.load(std::memory_order_relaxed);
-    s.txCommands = _txCommands.load(std::memory_order_relaxed);
-    s.txWriteFailures = _txWriteFailures.load(std::memory_order_relaxed);
-    s.txDrainTimeouts = _txDrainTimeouts.load(std::memory_order_relaxed);
-    s.currentErrorCounter = _currentErrorCounter.load(std::memory_order_relaxed);
+    s.rxBytes = _rxBytes.load();
+    s.txBytes = _txBytes.load();
+    s.framesOk = _framesOk.load();
+    s.parseErrors = _parseErrors.load();
+    s.silenceSteps = _silenceSteps.load();
+    s.silenceStepsBlocked = _silenceStepsBlocked.load();
+    s.linkLost = _linkLost.load();
+    s.linkRecovered = _linkRecovered.load();
+    s.driverErrors = _driverErrors.load();
+    s.oversizeFrames = _oversizeFrames.load();
+    s.frameTimeouts = _frameTimeouts.load();
+    s.partialFrameDrops = _partialFrameDrops.load();
+    s.discardedBytes = _discardedBytes.load();
+    s.backlogLast = _backlogLast.load();
+    s.backlogMax = _backlogMax.load();
+    s.txCommands = _txCommands.load();
+    s.txWriteFailures = _txWriteFailures.load();
+    s.txDrainTimeouts = _txDrainTimeouts.load();
+    s.currentErrorCounter = _currentErrorCounter.load();
     s.lastRxAgeMs =
-        ageMs(_hasRx.load(std::memory_order_relaxed), _lastRxMs.load(std::memory_order_relaxed));
-    s.lastValidFrameAgeMs = ageMs(_hasValidFrame.load(std::memory_order_relaxed),
-                                  _lastValidFrameMs.load(std::memory_order_relaxed));
-    s.lastParseErrorAgeMs = ageMs(_hasParseError.load(std::memory_order_relaxed),
-                                  _lastParseErrorMs.load(std::memory_order_relaxed));
-    s.lastLinkLostAgeMs = ageMs(_hasLinkLost.load(std::memory_order_relaxed),
-                                _lastLinkLostMs.load(std::memory_order_relaxed));
-    s.lastLinkRecoveredAgeMs = ageMs(_hasLinkRecovered.load(std::memory_order_relaxed),
-                                     _lastLinkRecoveredMs.load(std::memory_order_relaxed));
-    s.lastDriverErrorAgeMs = ageMs(_hasDriverError.load(std::memory_order_relaxed),
-                                   _lastDriverErrorMs.load(std::memory_order_relaxed));
-    s.lastDriverError = _lastDriverError.load(std::memory_order_relaxed);
-    s.hasLastParseError = _hasParseError.load(std::memory_order_relaxed);
+        ageMs(_hasRx.load(), _lastRxMs.load());
+    s.lastValidFrameAgeMs = ageMs(_hasValidFrame.load(),
+                                  _lastValidFrameMs.load());
+    s.lastParseErrorAgeMs = ageMs(_hasParseError.load(),
+                                  _lastParseErrorMs.load());
+    s.lastLinkLostAgeMs = ageMs(_hasLinkLost.load(),
+                                _lastLinkLostMs.load());
+    s.lastLinkRecoveredAgeMs = ageMs(_hasLinkRecovered.load(),
+                                     _lastLinkRecoveredMs.load());
+    s.lastDriverErrorAgeMs = ageMs(_hasDriverError.load(),
+                                   _lastDriverErrorMs.load());
+    s.lastDriverError = _lastDriverError.load();
+    s.hasLastParseError = _hasParseError.load();
     return s;
 }
