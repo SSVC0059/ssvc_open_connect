@@ -127,6 +127,7 @@ nav:
           - develop/api/profiles.md
           - develop/api/files.md
           - develop/api/logs.md
+          - develop/api/debug.md
           - develop/api/events.md
           - develop/api/security.md
       - "UART API SSVC (справка)": ssvc_uart_api_docs.md

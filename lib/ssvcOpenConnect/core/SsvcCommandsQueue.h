@@ -24,6 +24,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include <Arduino.h>
+#include <atomic>
 #include <cstdint>
 #include <functional>
 #include <mutex>
@@ -203,6 +204,15 @@ public:
   {
     return command_queue ? uxQueueMessagesWaiting(command_queue) : 0;
   }
+
+  UBaseType_t availableSafetyCommands() const
+  {
+    return safety_queue ? uxQueueMessagesWaiting(safety_queue) : 0;
+  }
+
+  /// Счётчики очереди, последняя отбраковка и журнал последних 16 попыток.
+  /// Копия журнала снимается под _journalMutex, JSON собирается уже без него.
+  void fillDiagnosticsJson(JsonObject& out) const;
 
   /** Запланировать повторный запрос getSettings при ошибке UART (SSVC выключен) */
   void scheduleUartRetryTimer() const;
@@ -451,6 +461,14 @@ private:
   mutable std::string _lastRejectedFeature;
   mutable std::string _lastRejectedDeviceApi;
   mutable std::string _lastRejectedRequiredApi;
+
+  // Агрегаты с момента старта: журнал хранит только 16 записей, а по счётчикам
+  // видно, сколько команд было всего и чем закончились.
+  mutable std::atomic<uint32_t> _totalAccepted{0};
+  mutable std::atomic<uint32_t> _totalRejected{0};
+  mutable std::atomic<uint32_t> _totalDone{0};
+  mutable std::atomic<uint32_t> _totalTimeout{0};
+  mutable std::atomic<uint32_t> _totalSent{0};
 };
 
 #endif // SSVCOPENCONNECT_SSVCCOMMANDSQUEUE_H

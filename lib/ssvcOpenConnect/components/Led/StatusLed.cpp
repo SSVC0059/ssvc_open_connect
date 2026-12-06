@@ -62,7 +62,10 @@ void StatusLed::refreshLed(const char *phase) {
         !_lastUartErrValid || _lastUartErr != uartErr || !_lastRgbValid ||
         _lastRgb != rgb;
     if (stateChanged) {
-      ESP_LOGI("StatusLed",
+      // Мигание меняется несколько раз в секунду; сам факт UART_LINK_LOST
+      // уже логируется в SsvcConnector. На INFO это давало строку каждую
+      // секунду и вытесняло полезные события из RAM-журнала.
+      ESP_LOGD("StatusLed",
                "[%s] UART error -> blink orange (phase=%s) [conn would be %s]",
                phase, blinkOn ? "on" : "off",
                connectionStatusLabel(currentStatus));

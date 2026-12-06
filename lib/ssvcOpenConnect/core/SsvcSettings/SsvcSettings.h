@@ -21,6 +21,7 @@
 
 #include <Arduino.h>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <core/SsvcConnector.h>
 #include <core/SsvcCommandsQueue.h>
@@ -212,6 +213,15 @@ public:
 
 private:
     explicit SsvcSettings();
+
+    /**
+     * Снимок настроек для HTTP/диагностики и запись из телеметрии не должны
+     * пересекаться: fillSettings обходит parallel_v3, а updateStateFromJson
+     * может очищать/перестраивать его. Мьютекс защищает именно эти операции и
+     * версии; builder-сеттеры остаются вне него (существующая модель вызовов).
+     */
+    mutable std::shared_ptr<std::mutex> _snapshotMutex =
+        std::make_shared<std::mutex>();
 
     void updateStateFromJson(const JsonObject& src);
 

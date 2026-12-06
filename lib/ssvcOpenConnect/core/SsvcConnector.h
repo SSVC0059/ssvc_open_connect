@@ -26,6 +26,7 @@
 #include <iostream>
 
 #include <algorithm>
+#include <atomic>
 #include <sstream>
 #include <utility>
 #include <vector>
@@ -143,7 +144,9 @@ public:
   /// чтобы сопоставление ответа с командой не гонялось с новой телеметрией.
   void getResponseSnapshot(std::string& payload, std::string& request);
 
-  bool uartCommunicationError;
+  // Атомарный флаг: пишется из задачи телеметрии, читается HTTP/LED/LCD и
+  // внешними клиентами. Обычный bool давал гонку, а диагностика читает его чаще.
+  std::atomic<bool> uartCommunicationError{false};
 
   static bool sendCommand(const char *command);
 

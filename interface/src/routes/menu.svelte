@@ -234,6 +234,14 @@
 					feature: page.data.features.coredump
 				},
 				{
+					title: 'Диагностика',
+					icon: Bug,
+					href: '/system?tab=diagnostics',
+					feature:
+						page.data.features.diagnostics &&
+						(!page.data.features.security || $user.admin)
+				},
+				{
 					title: 'Обновление системы',
 					icon: Update,
 					href: '/system?tab=update',

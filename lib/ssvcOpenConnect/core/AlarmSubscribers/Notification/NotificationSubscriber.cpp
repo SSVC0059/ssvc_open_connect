@@ -63,7 +63,7 @@ void NotificationSubscriber::reAlarmTimerAction() const
     }
 
     if (_lastActiveAlarm.source_kind == AlarmSourceKind::HARDWARE_FAULT) {
-        sendNotification(_lastActiveAlarm);
+        sendNotification(_lastActiveAlarm, true);
         return;
     }
 
@@ -75,14 +75,14 @@ void NotificationSubscriber::reAlarmTimerAction() const
 
     const float current_value = sensor->getData();
 
-    ESP_LOGW(TAG, "reAlarmTimerAction(): [ALARM_LOGGER] Re-notification triggered by timer for sensor %s. Actual value: %.2f C (Cached: %.2f C).",
+    ESP_LOGD(TAG, "reAlarmTimerAction(): [ALARM_LOGGER] Re-notification triggered by timer for sensor %s. Actual value: %.2f C (Cached: %.2f C).",
              sensor->getName().c_str(), current_value, _lastActiveAlarm.current_value);
 
     AlarmEvent currentEvent = _lastActiveAlarm;
     currentEvent.current_value = current_value;
     currentEvent.timestamp = time(nullptr);
 
-    sendNotification(currentEvent);
+    sendNotification(currentEvent, true);
 }
 
 void NotificationSubscriber::onAlarm(const AlarmEvent& event) {
@@ -133,7 +133,7 @@ void NotificationSubscriber::reAlarmTimerCallback(TimerHandle_t xTimer) {
     if (!self || !self->_isAlarmActive) return;
 
     if (self->_lastActiveAlarm.source_kind == AlarmSourceKind::HARDWARE_FAULT) {
-        self->sendNotification(self->_lastActiveAlarm);
+        self->sendNotification(self->_lastActiveAlarm, true);
         return;
     }
 
@@ -161,10 +161,10 @@ void NotificationSubscriber::reAlarmTimerCallback(TimerHandle_t xTimer) {
 
     AlarmEvent currentEvent = self->_lastActiveAlarm;
     currentEvent.current_value = current_value;
-    self->sendNotification(currentEvent);
+    self->sendNotification(currentEvent, true);
 }
 
-void NotificationSubscriber::sendNotification(const AlarmEvent& event) const
+void NotificationSubscriber::sendNotification(const AlarmEvent& event, bool repeat) const
 {
     if (event.source_kind == AlarmSourceKind::HARDWARE_FAULT) {
         if (event.level == AlarmLevel::NORMAL) {
@@ -178,7 +178,11 @@ void NotificationSubscriber::sendNotification(const AlarmEvent& event) const
                  static_cast<unsigned>(event.hw_code));
         if (_sveltekit && _sveltekit->getNotificationService()) {
             _sveltekit->getNotificationService()->pushNotification(message_buffer, PUSHERROR);
-            ESP_LOGW("ALARM_NOTIF", "%s", message_buffer);
+            if (repeat) {
+                ESP_LOGD("ALARM_NOTIF", "%s", message_buffer);
+            } else {
+                ESP_LOGW("ALARM_NOTIF", "%s", message_buffer);
+            }
 #if FT_ENABLED(FT_VK_BOT)
             (void)VkMessengerClient::instance().tryEnqueueAlert(message_buffer);
 #endif
@@ -228,7 +232,12 @@ void NotificationSubscriber::sendNotification(const AlarmEvent& event) const
 
     if (_sveltekit && _sveltekit->getNotificationService()) {
         _sveltekit->getNotificationService()->pushNotification(message_buffer, push_level);
-        ESP_LOGW("ALARM_NOTIF", "%s: %s", level_str, message_buffer);
+        if (repeat) {
+            ESP_LOGD("ALARM_NOTIF", "%s", message_buffer);
+        } else {
+            // level_str уже входит в message_buffer; не дублируем префикс.
+            ESP_LOGW("ALARM_NOTIF", "%s", message_buffer);
+        }
 #if FT_ENABLED(FT_VK_BOT)
         (void)VkMessengerClient::instance().tryEnqueueAlert(message_buffer);
 #endif

@@ -12,6 +12,7 @@
 #include "handlers/TelegramBot/TelegramBotHandler.h"
 #include "handlers/ProfileHandler/ProfileHandler.h"
 #include "handlers/FileHandler/FileHandler.h"
+#include "handlers/DebugHandler/DebugHandler.h"
 
 class HandlerRegistrator {
 public:
@@ -51,6 +52,7 @@ private:
     void registerProfileHandler() const;
     void registerFileHandler() const;
     void registerLogHandlers() const;
+    void registerDebugHandlers() const;
 };
 
 #endif

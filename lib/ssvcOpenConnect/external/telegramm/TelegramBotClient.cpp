@@ -233,8 +233,17 @@ bool TelegramBotClient::runBootSequence() {
         return false;
     }
 
-    ESP_LOGI("TelegramBotClient", "Chat ID: %s, token length: %u chars, heap=%u",
-             chatID.c_str(), static_cast<unsigned>(token.length()),
+    if (chatID.isEmpty()) {
+        // Без Chat ID бот не сможет отправить ни уведомление, ни приветствие.
+        // Раньше подсистема стартовала и молча не работала.
+        ESP_LOGE("TelegramBotClient", "Chat ID is empty");
+        return false;
+    }
+
+    // Сам Chat ID в журнал не пишем: это персональный идентификатор.
+    // Длины достаточно, чтобы отличить пустое значение от заданного.
+    ESP_LOGI("TelegramBotClient", "Chat ID set (%u chars), token length: %u chars, heap=%u",
+             static_cast<unsigned>(chatID.length()), static_cast<unsigned>(token.length()),
              static_cast<unsigned>(ESP.getFreeHeap()));
 
     _bot.setToken(token.c_str());
@@ -524,14 +533,22 @@ std::string TelegramBotClient::createStatusMessage() {
 
 
 void TelegramBotClient::setBotToken(const String& botToken) {
-    if (botToken != "" && _settingsService) {
-        _settingsService->update([&](TelegramSettings& settings) {
-            settings.botToken = botToken;
+    if (botToken == "") {
+        return;
+    }
+    // Подсистема может быть выключена: тогда startBoot() ещё не вызывался и
+    // _settingsService == nullptr. Настройки всё равно должны сохраняться,
+    // иначе токен нельзя ввести до первого включения Telegram.
+    TelegramSettingsService* settings =
+        _settingsService != nullptr ? _settingsService : TelegramSettingsService::getInstance();
+    if (settings != nullptr) {
+        settings->update([&](TelegramSettings& value) {
+            value.botToken = botToken;
             return StateUpdateResult::CHANGED;
         }, "api");
-        this->token = botToken;
-        _bot.setToken(this->token.c_str());
     }
+    this->token = botToken;
+    _bot.setToken(this->token.c_str());
 }
 
 String TelegramBotClient::getBotToken() const
@@ -541,13 +558,18 @@ String TelegramBotClient::getBotToken() const
 
 void TelegramBotClient::setChatID(const String& _chatID)
 {
-    if (_chatID.length() > 0 && _settingsService) {
-        _settingsService->update([&](TelegramSettings& settings) {
-            settings.chatId = _chatID;
+    if (_chatID.length() == 0) {
+        return;
+    }
+    TelegramSettingsService* settings =
+        _settingsService != nullptr ? _settingsService : TelegramSettingsService::getInstance();
+    if (settings != nullptr) {
+        settings->update([&](TelegramSettings& value) {
+            value.chatId = _chatID;
             return StateUpdateResult::CHANGED;
         }, "api");
-        this->chatID = _chatID;
     }
+    this->chatID = _chatID;
 }
 
 String TelegramBotClient::getChatId() const

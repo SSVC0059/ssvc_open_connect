@@ -47,6 +47,7 @@ void HandlerRegistrator::registerAllHandlers() const
     registerProfileHandler();
     registerFileHandler();
     registerLogHandlers();
+    registerDebugHandlers();
 
     ESP_LOGI(TAG, "All HTTP handlers registered successfully");
 }
@@ -104,12 +105,15 @@ void HandlerRegistrator::registerSensorHandlers() const
 void HandlerRegistrator::registerTelegramBot() const
 {
 
+    // Токен бота даёт полный доступ к боту, поэтому и чтение, и запись —
+    // только для администратора. Раньше здесь стоял IS_AUTHENTICATED, и
+    // любой пользователь с валидным JWT мог прочитать или подменить токен.
     _server.on("/rest/telegram/config", HTTP_PUT,
       _securityManager->wrapCallback(
           [](AsyncWebServerRequest* request, JsonVariant& json) {
               TelegramBotHandler::updateSettings(request, json);
           },
-          AuthenticationPredicates::IS_AUTHENTICATED));
+          AuthenticationPredicates::IS_ADMIN));
 
 
     _server.on("/rest/telegram/config", HTTP_GET,
@@ -117,7 +121,7 @@ void HandlerRegistrator::registerTelegramBot() const
       [](AsyncWebServerRequest* request) {
           TelegramBotHandler::getSettings(request);
       },
-      AuthenticationPredicates::IS_AUTHENTICATED));
+      AuthenticationPredicates::IS_ADMIN));
 
 }
 
@@ -345,6 +349,13 @@ void HandlerRegistrator::registerProfileHandler() const
 void HandlerRegistrator::registerFileHandler() const
 {
     _fileHandler.registerHandlers(_server, _securityManager);
+}
+
+void HandlerRegistrator::registerDebugHandlers() const
+{
+    // Маршруты admin-only и exact; при FT_DEBUG_LOG=0 регистрация внутри
+    // DebugHandler::registerHandlers сама ничего не делает.
+    DebugHandler::registerHandlers(_server, _securityManager);
 }
 
 void HandlerRegistrator::registerLogHandlers() const

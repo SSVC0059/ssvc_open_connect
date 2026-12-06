@@ -104,7 +104,7 @@
 		void loadAll();
 	});
 
-	async function toggleSubsystem(subsystem: keyof typeof subsystemsState) {
+	async function toggleSubsystem(subsystem: keyof typeof subsystemsState): Promise<boolean> {
 		try {
 			const newState = !subsystemsState[subsystem];
 			const success = await setSubsystemState({
@@ -114,18 +114,22 @@
 			if (success) {
 				subsystemsState[subsystem] = newState;
 				await loadAll();
+				return true;
 			}
+			return false;
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Ошибка изменения';
+			return false;
 		}
 	}
 
 	const toggleSubsystemHandler = (subsystem: keyof SubsystemsState) => {
-		return async () => {
+		return async (): Promise<boolean> => {
 			try {
-				await toggleSubsystem(subsystem);
+				return await toggleSubsystem(subsystem);
 			} catch (err) {
 				console.error(`Error toggling ${subsystem}:`, err);
+				return false;
 			}
 		};
 	};

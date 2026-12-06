@@ -151,14 +151,34 @@ bool mayStayUnanswered(const SsvcCommandType type) {
 }
 
 /// Копия параметров в запись журнала: без std::string, без аллокаций и без
-/// выхода за фиксированный буфер (усечение).
-void copyTruncated(char *dst, const std::size_t capacity, const std::string &src) {
+/// выхода за фиксированный буфер (усечение). Управляющие байты C0/DEL
+/// записываются как \xNN: иначе ArduinoJson отдаёт их в ответе как есть и
+/// браузерный JSON.parse падает. Частичная escape-последовательность не
+/// записывается — остаток просто отбрасывается.
+void copyJsonSafeTruncated(char *dst, const std::size_t capacity,
+                           const std::string &src) {
   if (capacity == 0) {
     return;
   }
-  const std::size_t length = src.size() < capacity - 1 ? src.size() : capacity - 1;
-  std::memcpy(dst, src.data(), length);
-  dst[length] = '\0';
+  static constexpr char kHex[] = "0123456789ABCDEF";
+  std::size_t out = 0;
+  for (const unsigned char value : src) {
+    if (value < 0x20 || value == 0x7F) {
+      if (out + 4 >= capacity) {
+        break;
+      }
+      dst[out++] = '\\';
+      dst[out++] = 'x';
+      dst[out++] = kHex[value >> 4];
+      dst[out++] = kHex[value & 0x0F];
+      continue;
+    }
+    if (out + 1 >= capacity) {
+      break;
+    }
+    dst[out++] = static_cast<char>(value);
+  }
+  dst[out] = '\0';
 }
 
 } // namespace
@@ -645,8 +665,16 @@ void SsvcCommandsQueue::commandProcessorTask(void *pvParameters) {
                    static_cast<int>(cmd->type));
         } else {
           outcome = AttemptOutcome::NoResponse;
-          ESP_LOGW(TAG, "Command %d: no response, outcome unknown",
-                   static_cast<int>(cmd->type));
+          // При уже поднятом UART_LINK_LOST отсутствие ответа — ожидаемое
+          // следствие, а не новое событие. Не забиваем журнал одним и тем же
+          // WARN каждые несколько секунд.
+          if (SsvcConnector::getConnector().uartCommunicationError) {
+            ESP_LOGD(TAG, "Command %d: no response while UART link is lost",
+                     static_cast<int>(cmd->type));
+          } else {
+            ESP_LOGW(TAG, "Command %d: no response, outcome unknown",
+                     static_cast<int>(cmd->type));
+          }
         }
 
         if (preemptedBySafety) {
@@ -1027,6 +1055,7 @@ bool SsvcCommandsQueue::pushCommandInQueue(const SsvcCommandType type,
   if (commandIdOut != nullptr) {
     *commandIdOut = commandId;
   }
+  _totalAccepted.fetch_add(1);
   ESP_LOGD(TAG, "Command type %d enqueued successfully (id=%u).", static_cast<int>(type),
            static_cast<unsigned>(commandId));
   return true;
@@ -1098,7 +1127,7 @@ SsvcCommandsQueue::CommandRecord& SsvcCommandsQueue::beginRecordLocked(
   record.queuedAt = now;
   record.startedAt = 0;
   record.finishedAt = 0;
-  copyTruncated(record.parameters, sizeof(record.parameters), parameters);
+  copyJsonSafeTruncated(record.parameters, sizeof(record.parameters), parameters);
   return record;
 }
 
@@ -1127,6 +1156,7 @@ void SsvcCommandsQueue::journalRejected(const char* command,
                                         const std::string& parameters,
                                         const char* reason) const
 {
+  _totalRejected.fetch_add(1);
   const uint32_t now = millis();
   const std::lock_guard<std::mutex> lock(_journalMutex);
   CommandRecord& record = beginRecordLocked(command, parameters, now);
@@ -1166,6 +1196,7 @@ void SsvcCommandsQueue::journalMarkSent(const uint32_t id) const
   if (record->startedAt == 0) {
     record->startedAt = millis();
   }
+  _totalSent.fetch_add(1);
 }
 
 /// Терминальное состояние записи: done/rejected/timeout или sent-как-итог.
@@ -1185,6 +1216,20 @@ void SsvcCommandsQueue::journalFinish(const uint32_t id, const SsvcCommandState 
   record->ok = ok;
   record->reason = reason;
   record->finishedAt = now;
+
+  switch (state) {
+  case SsvcCommandState::Done:
+    _totalDone.fetch_add(1);
+    break;
+  case SsvcCommandState::Rejected:
+    _totalRejected.fetch_add(1);
+    break;
+  case SsvcCommandState::Timeout:
+    _totalTimeout.fetch_add(1);
+    break;
+  default:
+    break;
+  }
 }
 
 /**
@@ -1219,6 +1264,113 @@ bool SsvcCommandsQueue::getCommandStatus(const uint32_t commandId,
   out.ok = record->ok;
   out.reason = record->reason;
   return true;
+}
+
+void SsvcCommandsQueue::fillDiagnosticsJson(JsonObject& out) const
+{
+  struct EntryCopy {
+    uint32_t id{0};
+    const char* command{nullptr};
+    SsvcCommandState state{SsvcCommandState::Queued};
+    uint32_t queuedAt{0};
+    uint32_t startedAt{0};
+    uint32_t finishedAt{0};
+    int8_t ok{-1};
+    const char* reason{nullptr};
+    char parameters[JOURNAL_PARAMS_MAX + 1]{};
+  };
+
+  EntryCopy entries[JOURNAL_SIZE];
+  std::size_t count = 0;
+  const uint32_t now = millis();
+
+  {
+    const std::lock_guard<std::mutex> lock(_journalMutex);
+    for (std::size_t i = 0; i < JOURNAL_SIZE; ++i) {
+      const CommandRecord& record = _journal[i];
+      if (record.id == 0) {
+        continue;
+      }
+      // Та же TTL, что и у GET /rest/commands/{id}: старая запись не должна
+      // выглядеть актуальной в отчёте.
+      if (now - record.queuedAt > JOURNAL_TTL_MS) {
+        continue;
+      }
+      EntryCopy& copy = entries[count++];
+      copy.id = record.id;
+      copy.command = record.command;
+      copy.state = record.state;
+      copy.queuedAt = record.queuedAt;
+      copy.startedAt = record.startedAt;
+      copy.finishedAt = record.finishedAt;
+      copy.ok = record.ok;
+      copy.reason = record.reason;
+      std::memcpy(copy.parameters, record.parameters, JOURNAL_PARAMS_MAX);
+      copy.parameters[JOURNAL_PARAMS_MAX] = '\0';
+    }
+  }
+
+  // Кольцо обходится в порядке слотов; для отчёта удобнее по возрастанию id.
+  for (std::size_t i = 1; i < count; ++i) {
+    const EntryCopy key = entries[i];
+    std::size_t j = i;
+    while (j > 0 && entries[j - 1].id > key.id) {
+      entries[j] = entries[j - 1];
+      --j;
+    }
+    entries[j] = key;
+  }
+
+  out["queue_depth"] = availableCommands();
+  out["safety_queue_depth"] = availableSafetyCommands();
+  out["accepted"] = _totalAccepted.load();
+  out["rejected"] = _totalRejected.load();
+  out["done"] = _totalDone.load();
+  out["timeout"] = _totalTimeout.load();
+  out["sent"] = _totalSent.load();
+
+  JsonArray journal = out["journal"].to<JsonArray>();
+  for (std::size_t i = 0; i < count; ++i) {
+    JsonObject item = journal.add<JsonObject>();
+    item["id"] = entries[i].id;
+    item["command"] = entries[i].command != nullptr ? entries[i].command : "?";
+    item["state"] = commandStateName(entries[i].state);
+    item["queued_at_ms"] = entries[i].queuedAt;
+    item["started_at_ms"] = entries[i].startedAt;
+    item["finished_at_ms"] = entries[i].finishedAt;
+    item["ok"] = entries[i].ok;
+    if (entries[i].reason != nullptr) {
+      item["reason"] = entries[i].reason;
+    }
+    if (entries[i].parameters[0] != '\0') {
+      item["parameters"] = entries[i].parameters;
+    }
+  }
+
+  std::string rejectionReason;
+  std::string rejectedFeature;
+  std::string rejectedDeviceApi;
+  std::string rejectedRequiredApi;
+  {
+    const std::lock_guard<std::mutex> lock(_rejectionMutex);
+    rejectionReason = _lastRejectionReason;
+    rejectedFeature = _lastRejectedFeature;
+    rejectedDeviceApi = _lastRejectedDeviceApi;
+    rejectedRequiredApi = _lastRejectedRequiredApi;
+  }
+  if (!rejectionReason.empty()) {
+    JsonObject rejection = out["last_rejection"].to<JsonObject>();
+    rejection["reason"] = rejectionReason;
+    if (!rejectedFeature.empty()) {
+      rejection["feature"] = rejectedFeature;
+    }
+    if (!rejectedDeviceApi.empty()) {
+      rejection["device_api"] = rejectedDeviceApi;
+    }
+    if (!rejectedRequiredApi.empty()) {
+      rejection["required_api"] = rejectedRequiredApi;
+    }
+  }
 }
 
 /**

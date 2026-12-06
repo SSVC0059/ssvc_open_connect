@@ -57,6 +57,7 @@ bool SsvcSettings::load(const std::string &json) {
 
 void SsvcSettings::fillSettings(JsonVariant settings) const
 {
+  const std::lock_guard<std::mutex> lock(*_snapshotMutex);
   ESP_LOGV("SsvcSettings", "Получение настроек контроллера");
 
   // heads
@@ -206,16 +207,17 @@ std::string SsvcSettings::getBacklight() const { return backlight; }
 float SsvcSettings::getTailsTemp() const { return tails_temp; }
 float SsvcSettings::getReleaseSpeed() const { return release_speed; }
 int SsvcSettings::getReleaseTimeer() const { return release_timer; }
-std::string SsvcSettings::getSsvcVersion() const { if (ssvcVersion.empty()) { return ""; } return ssvcVersion; }
-std::string SsvcSettings::getSsvcApiVersion() const { return ssvcApiVersionText; }
-int SsvcSettings::getSsvcApiVersionCode() const { return ssvcApiVersionCode; }
+std::string SsvcSettings::getSsvcVersion() const { const std::lock_guard<std::mutex> lock(*_snapshotMutex); if (ssvcVersion.empty()) { return ""; } return ssvcVersion; }
+std::string SsvcSettings::getSsvcApiVersion() const { const std::lock_guard<std::mutex> lock(*_snapshotMutex); return ssvcApiVersionText; }
+int SsvcSettings::getSsvcApiVersionCode() const { const std::lock_guard<std::mutex> lock(*_snapshotMutex); return ssvcApiVersionCode; }
 bool SsvcSettings::hasFeature(const int feature) const {
+  const std::lock_guard<std::mutex> lock(*_snapshotMutex);
   return SsvcApiCapabilities::featureAvailable(ssvcApiVersionCode, feature);
 }
-bool SsvcSettings::apiSsvcIsSupport() const { return isSupportApi; }
-bool SsvcSettings::isSupportTails() const { return supportTails; }
+bool SsvcSettings::apiSsvcIsSupport() const { const std::lock_guard<std::mutex> lock(*_snapshotMutex); return isSupportApi; }
+bool SsvcSettings::isSupportTails() const { const std::lock_guard<std::mutex> lock(*_snapshotMutex); return supportTails; }
 
-bool SsvcSettings::isSupportRelease() const { return !supportTails; }
+bool SsvcSettings::isSupportRelease() const { const std::lock_guard<std::mutex> lock(*_snapshotMutex); return !supportTails; }
 
 bool SsvcSettings::isTailsBranchSetParam(const std::string& key) {
   // Хвосты и параллельный отбор клапанами №1/№3 таблицей точек — только 2.2.*.
@@ -228,6 +230,7 @@ bool SsvcSettings::isLateHeadsBranchSetParam(const std::string& key) {
 }
 
 bool SsvcSettings::setSsvcVersion(std::string _ssvcVersion) {
+  const std::lock_guard<std::mutex> lock(*_snapshotMutex);
   this->ssvcVersion = std::move(_ssvcVersion);
   if (this->ssvcVersion.rfind("2.2", 0) == 0) {
     supportTails = true;
@@ -238,6 +241,7 @@ bool SsvcSettings::setSsvcVersion(std::string _ssvcVersion) {
 }
 
 bool SsvcSettings::setSsvcApiVersion(const std::string& _ssvcApiVersion) {
+  const std::lock_guard<std::mutex> lock(*_snapshotMutex);
   SsvcUartApiSpec::ApiVersion parsed;
   if (!SsvcUartApiSpec::parseApiVersion(_ssvcApiVersion.c_str(), parsed)) {
     ESP_LOGW("SsvcSettings", "setSsvcApiVersion: не удалось разобрать версию API '%s'",
@@ -1030,6 +1034,7 @@ void SsvcSettings::onProfileApply(const JsonObject& src) {
 }
 
 void SsvcSettings::updateStateFromJson(const JsonObject& src) {
+    const std::lock_guard<std::mutex> lock(*_snapshotMutex);
     const JsonObject settings = src;
 
     if (settings["heads"].is<JsonArray>()) {
@@ -1270,13 +1275,68 @@ void SsvcSettings::applySettingsToController(const JsonVariant json) const {
 
     if (settings.isNull()) return;
 
+    // Снимок полей под мьютексом: updateStateFromJson() может переписать их
+    // из задачи телеметрии, пока здесь сравниваются значения. Без снимка
+    // сравнение и отправка SET видят разные состояния (data race).
+    std::tuple<float, int> headsSnapshot;
+    std::tuple<float, int> heartsSnapshot;
+    std::tuple<float, int> tailsSnapshot;
+    std::tuple<float, int> lateHeadsSnapshot;
+    std::tuple<float, int> parallelSnapshot;
+    std::tuple<float, int> parallelV1Snapshot;
+    std::vector<std::tuple<float, float, int>> parallelV3Snapshot;
+    std::array<int, 3> valveBwSnapshot{};
+    float headsFinalSnapshot = 0.0f;
+    float hystSnapshot = 0.0f;
+    unsigned char decrementSnapshot = 0;
+    int formulaSnapshot = 0;
+    float tankMmhgSnapshot = 0.0f;
+    unsigned int headsTimerSnapshot = 0;
+    unsigned char heartsTimerSnapshot = 0;
+    unsigned int startDelaySnapshot = 0;
+    float heartsFinishTempSnapshot = 0.0f;
+    float formulaStartTempSnapshot = 0.0f;
+    float releaseSpeedSnapshot = 0.0f;
+    int releaseTimerSnapshot = 0;
+    unsigned int lateHeadsTimerSnapshot = 0;
+    int predecSnapshot = 0;
+    int extendedHeadsSnapshot = 0;
+    bool supportTailsSnapshot = false;
+    {
+        const std::lock_guard<std::mutex> lock(*_snapshotMutex);
+        headsSnapshot = heads;
+        heartsSnapshot = hearts;
+        tailsSnapshot = tails;
+        lateHeadsSnapshot = late_heads;
+        parallelSnapshot = parallel;
+        parallelV1Snapshot = parallel_v1;
+        parallelV3Snapshot = parallel_v3;
+        valveBwSnapshot = valve_bw;
+        headsFinalSnapshot = heads_final;
+        hystSnapshot = hyst;
+        decrementSnapshot = decrement;
+        formulaSnapshot = formula;
+        tankMmhgSnapshot = tank_mmhg;
+        headsTimerSnapshot = heads_timer;
+        heartsTimerSnapshot = hearts_timer;
+        startDelaySnapshot = start_delay;
+        heartsFinishTempSnapshot = hearts_finish_temp;
+        formulaStartTempSnapshot = formula_start_temp;
+        releaseSpeedSnapshot = release_speed;
+        releaseTimerSnapshot = release_timer;
+        lateHeadsTimerSnapshot = late_heads_timer;
+        predecSnapshot = predec;
+        extendedHeadsSnapshot = extended_heads;
+        supportTailsSnapshot = supportTails;
+    }
+
     Builder builder;
     builder.beginBatch();
 
     if (settings["heads"].is<JsonArray>()) {
         const auto speed = settings["heads"][0].as<float>();
         const int period = settings["heads"][1].as<int>();
-        if (speed != std::get<0>(heads) || period != std::get<1>(heads)) {
+        if (speed != std::get<0>(headsSnapshot) || period != std::get<1>(headsSnapshot)) {
             builder.setHeads(speed, period);
         }
     }
@@ -1284,39 +1344,39 @@ void SsvcSettings::applySettingsToController(const JsonVariant json) const {
     if (settings["hearts"].is<JsonArray>()) {
         const auto speed = settings["hearts"][0].as<float>();
         const int period = settings["hearts"][1].as<int>();
-        if (speed != std::get<0>(hearts) || period != std::get<1>(hearts)) {
+        if (speed != std::get<0>(heartsSnapshot) || period != std::get<1>(heartsSnapshot)) {
             builder.setHearts(speed, period);
         }
     }
 
-    if (isSupportTails()) {
+    if (supportTailsSnapshot) {
       if (settings["tails"].is<JsonArray>()) {
         const auto speed = settings["tails"][0].as<float>();
         const int period = settings["tails"][1].as<int>();
-        if (speed != std::get<0>(tails) || period != std::get<1>(tails)) {
+        if (speed != std::get<0>(tailsSnapshot) || period != std::get<1>(tailsSnapshot)) {
           builder.setTails(speed, period);
         }
       }
 
       if (settings["release_speed"].is<float>()) {
         const auto val = settings["release_speed"].as<float>();
-        if (val != release_speed) builder.setReleaseSpeed(val);
+        if (val != releaseSpeedSnapshot) builder.setReleaseSpeed(val);
       }
 
       if (settings["release_timer"].is<int>()) {
         const int val = settings["release_timer"].as<int>();
-        if (val != release_timer) builder.setReleaseTimer(val);
+        if (val != releaseTimerSnapshot) builder.setReleaseTimer(val);
       }
 
       if (settings["heads_final"].is<float>()) {
         const auto val = settings["heads_final"].as<float>();
-        if (val != heads_final) builder.setHeadsFinal(val);
+        if (val != headsFinalSnapshot) builder.setHeadsFinal(val);
       }
     } else {
       if (settings["late_heads"].is<JsonArray>()) {
         const auto speed = settings["late_heads"][0].as<float>();
         const int period = settings["late_heads"][1].as<int>();
-        if (speed != std::get<0>(late_heads) || period != std::get<1>(late_heads)) {
+        if (speed != std::get<0>(lateHeadsSnapshot) || period != std::get<1>(lateHeadsSnapshot)) {
           builder.setLateHeads(speed, period);
         }
       }
@@ -1324,74 +1384,74 @@ void SsvcSettings::applySettingsToController(const JsonVariant json) const {
 
   if (settings["heads_timer"].is<unsigned int>()) {
     const auto val = settings["heads_timer"].as<unsigned int>();
-    if (val != heads_timer) builder.setHeadsTimer(val);
+    if (val != headsTimerSnapshot) builder.setHeadsTimer(val);
   }
 
     if (settings["late_heads_timer"].is<unsigned int>()) {
       const auto val = settings["late_heads_timer"].as<unsigned int>();
-      if (val != late_heads_timer) builder.setLateHeadsTimer(val);
+      if (val != lateHeadsTimerSnapshot) builder.setLateHeadsTimer(val);
     }
 
     if (settings["hearts_timer"].is<int>()) {
       const int val = settings["hearts_timer"].as<int>();
-      if (val != static_cast<int>(hearts_timer)) builder.setHeartsTimer(val);
+      if (val != static_cast<int>(heartsTimerSnapshot)) builder.setHeartsTimer(val);
     }
 
     if (settings["start_delay"].is<int>()) {
       const int val = settings["start_delay"].as<int>();
-      if (val != start_delay) builder.setStartDelay(val);
+      if (val != static_cast<int>(startDelaySnapshot)) builder.setStartDelay(val);
     }
 
     if (settings["valve_bw"].is<JsonArray>()) {
         const int v1 = settings["valve_bw"][0].as<int>();
         const int v2 = settings["valve_bw"][1].as<int>();
         const int v3 = settings["valve_bw"][2].as<int>();
-        if (v1 != valve_bw[0] || v2 != valve_bw[1] || v3 != valve_bw[2]) {
+        if (v1 != valveBwSnapshot[0] || v2 != valveBwSnapshot[1] || v3 != valveBwSnapshot[2]) {
             builder.setValveBw(v1, v2, v3);
         }
     }
 
     if (settings["hyst"].is<float>()) {
         const auto val = settings["hyst"].as<float>();
-        if (val != hyst) builder.setHysteresis(val);
+        if (val != hystSnapshot) builder.setHysteresis(val);
     }
 
     if (settings["decrement"].is<int>()) {
         const int val = settings["decrement"].as<int>();
-        if (val != decrement) builder.setDecrement(val);
+        if (val != decrementSnapshot) builder.setDecrement(val);
     }
 
     if (settings["formula"].is<bool>() || settings["formula"].is<int>()) {
         const int val = settings["formula"].is<bool>()
             ? (settings["formula"].as<bool>() ? 1 : 0)
             : settings["formula"].as<int>();
-        if (val != formula) builder.formulaEnable(val);
+        if (val != formulaSnapshot) builder.formulaEnable(val);
     }
 
     if (settings["tank_mmhg"].is<int>()) {
         const int val = settings["tank_mmhg"].as<int>();
-        if (val != tank_mmhg) builder.setTank_mmhg(val);
+        if (val != static_cast<int>(tankMmhgSnapshot)) builder.setTank_mmhg(val);
     }
 
     if (settings["heads_timer"].is<int>()) {
         const int val = settings["heads_timer"].as<int>();
-        if (val != static_cast<int>(heads_timer)) builder.setHeadsTimer(val);
+        if (val != static_cast<int>(headsTimerSnapshot)) builder.setHeadsTimer(val);
     }
 
     if (settings["hearts_finish_temp"].is<float>()) {
         const auto val = settings["hearts_finish_temp"].as<float>();
-        if (val != hearts_finish_temp) builder.setHeartsFinishTemp(val);
+        if (val != heartsFinishTempSnapshot) builder.setHeartsFinishTemp(val);
     }
 
     if (settings["formula_start_temp"].is<float>()) {
         const auto val = settings["formula_start_temp"].as<float>();
-        if (val != formula_start_temp) builder.setFormulaStartTemp(val);
+        if (val != formulaStartTempSnapshot) builder.setFormulaStartTemp(val);
     }
 
     if (settings["parallel"].is<JsonArray>()) {
         const auto speed = settings["parallel"][0].as<float>();
         const int period = settings["parallel"][1].as<int>();
-        if (speed != std::get<0>(parallel) || period != std::get<1>(parallel)) {
+        if (speed != std::get<0>(parallelSnapshot) || period != std::get<1>(parallelSnapshot)) {
             builder.setParallel(speed, period);
         }
     }
@@ -1399,25 +1459,25 @@ void SsvcSettings::applySettingsToController(const JsonVariant json) const {
     if (settings["parallel_v1"].is<JsonArray>()) {
         const auto speed = settings["parallel_v1"][0].as<float>();
         const int period = settings["parallel_v1"][1].as<int>();
-        if (speed != std::get<0>(parallel_v1) || period != std::get<1>(parallel_v1)) {
+        if (speed != std::get<0>(parallelV1Snapshot) || period != std::get<1>(parallelV1Snapshot)) {
             builder.setParallelV1(speed, period);
         }
     }
 
     if (settings["predec"].is<int>()) {
         const int val = settings["predec"].as<int>();
-        if (val != predec) builder.setPredec(val);
+        if (val != predecSnapshot) builder.setPredec(val);
     }
 
     if (settings["extended_heads"].is<int>()) {
         const int val = settings["extended_heads"].as<int>();
-        if (val != extended_heads) builder.setExtendedHeads(val);
+        if (val != extendedHeadsSnapshot) builder.setExtendedHeads(val);
     }
 
     if (settings["parallel_v3"].is<JsonArray>()) {
         const JsonArray& v3_array = settings["parallel_v3"];
         bool changed = false;
-        if (v3_array.size() != parallel_v3.size()) {
+        if (v3_array.size() != parallelV3Snapshot.size()) {
             changed = true;
         }
 
@@ -1429,9 +1489,9 @@ void SsvcSettings::applySettingsToController(const JsonVariant json) const {
 
         if (!changed) {
             for (size_t i = 0; i < new_values.size(); ++i) {
-                if (std::get<0>(new_values[i]) != std::get<0>(parallel_v3[i]) ||
-                    std::get<1>(new_values[i]) != std::get<1>(parallel_v3[i]) ||
-                    std::get<2>(new_values[i]) != std::get<2>(parallel_v3[i])) {
+                if (std::get<0>(new_values[i]) != std::get<0>(parallelV3Snapshot[i]) ||
+                    std::get<1>(new_values[i]) != std::get<1>(parallelV3Snapshot[i]) ||
+                    std::get<2>(new_values[i]) != std::get<2>(parallelV3Snapshot[i])) {
                     changed = true;
                     break;
                 }
