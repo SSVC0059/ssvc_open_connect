@@ -4,6 +4,7 @@
 #include "core/RelayPortCoordinator/RelayPortCoordinator.h"
 #include "core/rectification/RectificationProcess.h"
 #include "core/SsvcSettings/SsvcSettings.h"
+#include "core/SsvcUartApiSpec/SsvcUartApiSpec.h"
 #include <climits>
 #include <cmath>
 #include <cstring>
@@ -51,7 +52,7 @@ const FieldDesc kSsvcFieldDescriptors[] = {
     {"start_delay", "Задержка старта", FieldType::INT},
     {"stab_limit_time", "Лимит стабилизации", FieldType::INT},
     {"release_timer", "Таймер сброса", FieldType::INT},
-    {"tank_mmhg", "Давление в кубе (мм рт.ст.)", FieldType::FLOAT},
+    {"tank_mmhg", "Давление в кубе (мм рт.ст.)", FieldType::INT},
     {"hyst", "Гистерезис", FieldType::FLOAT},
     {"hearts_finish_temp", "Температура конца тела", FieldType::FLOAT},
     {"formula_start_temp", "Температура старта формулы", FieldType::FLOAT},
@@ -166,11 +167,24 @@ bool RelayRuleEngine::parseSsvcSettingCondition(const JsonObject& cond, Rule& r)
   if (cond["intEquals"].is<int>() || cond["intEquals"].is<long>()) {
     r.condKind = Rule::CondKind::SSVC_INT;
     r.ssvcInt = cond["intEquals"].as<int>();
+    // Старые правила хранили hearts_timer в минутах (0…30), теперь — секунды.
+    if (r.ssvcKey == "hearts_timer" && r.ssvcInt > 0 &&
+        r.ssvcInt <= static_cast<int>(SsvcUartApiSpec::HEARTS_TIMER_MAX_MINUTES)) {
+      r.ssvcInt *= static_cast<int>(SsvcUartApiSpec::HEARTS_TIMER_STEP_SECONDS);
+    }
     return true;
   }
   if (cond["floatEquals"].is<float>() || cond["floatEquals"].is<double>()) {
+    const float raw = cond["floatEquals"].as<float>();
+    // tank_mmhg стал целым 0…50; старые правила с floatEquals продолжают работать.
+    if (r.ssvcKey == "tank_mmhg" && std::isfinite(raw) &&
+        std::fabs(raw - std::round(raw)) < 0.001f) {
+      r.condKind = Rule::CondKind::SSVC_INT;
+      r.ssvcInt = static_cast<int>(std::round(raw));
+      return true;
+    }
     r.condKind = Rule::CondKind::SSVC_FLOAT;
-    r.ssvcFloat = cond["floatEquals"].as<float>();
+    r.ssvcFloat = raw;
     return true;
   }
   return false;
@@ -428,9 +442,9 @@ bool RelayRuleEngine::matchSsvc(const Rule& r) const {
   }
   if (r.ssvcKey == "tank_mmhg") {
     if (r.condKind == Rule::CondKind::SSVC_FLOAT) {
-      return fabsf(s.getTank_mmhg() - r.ssvcFloat) < 0.001f;
+      return fabsf(static_cast<float>(s.getTank_mmhg()) - r.ssvcFloat) < 0.001f;
     }
-    return static_cast<int>(s.getTank_mmhg() + 0.5f) == r.ssvcInt;
+    return s.getTank_mmhg() == r.ssvcInt;
   }
   if (r.ssvcKey == "sound") {
     return s.getSound() == r.ssvcBool;

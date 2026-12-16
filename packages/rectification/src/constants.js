@@ -90,6 +90,12 @@ export const START_DELAY_MAX = 18000;
 /** Максимальная пропускная способность клапана, мл/ч. */
 export const VALVE_BW_MAX = 20000;
 
+/** Максимальное давление в кубе (`tank_mmhg`), мм рт. ст.: целое 0…50. */
+export const TANK_MMHG_MAX = 50;
+
+/** Число диапазонов `parallel_v3` по контракту SSVC 2.2.*: ровно 4. */
+export const PARALLEL_V3_RANGES = 4;
+
 /** Максимальная стабилизация, мин (равна `START_DELAY_MAX`). */
 export const STABILIZATION_MAX_MIN = START_DELAY_MAX / 60;
 

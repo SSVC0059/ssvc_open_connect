@@ -13,7 +13,7 @@
 	import SettingRow from '$lib/components/SsvcSettings/SettingRow.svelte';
 	import SectionHeading from '$lib/components/ui/SectionHeading.svelte';
 	import { formatFlow } from '$lib/utils/formatters';
-	import { API_LIMITS, SPEED_OPEN, SPEED_PERIOD } from '$lib/utils/apiLimits';
+	import { API_LIMITS, SPEED_OPEN, SPEED_PERIOD, maxReleaseOpening } from '$lib/utils/apiLimits';
 
 	let {
 		settings = $bindable(),
@@ -111,10 +111,10 @@
 					<NumberInput
 						bind:value={settings.heads_final}
 						min={API_LIMITS.heads_final.min}
-						max={Math.min(API_LIMITS.heads_final.max, settings.heads[1])}
+						max={maxReleaseOpening(settings.heads[1])}
 						step={API_LIMITS.heads_final.step}
 						unit="сек"
-						title="API 1.10: не больше периода этапа голов"
+						title="API 1.10: строго меньше периода этапа голов"
 					/>
 				</div>
 			</SettingRow>
@@ -129,9 +129,10 @@
 					<NumberInput
 						step={API_LIMITS.release_speed.step}
 						min={API_LIMITS.release_speed.min}
-						max={API_LIMITS.release_speed.max}
+						max={maxReleaseOpening(settings.heads[1])}
 						bind:value={settings.release_speed}
 						unit="сек"
+						title="API 1.10: строго меньше периода этапа голов"
 					/>
 				</SettingRow>
 

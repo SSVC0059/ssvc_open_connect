@@ -15,7 +15,12 @@
 	import type { SsvcSettings, SsvcTuple } from '$lib/types/ssvc';
 	import Pencil from '~icons/tabler/pencil';
 	import { formatRuNumber } from '$lib/utils/formatters';
-	import { lateHeadsStageAvailable, tailsStageAvailable } from '$lib/utils/firmwareMode';
+	import { SPEED_OPEN, SPEED_PERIOD, validateSsvcSettings } from '$lib/utils/apiLimits';
+	import {
+		isTailsMode,
+		lateHeadsStageAvailable,
+		tailsStageAvailable
+	} from '$lib/utils/firmwareMode';
 
 	const {
 		settings,
@@ -40,22 +45,44 @@
 				showValue={false}
 				formatValue={formatRuNumber}
 				onSave={(newValues) => onSave(field, [newValues[0].value, newValues[1].value])}
+				validate={(values) => {
+					if (values[0].value > values[1].value) return false;
+					// release_speed/heads_final есть только у ветки 2.3.*: на 2.2.*
+					// (хвосты) период голов не должен упираться в чужие поля профиля.
+					if (field === 'heads' && !isTailsMode(firmwareMode)) {
+						const settingsWithHeads = {
+							...settings,
+							heads: [values[0].value, values[1].value],
+							release_speed: settings.release_speed,
+							heads_final: settings.heads_final
+						};
+						const errors = validateSsvcSettings(settingsWithHeads, [
+							'release_speed',
+							'heads_final'
+						]);
+						return errors.length === 0;
+					}
+					return true;
+				}}
+				validationMessage="Время открытия не может превышать период; период голов должен быть больше release_speed и heads_final"
 				values={[
 					{
 						name: 'Время открытия клапана',
 						value: tuple[0],
 						unit: 'сек',
-						step: 0.1,
+						step: SPEED_OPEN.step,
 						precision: 1,
-						min: 0,
-						max: 99.9
+						min: SPEED_OPEN.min,
+						max: SPEED_OPEN.max
 					},
 					{
 						name: 'Периодичность',
 						value: tuple[1],
 						unit: 'сек',
-						min: 0,
-						max: 999
+						step: SPEED_PERIOD.step,
+						min: SPEED_PERIOD.min,
+						max: SPEED_PERIOD.max,
+						integer: true
 					}
 				]}
 			>

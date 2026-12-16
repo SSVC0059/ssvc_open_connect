@@ -18,7 +18,7 @@ import { ACTION_LABELS } from '$lib/components/profiles/calculator/calculatorLab
 import type { Profile } from '$lib/types/ssvc';
 
 vi.mock('$app/state', () => ({
-	page: { url: new URL('http://localhost/?wizard=1'), data: {} }
+	page: { url: new URL('http://localhost/'), data: {} }
 }));
 vi.mock('$lib/api/Profiles', () => ({ getProfileContent: vi.fn() }));
 vi.mock('$lib/api/ssvcApi', () => ({

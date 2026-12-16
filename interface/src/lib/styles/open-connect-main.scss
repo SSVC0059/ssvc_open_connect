@@ -4,5 +4,4 @@
 // экране: Tailwind-утилиты и scoped `<style>` (docs/develop/frontend/layout-guide.md).
 
 @use '$lib/styles/base/variables';
-@use '$lib/styles/layout/settings-grid'; // .settings-section — аварийная форма профиля
 @use '$lib/styles/themes/responsive';

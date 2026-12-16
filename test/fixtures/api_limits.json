@@ -1,0 +1,191 @@
+{
+  "_comment": "Единый контракт лимитов SSVC UART API v1.10. Источник: docs/ssvc_uart_api_docs.md. Поля SET и GET описаны в разделе GET_SETTINGS; для hearts_timer единицы SET и GET различаются.",
+  "parallel_v3_ranges": 4,
+  "fields": {
+    "hyst": {
+      "unit": "°C",
+      "min": 0,
+      "max": 50,
+      "step": 0.01,
+      "integer": false,
+      "doc": "ssvc_uart_api_docs.md:216-234"
+    },
+    "decrement": {
+      "unit": "%",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "integer": true,
+      "doc": "ssvc_uart_api_docs.md:236-254"
+    },
+    "tank_mmhg": {
+      "unit": "мм рт. ст.",
+      "min": 0,
+      "max": 50,
+      "step": 1,
+      "integer": true,
+      "doc": "ssvc_uart_api_docs.md:294-312"
+    },
+    "tank_mmhg_act": {
+      "unit": "мм рт. ст.",
+      "min": 0,
+      "max": 50,
+      "step": 0.1,
+      "integer": false,
+      "doc": "ssvc_uart_api_docs.md:314-337"
+    },
+    "heads_timer": {
+      "unit": "s",
+      "min": 0,
+      "max": 86400,
+      "step": 300,
+      "integer": true,
+      "doc": "ssvc_uart_api_docs.md:339-357"
+    },
+    "late_heads_timer": {
+      "unit": "s",
+      "min": 0,
+      "max": 86400,
+      "step": 300,
+      "integer": true,
+      "doc": "ssvc_uart_api_docs.md:359-377"
+    },
+    "hearts_timer": {
+      "unit": "s",
+      "min": 0,
+      "max": 1800,
+      "step": 60,
+      "integer": true,
+      "set": {
+        "unit": "min",
+        "min": 0,
+        "max": 30,
+        "step": 1
+      },
+      "get": {
+        "unit": "s"
+      },
+      "doc": "ssvc_uart_api_docs.md:379-397, 832-833"
+    },
+    "start_delay": {
+      "unit": "s",
+      "min": 0,
+      "max": 18000,
+      "step": 1,
+      "integer": true,
+      "doc": "ssvc_uart_api_docs.md:419-437"
+    },
+    "hearts_finish_temp": {
+      "unit": "°C",
+      "min": 0,
+      "max": 110,
+      "step": 0.1,
+      "integer": false,
+      "doc": "ssvc_uart_api_docs.md:439-457"
+    },
+    "tails_temp": {
+      "unit": "°C",
+      "min": 0,
+      "max": 110,
+      "step": 0.1,
+      "integer": false,
+      "doc": "ssvc_uart_api_docs.md:399-417"
+    },
+    "formula_start_temp": {
+      "unit": "°C",
+      "min": 84,
+      "max": 100,
+      "step": 0.1,
+      "integer": false,
+      "doc": "ssvc_uart_api_docs.md:459-477"
+    },
+    "valve_bw": {
+      "unit": "мл/ч",
+      "min": 0,
+      "max": 20000,
+      "step": 1,
+      "integer": true,
+      "doc": "ssvc_uart_api_docs.md:479-497"
+    },
+    "release_speed": {
+      "unit": "s",
+      "min": 0,
+      "max": 99.9,
+      "step": 0.1,
+      "integer": false,
+      "doc": "ssvc_uart_api_docs.md:530-550"
+    },
+    "release_timer": {
+      "unit": "s",
+      "min": 0,
+      "max": 1200,
+      "step": 1,
+      "integer": true,
+      "doc": "ssvc_uart_api_docs.md:552-570"
+    },
+    "heads_final": {
+      "unit": "s",
+      "min": 0,
+      "max": 99.9,
+      "step": 0.1,
+      "integer": false,
+      "doc": "ssvc_uart_api_docs.md:572-592, 735-737"
+    },
+    "parallel_temp": {
+      "unit": "°C",
+      "min": 0,
+      "max": 99.9,
+      "step": 0.1,
+      "integer": false,
+      "doc": "ssvc_uart_api_docs.md:499-528"
+    },
+    "speed_open": {
+      "unit": "s",
+      "min": 0,
+      "max": 99.9,
+      "step": 0.1,
+      "integer": false,
+      "doc": "ssvc_uart_api_docs.md:205-208"
+    },
+    "speed_period": {
+      "unit": "s",
+      "min": 1,
+      "max": 999,
+      "step": 1,
+      "integer": true,
+      "doc": "ssvc_uart_api_docs.md:205-208"
+    },
+    "s_temp": {
+      "unit": "°C",
+      "min": 0,
+      "max": 110,
+      "step": 0.1,
+      "integer": false,
+      "doc": "ssvc_uart_api_docs.md:170-176"
+    },
+    "s_hyst": {
+      "unit": "°C",
+      "min": 0.06,
+      "max": 50.06,
+      "step": 0.01,
+      "integer": false,
+      "doc": "ssvc_uart_api_docs.md:170-176"
+    },
+    "s_decrement": {
+      "unit": "%",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "integer": true,
+      "doc": "ssvc_uart_api_docs.md:170-176"
+    },
+    "s_timer": {
+      "unit": "s",
+      "min": 0,
+      "max": 86400,
+      "step": 1,
+      "integer": true,
+      "doc": "ssvc_uart_api_docs.md:170-176"
+    }
+  }
+}

@@ -234,11 +234,14 @@ export type CalcIssueCode =
   | 'TIMER_OUT_OF_RANGE'
   | 'START_DELAY_RANGE'
   | 'RELEASE_INCOMPLETE'
+  | 'RELEASE_SPEED_RANGE'
   | 'DECREMENT_RANGE'
   | 'FORMULA_START_RANGE'
   | 'FORMULA_START_ASSUMED'
   | 'FORMULA_AUTO_MODE'
   | 'HEADS_FINAL_RANGE'
+  | 'TANK_MMHG_RANGE'
+  | 'PARALLEL_V3_RANGE'
   | 'EXTENDED_HEADS_DISABLED'
   | 'FLOW_INVALID'
   | 'HEARTS_TARGET_R_RANGE'
@@ -508,6 +511,10 @@ export const TIMER_STEP: number;
 export const START_DELAY_MAX: number;
 /** Максимальная пропускная способность клапана, мл/ч. */
 export const VALVE_BW_MAX: number;
+/** Максимальное давление в кубе (`tank_mmhg`), мм рт. ст.: целое 0…50. */
+export const TANK_MMHG_MAX: number;
+/** Число диапазонов `parallel_v3` по контракту SSVC 2.2.*: ровно 4. */
+export const PARALLEL_V3_RANGES: number;
 /** Максимальная стабилизация, мин. */
 export const STABILIZATION_MAX_MIN: number;
 /** Гистерезис формулы по умолчанию, °C (0.06). */

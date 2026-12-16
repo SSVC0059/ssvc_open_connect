@@ -45,7 +45,12 @@ export const PARALLEL_VALVE_EXPECTED_REQUESTS = {
 		sectionIndex: 0,
 		field: 'parallel_v3',
 		valueDescription: 'массив точек [температура °С, время клапана, период]',
-		expectedRequestBody: [[84, 1.2, 10]] as ParallelV3Point[],
+		expectedRequestBody: [
+			[0, 1.2, 10],
+			[84, 1.2, 20],
+			[88, 1.2, 30],
+			[92, 1.2, 40]
+		] as ParallelV3Point[],
 		getValue: (s: SsvcSettings) => s.parallel_v3,
 		controlType: 'parallel_v3',
 		visibleWhen: (s: SsvcSettings) => !!s.parallel_v3

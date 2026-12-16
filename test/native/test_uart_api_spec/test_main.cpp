@@ -20,7 +20,11 @@ TEST_CASE("SsvcUartApiSpec - SpeedLimits") {
 TEST_CASE("SsvcUartApiSpec - IsValidSpeed Valid") {
     CHECK(SsvcUartApiSpec::isValidSpeed(30.0f, 180));
     CHECK(SsvcUartApiSpec::isValidSpeed(99.0f, 100));
-    CHECK(SsvcUartApiSpec::isValidSpeed(0.0f, 0));
+    CHECK(SsvcUartApiSpec::isValidSpeed(0.0f, 1));
+    CHECK_FALSE(SsvcUartApiSpec::isValidSpeed(0.0f, 0));
+    // Округление к 0.1 с: 9.95 печатается как 10.0 и равно периоду.
+    // Округление к 0.1 с: 9.96 печатается как 10.0 и равно периоду (для пар open <= period допустимо).
+    CHECK(SsvcUartApiSpec::isValidSpeed(9.96f, 10));
 }
 
 TEST_CASE("SsvcUartApiSpec - IsValidSpeed TimeExceedsPeriod") {
@@ -76,6 +80,122 @@ TEST_CASE("SsvcUartApiSpec - IsValidHeadsTimer") {
     CHECK_FALSE(SsvcUartApiSpec::isValidHeadsTimer(301));
     CHECK_FALSE(SsvcUartApiSpec::isValidHeadsTimer(1530));
     CHECK_FALSE(SsvcUartApiSpec::isValidHeadsTimer(86401));
+}
+
+TEST_CASE("SsvcUartApiSpec - HeartsTimer seconds/minutes") {
+    // SET принимает минуты 0…30, GET_SETTINGS отдаёт секунды 0…1800.
+    CHECK(SsvcUartApiSpec::HEARTS_TIMER_MAX_MINUTES == 30);
+    CHECK(SsvcUartApiSpec::HEARTS_TIMER_STEP_SECONDS == 60);
+    CHECK(SsvcUartApiSpec::HEARTS_TIMER_MAX_SECONDS == 1800);
+
+    CHECK(SsvcUartApiSpec::isValidHeartsTimerSeconds(0));
+    CHECK(SsvcUartApiSpec::isValidHeartsTimerSeconds(600));
+    CHECK(SsvcUartApiSpec::isValidHeartsTimerSeconds(1800));
+    CHECK_FALSE(SsvcUartApiSpec::isValidHeartsTimerSeconds(90));
+    CHECK_FALSE(SsvcUartApiSpec::isValidHeartsTimerSeconds(1830));
+
+    CHECK(SsvcUartApiSpec::heartsTimerMinutes(600) == 10);
+    CHECK(SsvcUartApiSpec::heartsTimerMinutes(1800) == 30);
+}
+
+TEST_CASE("SsvcUartApiSpec - HeadsTimer normalization") {
+    // Профиль может принести некратное 300 значение: builder округляет его
+    // к ближайшему допустимому, чтобы SET не был отвергнут контроллером.
+    CHECK(SsvcUartApiSpec::normalizeHeadsTimer(0) == 0);
+    CHECK(SsvcUartApiSpec::normalizeHeadsTimer(300) == 300);
+    CHECK(SsvcUartApiSpec::normalizeHeadsTimer(301) == 300);
+    CHECK(SsvcUartApiSpec::normalizeHeadsTimer(1530) == 1500);
+    CHECK(SsvcUartApiSpec::normalizeHeadsTimer(86399) == 86400);
+    CHECK(SsvcUartApiSpec::normalizeHeadsTimer(86401) == 86400);
+}
+
+TEST_CASE("SsvcUartApiSpec - TankMmhg integer limits") {
+    // SET tank_mmhg — целое число 0…50 (не float).
+    CHECK(SsvcUartApiSpec::isValidTankMmhgInt(0));
+    CHECK(SsvcUartApiSpec::isValidTankMmhgInt(50));
+    CHECK_FALSE(SsvcUartApiSpec::isValidTankMmhgInt(-1));
+    CHECK_FALSE(SsvcUartApiSpec::isValidTankMmhgInt(51));
+    CHECK(SsvcUartApiSpec::isValidTankMmhg(50.0f));
+    CHECK_FALSE(SsvcUartApiSpec::isValidTankMmhg(50.1f));
+}
+
+TEST_CASE("SsvcUartApiSpec - Release openings and heads period") {
+    // release_speed и heads_final: 0…99.9 и строго меньше периода голов.
+    CHECK(SsvcUartApiSpec::isValidReleaseOpening(0.0f, 10));
+    CHECK(SsvcUartApiSpec::isValidReleaseOpening(9.9f, 10));
+    CHECK_FALSE(SsvcUartApiSpec::isValidReleaseOpening(10.0f, 10));
+    CHECK_FALSE(SsvcUartApiSpec::isValidReleaseOpening(10.1f, 10));
+    CHECK_FALSE(SsvcUartApiSpec::isValidReleaseOpening(-0.1f, 10));
+    CHECK(SsvcUartApiSpec::isValidReleaseOpening(99.9f, 120));
+    CHECK_FALSE(SsvcUartApiSpec::isValidReleaseOpening(99.9f, 50));
+    // 9.95 печатается как 10.0 — равенство периоду недопустимо.
+    CHECK_FALSE(SsvcUartApiSpec::isValidReleaseOpening(9.96f, 10));
+    // Период ещё не известен (<= 0) — проверяется только диапазон 0…99.9.
+    CHECK(SsvcUartApiSpec::isValidReleaseOpening(0.0f, 0));
+    CHECK(SsvcUartApiSpec::isValidReleaseOpening(5.0f, 0));
+    CHECK_FALSE(SsvcUartApiSpec::isValidReleaseOpening(100.0f, 0));
+
+    CHECK(SsvcUartApiSpec::maxReleaseOpening(120) == doctest::Approx(99.9f));
+    CHECK(SsvcUartApiSpec::maxReleaseOpening(50) == doctest::Approx(49.9f));
+    CHECK(SsvcUartApiSpec::maxReleaseOpening(1) == doctest::Approx(0.9f));
+    CHECK(SsvcUartApiSpec::maxReleaseOpening(0) == doctest::Approx(99.9f));
+}
+
+TEST_CASE("SsvcUartApiSpec - Temperatures, valve bandwidth, step params") {
+    CHECK(SsvcUartApiSpec::isValidTemp(0.0f));
+    CHECK(SsvcUartApiSpec::isValidTemp(110.0f));
+    CHECK_FALSE(SsvcUartApiSpec::isValidTemp(110.1f));
+    CHECK_FALSE(SsvcUartApiSpec::isValidTemp(-0.1f));
+
+    CHECK(SsvcUartApiSpec::isValidFormulaStartTemp(84.0f));
+    CHECK(SsvcUartApiSpec::isValidFormulaStartTemp(100.0f));
+    CHECK_FALSE(SsvcUartApiSpec::isValidFormulaStartTemp(83.9f));
+    CHECK_FALSE(SsvcUartApiSpec::isValidFormulaStartTemp(100.1f));
+
+    CHECK(SsvcUartApiSpec::isValidValveBw(0));
+    CHECK(SsvcUartApiSpec::isValidValveBw(20000));
+    CHECK_FALSE(SsvcUartApiSpec::isValidValveBw(-1));
+    CHECK_FALSE(SsvcUartApiSpec::isValidValveBw(20001));
+
+    CHECK(SsvcUartApiSpec::isValidHyst(0.0f));
+    CHECK(SsvcUartApiSpec::isValidHyst(50.0f));
+    CHECK_FALSE(SsvcUartApiSpec::isValidHyst(50.01f));
+
+    CHECK(SsvcUartApiSpec::isValidStepTemp(110.0f));
+    CHECK_FALSE(SsvcUartApiSpec::isValidStepTemp(110.1f));
+    CHECK(SsvcUartApiSpec::isValidStepHysteresis(0.06f));
+    CHECK(SsvcUartApiSpec::isValidStepHysteresis(50.06f));
+    CHECK_FALSE(SsvcUartApiSpec::isValidStepHysteresis(0.05f));
+    CHECK_FALSE(SsvcUartApiSpec::isValidStepHysteresis(50.07f));
+    CHECK(SsvcUartApiSpec::isValidStepTimer(86400));
+    CHECK_FALSE(SsvcUartApiSpec::isValidStepTimer(86401));
+}
+
+TEST_CASE("SsvcUartApiSpec - ParallelV3 points") {
+    CHECK(SsvcUartApiSpec::PARALLEL_V3_RANGES == 4);
+    CHECK(SsvcUartApiSpec::isValidParallelV3Point(0.0f, 0.4f, 10));
+    CHECK(SsvcUartApiSpec::isValidParallelV3Point(99.9f, 99.9f, 999));
+    CHECK_FALSE(SsvcUartApiSpec::isValidParallelV3Point(84.0f, 10.0f, 10));
+    CHECK_FALSE(SsvcUartApiSpec::isValidParallelV3Point(84.0f, 9.96f, 10));
+    CHECK_FALSE(SsvcUartApiSpec::isValidParallelV3Point(100.0f, 0.5f, 10));
+    CHECK_FALSE(SsvcUartApiSpec::isValidParallelV3Point(84.0f, 100.0f, 500));
+    CHECK_FALSE(SsvcUartApiSpec::isValidParallelV3Point(84.0f, 0.5f, 1000));
+    CHECK_FALSE(SsvcUartApiSpec::isValidParallelV3Point(84.0f, 0.5f, 0));
+
+    // Первый диапазон: температура игнорируется, проверяются открытие и период.
+    CHECK(SsvcUartApiSpec::isValidParallelV3FirstPoint(0.4f, 10));
+    CHECK_FALSE(SsvcUartApiSpec::isValidParallelV3FirstPoint(10.0f, 10));
+    CHECK_FALSE(SsvcUartApiSpec::isValidParallelV3FirstPoint(0.5f, 0));
+}
+
+TEST_CASE("SsvcUartApiSpec - Tails branch version") {
+    CHECK(SsvcUartApiSpec::isTailsBranchVersion("2.2"));
+    CHECK(SsvcUartApiSpec::isTailsBranchVersion("2.2.55"));
+    CHECK(SsvcUartApiSpec::isTailsBranchVersion("2.2.0-beta"));
+    CHECK_FALSE(SsvcUartApiSpec::isTailsBranchVersion("2.3.28"));
+    CHECK_FALSE(SsvcUartApiSpec::isTailsBranchVersion("2.20.1"));
+    CHECK_FALSE(SsvcUartApiSpec::isTailsBranchVersion(""));
+    CHECK_FALSE(SsvcUartApiSpec::isTailsBranchVersion("2"));
 }
 
 TEST_CASE("SsvcUartApiSpec - Branch specific SET params") {

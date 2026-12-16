@@ -17,6 +17,8 @@
 
 #include "SsvcSettings.h"
 #include "SettingsSetterHandlers.h"
+#include "SsvcJsonUtils.h"
+#include <algorithm>
 
 
 SsvcSettings *SsvcSettings::_ssvcSettings = nullptr;
@@ -177,7 +179,7 @@ unsigned char SsvcSettings::getDecrement() const { return decrement; }
 int SsvcSettings::getFormula() const { return formula; }
 int SsvcSettings::getPredec() const { return predec; }
 int SsvcSettings::getExtendedHeads() const { return extended_heads; }
-float SsvcSettings::getTank_mmhg() const { return tank_mmhg; }
+int SsvcSettings::getTank_mmhg() const { return tank_mmhg; }
 unsigned int SsvcSettings::getHeadsTimer() const { return heads_timer; }
 unsigned int SsvcSettings::getLateHeadsTimer() const { return late_heads_timer; }
 unsigned int SsvcSettings::getHeartsTimer() const { return hearts_timer; }
@@ -232,11 +234,8 @@ bool SsvcSettings::isLateHeadsBranchSetParam(const std::string& key) {
 bool SsvcSettings::setSsvcVersion(std::string _ssvcVersion) {
   const std::lock_guard<std::mutex> lock(*_snapshotMutex);
   this->ssvcVersion = std::move(_ssvcVersion);
-  if (this->ssvcVersion.rfind("2.2", 0) == 0) {
-    supportTails = true;
-  } else {
-    supportTails = false;
-  }
+  // Ветка с хвостами — только 2.2.*; 2.3.* и прочие идут без хвостов.
+  supportTails = SsvcUartApiSpec::isTailsBranchVersion(this->ssvcVersion);
   return true;
 }
 
@@ -444,12 +443,12 @@ SsvcSettings::Builder &SsvcSettings::Builder::formulaEnable(const int val) {
 //- Пример:
 //"tank_mmhg=50"
 SsvcSettings::Builder &
-SsvcSettings::Builder::setTank_mmhg(float _tank_mmhg) {
-  const float prevTank_mmhg = settings.tank_mmhg;
-  settings.tank_mmhg = std::min(std::max(_tank_mmhg, static_cast<float>(0)), static_cast<float>(50));
+SsvcSettings::Builder::setTank_mmhg(int _tank_mmhg) {
+  const int prevTank_mmhg = settings.tank_mmhg;
+  settings.tank_mmhg = std::min(std::max(_tank_mmhg, 0), 50);
   if (settings.tank_mmhg != prevTank_mmhg) {
     char buffer[50];
-    std::snprintf(buffer, sizeof(buffer), "tank_mmhg=%f", settings.tank_mmhg);
+    std::snprintf(buffer, sizeof(buffer), "tank_mmhg=%d", settings.tank_mmhg);
     ESP_LOGD("SsvcSettings", "tank_mmhg: %s", buffer);
     if (_isBatchMode) {
       
@@ -477,7 +476,9 @@ SsvcSettings::Builder::setTank_mmhg(float _tank_mmhg) {
 SsvcSettings::Builder &SsvcSettings::Builder::setHeadsTimer(const unsigned int _headsTimer) {
   const unsigned int prevHeadsTimer = settings.heads_timer;
   ESP_LOGD("SsvcSettings", "_headsTimer: %d", _headsTimer);
-  const unsigned int headsTimer = std::min(std::max(_headsTimer, static_cast<unsigned int>(0)), static_cast<unsigned int>(86400));
+  // Некратное 300 значение (например, из старого профиля) округляем к
+  // ближайшему допустимому: иначе SSVC отверг бы SET целиком.
+  const unsigned int headsTimer = SsvcUartApiSpec::normalizeHeadsTimer(_headsTimer);
   ESP_LOGD("SsvcSettings", "headsTimer min|max: %d", _headsTimer);
   settings.heads_timer = headsTimer;
   if (settings.heads_timer != prevHeadsTimer) {
@@ -509,7 +510,8 @@ SsvcSettings::Builder &SsvcSettings::Builder::setHeadsTimer(const unsigned int _
 //"late_heads_timer=36000"
 SsvcSettings::Builder &SsvcSettings::Builder::setLateHeadsTimer(const unsigned int _liteHeadsTimer) {
   const unsigned int prevLateHeadsTimer = settings.late_heads_timer;
-  const unsigned int liteHeadsTimer = std::min(std::max(_liteHeadsTimer, static_cast<unsigned int>(0)), static_cast<unsigned int>(86400));
+  const unsigned int liteHeadsTimer =
+      SsvcUartApiSpec::normalizeHeadsTimer(_liteHeadsTimer);
   settings.late_heads_timer = liteHeadsTimer;
   if (settings.late_heads_timer != prevLateHeadsTimer) {
     char buffer[50];
@@ -529,20 +531,31 @@ SsvcSettings::Builder &SsvcSettings::Builder::setLateHeadsTimer(const unsigned i
 }
 
 // Hearts_timer
-//- Описание: Таймер фиксации температуры отбора тела, мин
+//- Описание: Таймер фиксации температуры отбора тела.
+//- В GET_SETTINGS и REST — секунды (0…1800); в SET — целые минуты (0…30).
 //- Синтаксис:
 //"hearts_timer=<время>"
-//- "<время>" — целое число (например, 10).
+//- "<время>" — целое число минут (например, 10).
 //- Ограничения:
 //- Значение должно быть положительным не более 30.
 //- Пример:
 //"hearts_timer=30"
-SsvcSettings::Builder &SsvcSettings::Builder::setHeartsTimer(const unsigned char _heartsTimer) {
-  const unsigned char prevHeartsTimer = settings.hearts_timer;
-  settings.hearts_timer = std::min(std::max(_heartsTimer, static_cast<unsigned char>(0)), static_cast<unsigned char>(30));
+SsvcSettings::Builder &SsvcSettings::Builder::setHeartsTimer(
+    const unsigned int _heartsTimerSeconds) {
+  const unsigned int prevHeartsTimer = settings.hearts_timer;
+  // Каноническое значение — секунды. В SET уходит целыми минутами, поэтому
+  // некратное 60 значение округляем к ближайшей минуте и храним результат:
+  // интерфейс после сохранения увидит ровно то, что ушло на контроллер.
+  const unsigned int safeSeconds =
+      std::min(_heartsTimerSeconds, SsvcUartApiSpec::HEARTS_TIMER_MAX_SECONDS);
+  const unsigned int minutes = std::min(
+      (safeSeconds + SsvcUartApiSpec::HEARTS_TIMER_STEP_SECONDS / 2) /
+          SsvcUartApiSpec::HEARTS_TIMER_STEP_SECONDS,
+      SsvcUartApiSpec::HEARTS_TIMER_MAX_MINUTES);
+  settings.hearts_timer = minutes * SsvcUartApiSpec::HEARTS_TIMER_STEP_SECONDS;
   if (settings.hearts_timer != prevHeartsTimer) {
     char buffer[50];
-    std::snprintf(buffer, sizeof(buffer), "hearts_timer=%d", settings.hearts_timer);
+    std::snprintf(buffer, sizeof(buffer), "hearts_timer=%u", minutes);
     ESP_LOGD("SsvcSettings", "hearts_timer: %s", buffer);
     if (_isBatchMode) {
       
@@ -691,7 +704,9 @@ SsvcSettings::Builder &SsvcSettings::Builder::setValveBw(const int v1, const int
 
 SsvcSettings::Builder &SsvcSettings::Builder::setReleaseSpeed(const float _release_speed) {
   const float prevReleaseSpeed = settings.release_speed;
-  settings.release_speed = std::min(std::max(_release_speed, 0.0f), 99.9f);
+  // API: release_speed ≤ 99.9 и строго меньше периода этапа голов.
+  const float maxSpeed = SsvcUartApiSpec::maxReleaseOpening(headsPeriod());
+  settings.release_speed = std::min(std::max(_release_speed, 0.0f), maxSpeed);
   if (settings.release_speed != prevReleaseSpeed) {
     char buffer[50];
     std::snprintf(buffer, sizeof(buffer), "release_speed=%0.1f", settings.release_speed);
@@ -727,7 +742,9 @@ SsvcSettings::Builder &SsvcSettings::Builder::setReleaseTimer(const int _release
 
 SsvcSettings::Builder &SsvcSettings::Builder::setHeadsFinal(const float _heartsFinishTemp) {
   const float prevHeadsFinal = settings.heads_final;
-  settings.heads_final = std::min(std::max(_heartsFinishTemp, 0.0f), 99.9f);
+  // API: heads_final ≤ 99.9 и строго меньше периода этапа голов.
+  const float maxFinal = SsvcUartApiSpec::maxReleaseOpening(headsPeriod());
+  settings.heads_final = std::min(std::max(_heartsFinishTemp, 0.0f), maxFinal);
   if (settings.heads_final != prevHeadsFinal) {
     char buffer[50];
     std::snprintf(buffer, sizeof(buffer), "heads_final=%0.1f", settings.heads_final);
@@ -824,12 +841,42 @@ SsvcSettings::Builder & SsvcSettings::Builder::setParallelV1(float timeTurnOn, i
 }
 
 SsvcSettings::Builder& SsvcSettings::Builder::setParallelV3(const std::vector<std::tuple<float, float, int>>& values) {
-  std::vector<std::tuple<float, float, int>> new_parallel_v3;
-  new_parallel_v3.reserve(4);
+  // Контракт SSVC 2.2.*: SET parallel_v3 задаёт ровно 4 диапазона.
+  if (values.size() != SsvcUartApiSpec::PARALLEL_V3_RANGES) {
+    ESP_LOGE("SsvcSettings",
+             "parallel_v3: ожидается %d диапазона(ов), получено %u",
+             SsvcUartApiSpec::PARALLEL_V3_RANGES,
+             static_cast<unsigned>(values.size()));
+    return *this;
+  }
 
+  std::vector<std::tuple<float, float, int>> new_parallel_v3;
+  new_parallel_v3.reserve(SsvcUartApiSpec::PARALLEL_V3_RANGES);
   for (const auto& val : values) {
-    // Валидация значений перед добавлением
     new_parallel_v3.emplace_back(std::get<0>(val), std::get<1>(val), std::get<2>(val));
+  }
+
+  // Контракт parallel_v3: первый диапазон всегда начинается с 0 °C (его
+  // температура игнорируется), остальные — по возрастанию температуры,
+  // лимиты колонок и строгое открытие < период.
+  std::get<0>(new_parallel_v3[0]) = 0.0f;
+  std::sort(new_parallel_v3.begin() + 1, new_parallel_v3.end(),
+            [](const std::tuple<float, float, int>& a,
+               const std::tuple<float, float, int>& b) {
+              return std::get<0>(a) < std::get<0>(b);
+            });
+  for (auto& item : new_parallel_v3) {
+    // Приводим к округлённому к 0.1 виду, который реально уходит в SET.
+    std::get<0>(item) = SsvcUartApiSpec::roundToTenth(
+        std::min(std::max(std::get<0>(item), 0.0f), SsvcUartApiSpec::SPEED_TIME_MAX));
+    std::get<1>(item) = SsvcUartApiSpec::roundToTenth(
+        std::min(std::max(std::get<1>(item), 0.0f), SsvcUartApiSpec::SPEED_TIME_MAX));
+    std::get<2>(item) = std::min(std::max(std::get<2>(item), 1),
+                                 SsvcUartApiSpec::SPEED_PERIOD_MAX);
+    if (std::get<1>(item) >= static_cast<float>(std::get<2>(item))) {
+      std::get<1>(item) = std::max(0.0f,
+          static_cast<float>(std::get<2>(item)) - 0.1f);
+    }
   }
 
   if (settings.parallel_v3 != new_parallel_v3) {
@@ -862,8 +909,9 @@ SsvcSettings::Builder& SsvcSettings::Builder::setParallelV3(const std::vector<st
 }
 
 SsvcSettings::Builder& SsvcSettings::Builder::setStepTemp(const float stepTemp){
+  const float safeTemp = std::min(std::max(stepTemp, 0.0f), SsvcUartApiSpec::STEP_TEMP_MAX);
   char buffer[50];
-  std::snprintf(buffer, sizeof(buffer), "s_temp=%0.1f", stepTemp);
+  std::snprintf(buffer, sizeof(buffer), "s_temp=%0.1f", safeTemp);
   ESP_LOGD("SsvcSettings", "s_temp: %s", buffer);
   if (_isBatchMode) {
       _pendingCommands.emplace_back(buffer);
@@ -876,8 +924,10 @@ SsvcSettings::Builder& SsvcSettings::Builder::setStepTemp(const float stepTemp){
 }
 
 SsvcSettings::Builder& SsvcSettings::Builder::setStepHysteresis(const float stepHysteresis) {
+  const float safeHyst = std::min(std::max(stepHysteresis, SsvcUartApiSpec::STEP_HYST_MIN),
+                                  SsvcUartApiSpec::STEP_HYST_MAX);
   char buffer[50];
-  std::snprintf(buffer, sizeof(buffer), "s_hyst=%.2f", stepHysteresis);
+  std::snprintf(buffer, sizeof(buffer), "s_hyst=%.2f", safeHyst);
   ESP_LOGD("SsvcSettings", "s_hyst: %s", buffer);
   if (_isBatchMode) {
       _pendingCommands.emplace_back(buffer);
@@ -890,8 +940,11 @@ SsvcSettings::Builder& SsvcSettings::Builder::setStepHysteresis(const float step
 }
 
 SsvcSettings::Builder &SsvcSettings::Builder::setStepSpeed(const float timeTurnOn, const int period) {
+  float safeTime = timeTurnOn;
+  int safePeriod = period;
+  SsvcUartApiSpec::clampSpeed(safeTime, safePeriod);
   char buffer[50];
-  std::snprintf(buffer, sizeof(buffer), "s_speed=[%.1f,%d]", timeTurnOn, period);
+  std::snprintf(buffer, sizeof(buffer), "s_speed=[%.1f,%d]", safeTime, safePeriod);
   if (_isBatchMode) {
       _pendingCommands.emplace_back(buffer);
       ESP_LOGD("SsvcSettings", "Batch queued: %s", buffer);
@@ -903,8 +956,10 @@ SsvcSettings::Builder &SsvcSettings::Builder::setStepSpeed(const float timeTurnO
 }
 
 SsvcSettings::Builder &SsvcSettings::Builder::setStepDecrement(const unsigned char _decrement) {
+  const int safeDecrement = std::min(std::max(static_cast<int>(_decrement), 0),
+                                     SsvcUartApiSpec::DECREMENT_MAX);
   char buffer[50];
-  std::snprintf(buffer, sizeof(buffer), "s_decrement=%d", _decrement);
+  std::snprintf(buffer, sizeof(buffer), "s_decrement=%d", safeDecrement);
   ESP_LOGD("SsvcSettings", "s_decrement: %s", buffer);
   if (_isBatchMode) {
       _pendingCommands.emplace_back(buffer);
@@ -917,8 +972,9 @@ SsvcSettings::Builder &SsvcSettings::Builder::setStepDecrement(const unsigned ch
 }
 
 SsvcSettings::Builder &SsvcSettings::Builder::setStepTimer(const unsigned int _timer) {
+  const unsigned int safeTimer = std::min(_timer, SsvcUartApiSpec::STEP_TIMER_MAX);
   char buffer[50];
-  std::snprintf(buffer, sizeof(buffer), "s_timer=%d", _timer);
+  std::snprintf(buffer, sizeof(buffer), "s_timer=%u", safeTimer);
   ESP_LOGI("SsvcSettings", "s_timer: %s", buffer);
   if (_isBatchMode) {
       _pendingCommands.emplace_back(buffer);
@@ -950,8 +1006,13 @@ void SsvcSettings::Builder::validateAndSetValues(float &timeTurnOn, int &period,
     ESP_LOGE("Settings", "Invalid pointers!");
     return;
   }
-  timeTurnOn = std::min(std::max(timeTurnOn, 0.0f), 99.9f);
-  period = std::min(std::max(period, 0), 999);
+  timeTurnOn = SsvcUartApiSpec::roundToTenth(
+      std::min(std::max(timeTurnOn, 0.0f), 99.9f));
+  period = std::min(std::max(period, SsvcUartApiSpec::SPEED_PERIOD_MIN),
+                    SsvcUartApiSpec::SPEED_PERIOD_MAX);
+  if (timeTurnOn > static_cast<float>(period)) {
+    timeTurnOn = static_cast<float>(period);
+  }
   *targetTimeTurnOn = timeTurnOn;
   *targetPeriod = period;
 }
@@ -961,6 +1022,7 @@ bool SsvcSettings::Builder::applySettings() {
 
   if (_pendingCommands.empty()) {
     _isBatchMode = false;
+    _batchBackup.reset();
     return true;
   }
 
@@ -1017,6 +1079,7 @@ bool SsvcSettings::Builder::applySettings() {
 
   _pendingCommands.clear();
   _isBatchMode = false; // Возвращаемся в обычный режим
+  _batchBackup.reset();
   return _failedCommands.empty();
 }
 
@@ -1043,25 +1106,29 @@ void SsvcSettings::updateStateFromJson(const JsonObject& src) {
 
     if (settings["heads"].is<JsonArray>()) {
       std::get<0>(heads) = settings["heads"][0].as<float>();
-      std::get<1>(heads) = settings["heads"][1].as<int>();
+      int period = 0;
+      if (jsonToInt(settings["heads"][1], period)) std::get<1>(heads) = period;
       ESP_LOGV("SsvcSettings", "Обновлены heads: %f, %d", std::get<0>(heads), std::get<1>(heads));
     }
 
     if (settings["hearts"].is<JsonArray>()) {
       std::get<0>(hearts) = settings["hearts"][0].as<float>();
-      std::get<1>(hearts) = settings["hearts"][1].as<int>();
+      int period = 0;
+      if (jsonToInt(settings["hearts"][1], period)) std::get<1>(hearts) = period;
       ESP_LOGV("SsvcSettings", "Обновлены hearts: %f, %d", std::get<0>(hearts), std::get<1>(hearts));
     }
 
     if (settings["late_heads"].is<JsonArray>()) {
       std::get<0>(late_heads) = settings["late_heads"][0].as<float>();
-      std::get<1>(late_heads) = settings["late_heads"][1].as<int>();
+      int period = 0;
+      if (jsonToInt(settings["late_heads"][1], period)) std::get<1>(late_heads) = period;
       ESP_LOGV("SsvcSettings", "Обновлены late_heads: %f, %d", std::get<0>(late_heads), std::get<1>(late_heads));
     }
 
     if (settings["tails"].is<JsonArray>()) {
       std::get<0>(tails) = settings["tails"][0].as<float>();
-      std::get<1>(tails) = settings["tails"][1].as<int>();
+      int period = 0;
+      if (jsonToInt(settings["tails"][1], period)) std::get<1>(tails) = period;
       ESP_LOGD("SsvcSettings", "Обновлены tails: %f, %d", std::get<0>(tails), std::get<1>(tails));
     }
 
@@ -1070,10 +1137,15 @@ void SsvcSettings::updateStateFromJson(const JsonObject& src) {
       ESP_LOGV("SsvcSettings", "Обновлены tails: %d", tails_temp);
     }
 
-    if (settings["valve_bw"].is<JsonArray>()) {
-      valve_bw[0] = settings["valve_bw"][0].as<int>();
-      valve_bw[1] = settings["valve_bw"][1].as<int>();
-      valve_bw[2] = settings["valve_bw"][2].as<int>();
+    if (settings["valve_bw"].is<JsonArray>() && settings["valve_bw"].size() >= 3) {
+      int v1 = 0, v2 = 0, v3 = 0;
+      if (jsonToInt(settings["valve_bw"][0], v1) &&
+          jsonToInt(settings["valve_bw"][1], v2) &&
+          jsonToInt(settings["valve_bw"][2], v3)) {
+        valve_bw[0] = v1;
+        valve_bw[1] = v2;
+        valve_bw[2] = v3;
+      }
       ESP_LOGV("SsvcSettings", "Обновлены valve_bw: %d, %d, %d", valve_bw[0], valve_bw[1], valve_bw[2]);
     }
 
@@ -1083,39 +1155,64 @@ void SsvcSettings::updateStateFromJson(const JsonObject& src) {
     ESP_LOGV("SsvcSettings", "Обновлен hyst: %f", hyst);
 
     if (!settings["decrement"].isNull()) {
-      decrement = settings["decrement"].as<int>();
+      int val = 0;
+      if (jsonToInt(settings["decrement"], val)) {
+        decrement = static_cast<unsigned char>(val);
+      }
     }
     ESP_LOGV("SsvcSettings", "Обновлен decrement: %d", decrement);
 
     if (!settings["formula"].isNull()) {
-      formula = settings["formula"].is<bool>()
-          ? (settings["formula"].as<bool>() ? 1 : 0)
-          : settings["formula"].as<int>();
+      if (settings["formula"].is<bool>()) {
+        formula = settings["formula"].as<bool>() ? 1 : 0;
+      } else {
+        int val = 0;
+        if (jsonToInt(settings["formula"], val)) formula = val;
+      }
     }
     ESP_LOGV("SsvcSettings", "Обновлен formula: %d", formula);
 
     if (!settings["tank_mmhg"].isNull()) {
-      tank_mmhg = settings["tank_mmhg"].as<int>();
+      int val = 0;
+      if (jsonToInt(settings["tank_mmhg"], val)) tank_mmhg = val;
     }
     ESP_LOGV("SsvcSettings", "Обновлен tank_mmhg: %d", tank_mmhg);
-
     if (!settings["heads_timer"].isNull()) {
-      heads_timer = settings["heads_timer"].as<int>();
+      int val = 0;
+      if (jsonToInt(settings["heads_timer"], val) && val >= 0) {
+        heads_timer = static_cast<unsigned int>(val);
+      }
     }
     ESP_LOGV("SsvcSettings", "Обновлен heads_timer: %d", heads_timer);
 
     if (!settings["late_heads_timer"].isNull()) {
-      late_heads_timer = settings["late_heads_timer"].as<unsigned int>();
+      int val = 0;
+      if (jsonToInt(settings["late_heads_timer"], val) && val >= 0) {
+        late_heads_timer = static_cast<unsigned int>(val);
+      }
     }
     ESP_LOGV("SsvcSettings", "Обновлен late_heads_timer: %d", late_heads_timer);
 
     if (!settings["hearts_timer"].isNull()) {
-      hearts_timer = settings["hearts_timer"].as<int>();
+      // GET_SETTINGS отдаёт секунды (кратные 60). Значения 1…30 — старый
+      // формат профиля в минутах: переводим в канонические секунды.
+      int raw = 0;
+      if (jsonToInt(settings["hearts_timer"], raw) && raw >= 0) {
+        if (raw > 0 && raw <= static_cast<int>(SsvcUartApiSpec::HEARTS_TIMER_MAX_MINUTES)) {
+          hearts_timer = static_cast<unsigned int>(raw) *
+                         SsvcUartApiSpec::HEARTS_TIMER_STEP_SECONDS;
+        } else {
+          hearts_timer = static_cast<unsigned int>(raw);
+        }
+      }
     }
-    ESP_LOGV("SsvcSettings", "Обновлен hearts_timer: %d", hearts_timer);
+    ESP_LOGV("SsvcSettings", "Обновлен hearts_timer: %u", hearts_timer);
 
     if (!settings["start_delay"].isNull()) {
-      start_delay = settings["start_delay"].as<int>();
+      int val = 0;
+      if (jsonToInt(settings["start_delay"], val) && val >= 0) {
+        start_delay = static_cast<unsigned int>(val);
+      }
     }
     ESP_LOGV("SsvcSettings", "Обновлен start_delay: %d", start_delay);
 
@@ -1161,27 +1258,32 @@ void SsvcSettings::updateStateFromJson(const JsonObject& src) {
 
     if (settings["parallel"].is<JsonArray>()) {
       std::get<0>(parallel) = settings["parallel"][0].as<float>();
-      std::get<1>(parallel) = settings["parallel"][1].as<int>();
+      int period = 0;
+      if (jsonToInt(settings["parallel"][1], period)) std::get<1>(parallel) = period;
       ESP_LOGV("SsvcSettings", "Обновлены parallel: %f, %d", std::get<0>(parallel), std::get<1>(parallel));
     }
 
     if (settings["parallel_v1"].is<JsonArray>()) {
       std::get<0>(parallel_v1) = settings["parallel_v1"][0].as<float>();
-      std::get<1>(parallel_v1) = settings["parallel_v1"][1].as<int>();
+      int period = 0;
+      if (jsonToInt(settings["parallel_v1"][1], period)) std::get<1>(parallel_v1) = period;
       ESP_LOGV("SsvcSettings", "Обновлены parallel_v1: %f, %d", std::get<0>(parallel_v1), std::get<1>(parallel_v1));
     }
 
     if (settings["parallel_v3"].is<JsonArray>()) {
       const JsonArray parallel_v3_array = settings["parallel_v3"];
       parallel_v3.clear();
-      parallel_v3.reserve(4);
-      for (int i = 0; i < 4 && i < parallel_v3_array.size(); i++) {
+      parallel_v3.reserve(SsvcUartApiSpec::PARALLEL_V3_RANGES);
+      for (int i = 0; i < SsvcUartApiSpec::PARALLEL_V3_RANGES && i < parallel_v3_array.size(); i++) {
         if (parallel_v3_array[i].is<JsonArray>()) {
           JsonArray inner_array = parallel_v3_array[i];
           std::tuple<float, float, int> inner_tuple;
           if (inner_array.size() > 0) std::get<0>(inner_tuple) = inner_array[0].as<float>();
           if (inner_array.size() > 1) std::get<1>(inner_tuple) = inner_array[1].as<float>();
-          if (inner_array.size() > 2) std::get<2>(inner_tuple) = inner_array[2].as<int>();
+          int period = 0;
+          if (inner_array.size() > 2 && jsonToInt(inner_array[2], period)) {
+            std::get<2>(inner_tuple) = period;
+          }
           parallel_v3.push_back(inner_tuple);
           ESP_LOGV("SsvcSettings", "parallel_v3[%d]: %f, %f, %d", i, std::get<0>(inner_tuple), std::get<1>(inner_tuple), std::get<2>(inner_tuple));
         }
@@ -1247,6 +1349,12 @@ void SsvcSettings::updateStateFromJson(const JsonObject& src) {
     if (settings["release_timer"].is<int>()) {
       release_timer = settings["release_timer"].as<int>();
       ESP_LOGV("SsvcSettings", "Обновлен release_timer: %d", release_timer);
+    } else if (!settings["release_timer"].isNull()) {
+      int val = 0;
+      if (jsonToInt(settings["release_timer"], val)) {
+        release_timer = val;
+        ESP_LOGV("SsvcSettings", "Обновлен release_timer: %d", release_timer);
+      }
     }
 
     if (settings["release_speed"].is<float>()) {
@@ -1261,11 +1369,23 @@ void SsvcSettings::updateStateFromJson(const JsonObject& src) {
     if (settings["predec"].is<int>()) {
       predec = settings["predec"].as<int>();
       ESP_LOGV("SsvcSettings", "Обновлен predec: %d", predec);
+    } else if (!settings["predec"].isNull()) {
+      int val = 0;
+      if (jsonToInt(settings["predec"], val)) {
+        predec = val;
+        ESP_LOGV("SsvcSettings", "Обновлен predec: %d", predec);
+      }
     }
 
     if (settings["extended_heads"].is<int>()) {
       extended_heads = settings["extended_heads"].as<int>();
       ESP_LOGV("SsvcSettings", "Обновлен extended_heads: %d", extended_heads);
+    } else if (!settings["extended_heads"].isNull()) {
+      int val = 0;
+      if (jsonToInt(settings["extended_heads"], val)) {
+        extended_heads = val;
+        ESP_LOGV("SsvcSettings", "Обновлен extended_heads: %d", extended_heads);
+      }
     }
 }
 
@@ -1294,13 +1414,14 @@ void SsvcSettings::applySettingsToController(const JsonVariant json) const {
     float hystSnapshot = 0.0f;
     unsigned char decrementSnapshot = 0;
     int formulaSnapshot = 0;
-    float tankMmhgSnapshot = 0.0f;
+    int tankMmhgSnapshot = 0;
     unsigned int headsTimerSnapshot = 0;
-    unsigned char heartsTimerSnapshot = 0;
+    unsigned int heartsTimerSnapshot = 0;
     unsigned int startDelaySnapshot = 0;
     float heartsFinishTempSnapshot = 0.0f;
     float formulaStartTempSnapshot = 0.0f;
     float releaseSpeedSnapshot = 0.0f;
+    float tailsTempSnapshot = 0.0f;
     int releaseTimerSnapshot = 0;
     unsigned int lateHeadsTimerSnapshot = 0;
     int predecSnapshot = 0;
@@ -1327,6 +1448,7 @@ void SsvcSettings::applySettingsToController(const JsonVariant json) const {
         heartsFinishTempSnapshot = hearts_finish_temp;
         formulaStartTempSnapshot = formula_start_temp;
         releaseSpeedSnapshot = release_speed;
+        tailsTempSnapshot = tails_temp;
         releaseTimerSnapshot = release_timer;
         lateHeadsTimerSnapshot = late_heads_timer;
         predecSnapshot = predec;
@@ -1337,172 +1459,303 @@ void SsvcSettings::applySettingsToController(const JsonVariant json) const {
     Builder builder;
     builder.beginBatch();
 
+    // Пара [открытие, период]: период в JSON должен быть целым (в том числе
+    // записанным как 10.0), дробный отвергается.
+    auto readPair = [](const JsonArray& arr, float& speed, int& period) -> bool {
+      if (arr.size() != 2 || !arr[0].is<float>()) {
+        return false;
+      }
+      speed = arr[0].as<float>();
+      return jsonToInt(arr[1], period);
+    };
+
     if (settings["heads"].is<JsonArray>()) {
-        const auto speed = settings["heads"][0].as<float>();
-        const int period = settings["heads"][1].as<int>();
-        if (speed != std::get<0>(headsSnapshot) || period != std::get<1>(headsSnapshot)) {
+        float speed = 0.0f;
+        int period = 0;
+        if (readPair(settings["heads"].as<JsonArray>(), speed, period) &&
+            SsvcUartApiSpec::isValidSpeed(speed, period) &&
+            (speed != std::get<0>(headsSnapshot) || period != std::get<1>(headsSnapshot))) {
             builder.setHeads(speed, period);
         }
     }
 
     if (settings["hearts"].is<JsonArray>()) {
-        const auto speed = settings["hearts"][0].as<float>();
-        const int period = settings["hearts"][1].as<int>();
-        if (speed != std::get<0>(heartsSnapshot) || period != std::get<1>(heartsSnapshot)) {
+        float speed = 0.0f;
+        int period = 0;
+        if (readPair(settings["hearts"].as<JsonArray>(), speed, period) &&
+            SsvcUartApiSpec::isValidSpeed(speed, period) &&
+            (speed != std::get<0>(heartsSnapshot) || period != std::get<1>(heartsSnapshot))) {
             builder.setHearts(speed, period);
         }
     }
 
     if (supportTailsSnapshot) {
+      // 2.2.*: хвосты и их температура.
       if (settings["tails"].is<JsonArray>()) {
-        const auto speed = settings["tails"][0].as<float>();
-        const int period = settings["tails"][1].as<int>();
-        if (speed != std::get<0>(tailsSnapshot) || period != std::get<1>(tailsSnapshot)) {
+        float speed = 0.0f;
+        int period = 0;
+        if (readPair(settings["tails"].as<JsonArray>(), speed, period) &&
+            SsvcUartApiSpec::isValidSpeed(speed, period) &&
+            (speed != std::get<0>(tailsSnapshot) || period != std::get<1>(tailsSnapshot))) {
           builder.setTails(speed, period);
         }
       }
-
-      if (settings["release_speed"].is<float>()) {
-        const auto val = settings["release_speed"].as<float>();
-        if (val != releaseSpeedSnapshot) builder.setReleaseSpeed(val);
+      if (settings["tails_temp"].is<float>()) {
+        const auto val = settings["tails_temp"].as<float>();
+        if (val != tailsTempSnapshot && SsvcUartApiSpec::isValidTemp(val)) {
+          builder.setTailsTemp(val);
+        }
+      }
+      if (settings["parallel_v1"].is<JsonArray>()) {
+        float speed = 0.0f;
+        int period = 0;
+        if (readPair(settings["parallel_v1"].as<JsonArray>(), speed, period) &&
+            SsvcUartApiSpec::isValidSpeed(speed, period) &&
+            (speed != std::get<0>(parallelV1Snapshot) || period != std::get<1>(parallelV1Snapshot))) {
+          builder.setParallelV1(speed, period);
+        }
+      }
+    } else {
+      // 2.3.*: подголовники и «Сброс и снижение» (release_timer,
+      // release_speed, heads_final). Раньше release-поля отправлялись в ветке
+      // 2.2.*, и на 2.3.* профиль их не применял, а очередь 2.2.* их отбрасывала.
+      if (settings["late_heads"].is<JsonArray>()) {
+        float speed = 0.0f;
+        int period = 0;
+        if (readPair(settings["late_heads"].as<JsonArray>(), speed, period) &&
+            SsvcUartApiSpec::isValidSpeed(speed, period) &&
+            (speed != std::get<0>(lateHeadsSnapshot) || period != std::get<1>(lateHeadsSnapshot))) {
+          builder.setLateHeads(speed, period);
+        }
       }
 
-      if (settings["release_timer"].is<int>()) {
-        const int val = settings["release_timer"].as<int>();
-        if (val != releaseTimerSnapshot) builder.setReleaseTimer(val);
+      // release_speed/heads_final должны быть строго меньше периода голов:
+      // невалидное значение не отправляем (иначе SSVC отверг бы SET).
+      if (settings["release_speed"].is<float>()) {
+        const auto val = settings["release_speed"].as<float>();
+        if (val != releaseSpeedSnapshot &&
+            SsvcUartApiSpec::isValidReleaseOpening(val, builder.headsPeriod())) {
+          builder.setReleaseSpeed(val);
+        }
+      }
+
+      if (settings["release_timer"].is<int>() || settings["release_timer"].is<float>()) {
+        int val = 0;
+        if (jsonToInt(settings["release_timer"], val) &&
+            val != releaseTimerSnapshot &&
+            SsvcUartApiSpec::isValidTimerValue(val, SsvcUartApiSpec::RELEASE_TIMER_MAX)) {
+          builder.setReleaseTimer(val);
+        }
       }
 
       if (settings["heads_final"].is<float>()) {
         const auto val = settings["heads_final"].as<float>();
-        if (val != headsFinalSnapshot) builder.setHeadsFinal(val);
+        if (val != headsFinalSnapshot &&
+            SsvcUartApiSpec::isValidReleaseOpening(val, builder.headsPeriod())) {
+          builder.setHeadsFinal(val);
+        }
       }
-    } else {
-      if (settings["late_heads"].is<JsonArray>()) {
-        const auto speed = settings["late_heads"][0].as<float>();
-        const int period = settings["late_heads"][1].as<int>();
-        if (speed != std::get<0>(lateHeadsSnapshot) || period != std::get<1>(lateHeadsSnapshot)) {
-          builder.setLateHeads(speed, period);
+      if (settings["late_heads_timer"].is<int>() || settings["late_heads_timer"].is<float>()) {
+        int val = 0;
+        if (jsonToInt(settings["late_heads_timer"], val) && val >= 0 &&
+            static_cast<unsigned int>(val) != lateHeadsTimerSnapshot) {
+          builder.setLateHeadsTimer(static_cast<unsigned int>(val));
+        }
+      }
+      if (settings["extended_heads"].is<int>() || settings["extended_heads"].is<float>()) {
+        int val = 0;
+        if (jsonToInt(settings["extended_heads"], val) &&
+            val != extendedHeadsSnapshot && SsvcUartApiSpec::isValidExtendedHeads(val)) {
+          builder.setExtendedHeads(val);
+        }
+      }
+      if (settings["parallel"].is<JsonArray>()) {
+        float speed = 0.0f;
+        int period = 0;
+        if (readPair(settings["parallel"].as<JsonArray>(), speed, period) &&
+            SsvcUartApiSpec::isValidSpeed(speed, period) &&
+            (speed != std::get<0>(parallelSnapshot) || period != std::get<1>(parallelSnapshot))) {
+          builder.setParallel(speed, period);
         }
       }
     }
 
-  if (settings["heads_timer"].is<unsigned int>()) {
-    const auto val = settings["heads_timer"].as<unsigned int>();
-    if (val != headsTimerSnapshot) builder.setHeadsTimer(val);
-  }
-
-    if (settings["late_heads_timer"].is<unsigned int>()) {
-      const auto val = settings["late_heads_timer"].as<unsigned int>();
-      if (val != lateHeadsTimerSnapshot) builder.setLateHeadsTimer(val);
+    if (settings["heads_timer"].is<int>() || settings["heads_timer"].is<float>()) {
+      int val = 0;
+      if (jsonToInt(settings["heads_timer"], val) && val >= 0 &&
+          static_cast<unsigned int>(val) != headsTimerSnapshot) {
+        builder.setHeadsTimer(static_cast<unsigned int>(val));
+      }
     }
 
-    if (settings["hearts_timer"].is<int>()) {
-      const int val = settings["hearts_timer"].as<int>();
-      if (val != static_cast<int>(heartsTimerSnapshot)) builder.setHeartsTimer(val);
+    if (settings["hearts_timer"].is<int>() || settings["hearts_timer"].is<float>()) {
+      int val = 0;
+      if (jsonToInt(settings["hearts_timer"], val) && val >= 0) {
+        // Старые профили хранили hearts_timer в минутах (0…30): переводим в
+        // канонические секунды. Значения 60…1800 уже секунды.
+        const unsigned int seconds =
+            (val > 0 && val <= static_cast<int>(SsvcUartApiSpec::HEARTS_TIMER_MAX_MINUTES))
+                ? static_cast<unsigned int>(val) *
+                      SsvcUartApiSpec::HEARTS_TIMER_STEP_SECONDS
+                : static_cast<unsigned int>(val);
+        if (SsvcUartApiSpec::isValidHeartsTimerSeconds(seconds) &&
+            seconds != heartsTimerSnapshot) {
+          builder.setHeartsTimer(seconds);
+        }
+      }
     }
 
-    if (settings["start_delay"].is<int>()) {
-      const int val = settings["start_delay"].as<int>();
-      if (val != static_cast<int>(startDelaySnapshot)) builder.setStartDelay(val);
+    if (settings["start_delay"].is<int>() || settings["start_delay"].is<float>()) {
+      int val = 0;
+      if (jsonToInt(settings["start_delay"], val) && val >= 0 &&
+          val != static_cast<int>(startDelaySnapshot) &&
+          SsvcUartApiSpec::isValidTimerValue(val, SsvcUartApiSpec::START_DELAY_MAX)) {
+        builder.setStartDelay(val);
+      }
     }
 
-    if (settings["valve_bw"].is<JsonArray>()) {
-        const int v1 = settings["valve_bw"][0].as<int>();
-        const int v2 = settings["valve_bw"][1].as<int>();
-        const int v3 = settings["valve_bw"][2].as<int>();
-        if (v1 != valveBwSnapshot[0] || v2 != valveBwSnapshot[1] || v3 != valveBwSnapshot[2]) {
+    if (settings["valve_bw"].is<JsonArray>() && settings["valve_bw"].size() == 3) {
+        int v1 = 0, v2 = 0, v3 = 0;
+        if (jsonToInt(settings["valve_bw"][0], v1) &&
+            jsonToInt(settings["valve_bw"][1], v2) &&
+            jsonToInt(settings["valve_bw"][2], v3) &&
+            SsvcUartApiSpec::isValidValveBw(v1) &&
+            SsvcUartApiSpec::isValidValveBw(v2) &&
+            SsvcUartApiSpec::isValidValveBw(v3) &&
+            (v1 != valveBwSnapshot[0] || v2 != valveBwSnapshot[1] || v3 != valveBwSnapshot[2])) {
             builder.setValveBw(v1, v2, v3);
         }
     }
 
     if (settings["hyst"].is<float>()) {
         const auto val = settings["hyst"].as<float>();
-        if (val != hystSnapshot) builder.setHysteresis(val);
+        if (val != hystSnapshot && SsvcUartApiSpec::isValidHyst(val)) {
+          builder.setHysteresis(val);
+        }
     }
 
-    if (settings["decrement"].is<int>()) {
-        const int val = settings["decrement"].as<int>();
-        if (val != decrementSnapshot) builder.setDecrement(val);
+    if (settings["decrement"].is<int>() || settings["decrement"].is<float>()) {
+        int val = 0;
+        if (jsonToInt(settings["decrement"], val) &&
+            val != decrementSnapshot && SsvcUartApiSpec::isValidDecrement(val)) {
+          builder.setDecrement(static_cast<unsigned char>(val));
+        }
     }
 
-    if (settings["formula"].is<bool>() || settings["formula"].is<int>()) {
-        const int val = settings["formula"].is<bool>()
-            ? (settings["formula"].as<bool>() ? 1 : 0)
-            : settings["formula"].as<int>();
-        if (val != formulaSnapshot) builder.formulaEnable(val);
+    if (settings["formula"].is<bool>() || settings["formula"].is<int>() ||
+        settings["formula"].is<float>()) {
+        int val = 0;
+        bool parsed = true;
+        if (settings["formula"].is<bool>()) {
+          val = settings["formula"].as<bool>() ? 1 : 0;
+        } else {
+          parsed = jsonToInt(settings["formula"], val);
+        }
+        if (parsed && val != formulaSnapshot &&
+            SsvcUartApiSpec::isValidFormula(val)) {
+          builder.formulaEnable(val);
+        }
     }
 
-    if (settings["tank_mmhg"].is<int>()) {
-        const int val = settings["tank_mmhg"].as<int>();
-        if (val != static_cast<int>(tankMmhgSnapshot)) builder.setTank_mmhg(val);
-    }
-
-    if (settings["heads_timer"].is<int>()) {
-        const int val = settings["heads_timer"].as<int>();
-        if (val != static_cast<int>(headsTimerSnapshot)) builder.setHeadsTimer(val);
+    if (settings["tank_mmhg"].is<int>() || settings["tank_mmhg"].is<float>()) {
+        int val = 0;
+        if (jsonToInt(settings["tank_mmhg"], val) &&
+            val != tankMmhgSnapshot &&
+            SsvcUartApiSpec::isValidTankMmhgInt(val)) {
+          builder.setTank_mmhg(val);
+        }
     }
 
     if (settings["hearts_finish_temp"].is<float>()) {
         const auto val = settings["hearts_finish_temp"].as<float>();
-        if (val != heartsFinishTempSnapshot) builder.setHeartsFinishTemp(val);
+        if (val != heartsFinishTempSnapshot && SsvcUartApiSpec::isValidTemp(val)) {
+          builder.setHeartsFinishTemp(val);
+        }
     }
 
     if (settings["formula_start_temp"].is<float>()) {
         const auto val = settings["formula_start_temp"].as<float>();
-        if (val != formulaStartTempSnapshot) builder.setFormulaStartTemp(val);
-    }
-
-    if (settings["parallel"].is<JsonArray>()) {
-        const auto speed = settings["parallel"][0].as<float>();
-        const int period = settings["parallel"][1].as<int>();
-        if (speed != std::get<0>(parallelSnapshot) || period != std::get<1>(parallelSnapshot)) {
-            builder.setParallel(speed, period);
+        if (val != formulaStartTempSnapshot &&
+            SsvcUartApiSpec::isValidFormulaStartTemp(val)) {
+          builder.setFormulaStartTemp(val);
         }
     }
 
-    if (settings["parallel_v1"].is<JsonArray>()) {
-        const auto speed = settings["parallel_v1"][0].as<float>();
-        const int period = settings["parallel_v1"][1].as<int>();
-        if (speed != std::get<0>(parallelV1Snapshot) || period != std::get<1>(parallelV1Snapshot)) {
-            builder.setParallelV1(speed, period);
+    if (settings["predec"].is<int>() || settings["predec"].is<float>()) {
+        int val = 0;
+        if (jsonToInt(settings["predec"], val) &&
+            val != predecSnapshot && SsvcUartApiSpec::isValidPredec(val)) {
+          builder.setPredec(val);
         }
     }
 
-    if (settings["predec"].is<int>()) {
-        const int val = settings["predec"].as<int>();
-        if (val != predecSnapshot) builder.setPredec(val);
-    }
-
-    if (settings["extended_heads"].is<int>()) {
-        const int val = settings["extended_heads"].as<int>();
-        if (val != extendedHeadsSnapshot) builder.setExtendedHeads(val);
-    }
-
-    if (settings["parallel_v3"].is<JsonArray>()) {
+    if (supportTailsSnapshot && settings["parallel_v3"].is<JsonArray>()) {
         const JsonArray& v3_array = settings["parallel_v3"];
-        bool changed = false;
-        if (v3_array.size() != parallelV3Snapshot.size()) {
-            changed = true;
-        }
+        // Пустой массив — «параллельный отбор не настроен»: профиль по
+        // умолчанию так и выглядит, отправлять SET не нужно. Непустой массив
+        // по контракту SSVC 2.2.* обязан содержать ровно 4 диапазона.
+        if (v3_array.size() > 0) {
+            bool structureValid =
+                v3_array.size() == SsvcUartApiSpec::PARALLEL_V3_RANGES;
 
-        std::vector<std::tuple<float, float, int>> new_values;
-        new_values.reserve(4);
-        for (const auto& item : v3_array) {
-            new_values.emplace_back(item[0].as<float>(), item[1].as<float>(), item[2].as<int>());
-        }
-
-        if (!changed) {
-            for (size_t i = 0; i < new_values.size(); ++i) {
-                if (std::get<0>(new_values[i]) != std::get<0>(parallelV3Snapshot[i]) ||
-                    std::get<1>(new_values[i]) != std::get<1>(parallelV3Snapshot[i]) ||
-                    std::get<2>(new_values[i]) != std::get<2>(parallelV3Snapshot[i])) {
-                    changed = true;
+            std::vector<std::tuple<float, float, int>> new_values;
+            new_values.reserve(SsvcUartApiSpec::PARALLEL_V3_RANGES);
+            for (const auto& item : v3_array) {
+                if (!item.is<JsonArray>() || item.size() != 3) {
+                    structureValid = false;
                     break;
                 }
+                int period = 0;
+                if (!jsonToInt(item[2], period)) {
+                    structureValid = false;
+                    break;
+                }
+                new_values.emplace_back(item[0].as<float>(), item[1].as<float>(), period);
             }
-        }
-        if (changed) {
-            builder.setParallelV3(new_values);
+
+            // Контракт parallel_v3: первый диапазон всегда начинается с 0 °C
+            // (его температура игнорируется), остальные — по возрастанию
+            // температуры.
+            if (structureValid) {
+                std::get<0>(new_values[0]) = 0.0f;
+                // Первый диапазон позиционный; остальные — по температуре.
+                std::sort(new_values.begin() + 1, new_values.end(),
+                          [](const std::tuple<float, float, int>& a,
+                             const std::tuple<float, float, int>& b) {
+                            return std::get<0>(a) < std::get<0>(b);
+                          });
+                for (size_t i = 0; i < new_values.size(); ++i) {
+                    const auto& point = new_values[i];
+                    const bool valid =
+                        i == 0
+                            ? SsvcUartApiSpec::isValidParallelV3FirstPoint(
+                                  std::get<1>(point), std::get<2>(point))
+                            : SsvcUartApiSpec::isValidParallelV3Point(
+                                  std::get<0>(point), std::get<1>(point),
+                                  std::get<2>(point));
+                    if (!valid) {
+                        structureValid = false;
+                        break;
+                    }
+                }
+            }
+
+            if (structureValid) {
+                bool changed = new_values.size() != parallelV3Snapshot.size();
+                if (!changed) {
+                    for (size_t i = 0; i < new_values.size(); ++i) {
+                        if (std::get<0>(new_values[i]) != std::get<0>(parallelV3Snapshot[i]) ||
+                            std::get<1>(new_values[i]) != std::get<1>(parallelV3Snapshot[i]) ||
+                            std::get<2>(new_values[i]) != std::get<2>(parallelV3Snapshot[i])) {
+                            changed = true;
+                            break;
+                        }
+                    }
+                }
+                if (changed) {
+                    builder.setParallelV3(new_values);
+                }
+            }
         }
     }
 

@@ -153,6 +153,56 @@ describe('StartWizard', () => {
 		expect(stepList?.textContent).not.toContain('Подголовники');
 	});
 
+	it('на прошивке 2.3.* скрывает шаг «Отбор» из-за только parallel_v3', async () => {
+		// parallel_v3 есть только у ветки 2.2.*: поле из профиля не должно
+		// открывать шаг отбора на 2.3.*.
+		vi.mocked(fetchSettings).mockResolvedValue(
+			createMockSsvcSettings({
+				parallel: undefined as never,
+				parallel_v1: undefined as never,
+				parallel_v3: [
+					[0, 0.4, 10],
+					[81.1, 0.5, 50],
+					[86.2, 0.6, 50],
+					[96.3, 1.1, 100]
+				]
+			})
+		);
+		vi.mocked(getInfo).mockResolvedValue(API_INFO_1_9);
+
+		render(StartWizard, { props: { isOpen: true } });
+
+		await screen.findByRole('button', { name: /Дальше/i }, { timeout: 3000 });
+
+		const stepList = screen.getByRole('dialog').querySelector('ol');
+		expect(stepList?.textContent).not.toContain('Отбор');
+	});
+
+	it('на прошивке 2.2.* показывает шаг «Отбор» с parallel_v1/parallel_v3', async () => {
+		vi.mocked(fetchSettings).mockResolvedValue(
+			createMockSsvcSettings({
+				parallel_v1: [0.5, 10],
+				parallel_v3: [
+					[0, 0.4, 10],
+					[81.1, 0.5, 50],
+					[86.2, 0.6, 50],
+					[96.3, 1.1, 100]
+				]
+			})
+		);
+		vi.mocked(getInfo).mockResolvedValue({
+			...API_INFO_1_9,
+			ssvc: { ...API_INFO_1_9.ssvc, version: '2.2.60', mode: 'tails' }
+		});
+
+		render(StartWizard, { props: { isOpen: true } });
+
+		await screen.findByRole('button', { name: /Дальше/i }, { timeout: 3000 });
+
+		const stepList = screen.getByRole('dialog').querySelector('ol');
+		expect(stepList?.textContent).toContain('Отбор');
+	});
+
 	it('показывает кнопку «Дальше» и переключает шаги', async () => {
 		const user = userEvent.setup();
 		render(StartWizard, { props: { isOpen: true } });

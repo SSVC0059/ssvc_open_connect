@@ -33,10 +33,16 @@
 	});
 
 	const parseTime = (totalSeconds: number) => {
+		let value = Math.max(0, Math.floor(totalSeconds));
+		// Секунды скрыты при шаге ≥ 60 с: значение не должно молча теряться
+		// (например, 30 с при шаге 60 показывались как 00:00:00).
+		if (!showSeconds && step > 0) {
+			value = Math.round(value / step) * step;
+		}
 		return {
-			h: Math.floor(totalSeconds / 3600),
-			m: Math.floor((totalSeconds % 3600) / 60),
-			s: showSeconds ? totalSeconds % 60 : 0
+			h: Math.floor(value / 3600),
+			m: Math.floor((value % 3600) / 60),
+			s: showSeconds ? value % 60 : 0
 		};
 	};
 

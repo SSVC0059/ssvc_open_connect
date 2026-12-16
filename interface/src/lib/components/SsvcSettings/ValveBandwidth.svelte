@@ -12,6 +12,7 @@
 	import SettingRow from '$lib/components/SsvcSettings/SettingRow.svelte';
 	import type { SsvcSettings } from '$lib/types/ssvc';
 	import { formatFlow, formatRuNumber } from '$lib/utils/formatters';
+	import { API_LIMITS } from '$lib/utils/apiLimits';
 	import Pencil from '~icons/tabler/pencil';
 
 	const { settings, onSave } = $props<{
@@ -44,22 +45,28 @@
 							name: 'Головы',
 							value: settings.valve_bw[0],
 							unit: 'мл/ч',
-							min: 0,
-							max: 20000
+							step: API_LIMITS.valve_bw.step,
+							min: API_LIMITS.valve_bw.min,
+							max: API_LIMITS.valve_bw.max,
+							integer: true
 						},
 						{
 							name: 'Тело',
 							value: settings.valve_bw[1],
 							unit: 'мл/ч',
-							min: 0,
-							max: 20000
+							step: API_LIMITS.valve_bw.step,
+							min: API_LIMITS.valve_bw.min,
+							max: API_LIMITS.valve_bw.max,
+							integer: true
 						},
 						{
 							name: 'Подголовники | Хвосты',
 							value: settings.valve_bw[2],
 							unit: 'мл/ч',
-							min: 0,
-							max: 20000
+							step: API_LIMITS.valve_bw.step,
+							min: API_LIMITS.valve_bw.min,
+							max: API_LIMITS.valve_bw.max,
+							integer: true
 						}
 					]}
 				>

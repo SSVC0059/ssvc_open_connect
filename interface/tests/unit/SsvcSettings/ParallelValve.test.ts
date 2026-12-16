@@ -83,7 +83,12 @@ describe('ParallelValve (Параллельный отбор)', () => {
 	it('при сохранении parallel (вторая секция «клапаном №3») вызывает onSave с полем parallel из реестра', async () => {
 		const spec = PARALLEL_VALVE_EXPECTED_REQUESTS.parallel;
 		const settings = createMockSsvcSettings({
-			parallel_v3: [[84, 1.2, 10]],
+			parallel_v3: [
+				[0, 1.2, 10],
+				[84, 1.2, 20],
+				[88, 1.2, 30],
+				[92, 1.2, 40]
+			],
 			parallel: spec.expectedRequestBody
 		});
 		render(ParallelValve, { props: { settings, onSave: mockOnSave } });
@@ -118,7 +123,12 @@ describe('ParallelValve (Параллельный отбор)', () => {
 	});
 
 	it('при изменении точки в parallel_v3 и сохранении вызывает onSave с обновлённым массивом', async () => {
-		const initial: [number, number, number][] = [[84, 1.2, 10]];
+		const initial: [number, number, number][] = [
+			[0, 0.4, 10],
+			[84, 0.5, 50],
+			[96, 0.6, 60],
+			[99, 0.7, 70]
+		];
 		const settings = createMockSsvcSettings({ parallel_v3: initial });
 		render(ParallelValve, { props: { settings, onSave: mockOnSave } });
 
@@ -130,9 +140,10 @@ describe('ParallelValve (Параллельный отбор)', () => {
 		});
 		const dialog = screen.getByRole('dialog', { hidden: true });
 		const inputs = within(dialog).getAllByRole('spinbutton', { hidden: true });
-		expect(inputs.length).toBeGreaterThanOrEqual(3);
-		await userEvent.setup().clear(inputs[0]);
-		await userEvent.setup().type(inputs[0], '90');
+		expect(inputs.length).toBe(12);
+		// Первая точка — служебная (0 °C), редактируем температуру второй.
+		await userEvent.setup().clear(inputs[3]);
+		await userEvent.setup().type(inputs[3], '90');
 		await userEvent
 			.setup()
 			.click(within(dialog).getByRole('button', { name: /Сохранить/i, hidden: true }));
@@ -140,6 +151,11 @@ describe('ParallelValve (Параллельный отбор)', () => {
 		await waitFor(() => {
 			expect(mockOnSave).toHaveBeenCalledTimes(1);
 		});
-		expect(mockOnSave).toHaveBeenCalledWith('parallel_v3', [[90, 1.2, 10]]);
+		expect(mockOnSave).toHaveBeenCalledWith('parallel_v3', [
+			[0, 0.4, 10],
+			[90, 0.5, 50],
+			[96, 0.6, 60],
+			[99, 0.7, 70]
+		]);
 	});
 });

@@ -24,7 +24,10 @@ std::map<String, std::unique_ptr<ParamHandler>> createHandlers() {
   handlers.emplace(
       "hyst",
       std::unique_ptr<SingleFloatHandler>(new SingleFloatHandler(
-          [](SsvcSettings::Builder &b, const float v) { b.setHysteresis(v); })));
+          [](SsvcSettings::Builder &b, const float v) { b.setHysteresis(v); },
+          [](SsvcSettings::Builder &, const float v) {
+            return SsvcUartApiSpec::isValidHyst(v);
+          })));
 
   // Heads
   handlers.emplace(
@@ -50,24 +53,27 @@ std::map<String, std::unique_ptr<ParamHandler>> createHandlers() {
           [](SsvcSettings::Builder &b, const float t, int p) { b.setTails(t, p); })));
 
   // Decrement
-  handlers.emplace("decrement",
-                   std::unique_ptr<UnsignedCharHandler>(new UnsignedCharHandler(
-                       [](SsvcSettings::Builder &b, const unsigned char v) {
-                         b.setDecrement(v);
-                       })));
+  handlers.emplace(
+      "decrement",
+      std::unique_ptr<SingleIntHandler>(new SingleIntHandler(
+          [](SsvcSettings::Builder &b, const int v) {
+            b.setDecrement(static_cast<unsigned char>(v));
+          },
+          SsvcUartApiSpec::DECREMENT_MIN, SsvcUartApiSpec::DECREMENT_MAX)));
 
   // formula: 0=выкл, 1=вкл, 2=авто 92+
   handlers.emplace(
       "formula",
       std::unique_ptr<SingleIntHandler>(new SingleIntHandler(
-          [](SsvcSettings::Builder &b, const int v) { b.formulaEnable(v); }, 0, 2)));
+          [](SsvcSettings::Builder &b, const int v) { b.formulaEnable(v); }, 0, 2,
+          [](const int v) { return SsvcUartApiSpec::isValidFormula(v); })));
 
-  // tank_mmhg
-  handlers.emplace("tank_mmhg",
-                   std::unique_ptr<SingleFloatHandler>(new SingleFloatHandler(
-                       [](SsvcSettings::Builder &b, const float v) {
-                         b.setTank_mmhg(v);
-                       })));
+  // tank_mmhg: целое 0…50
+  handlers.emplace(
+      "tank_mmhg",
+      std::unique_ptr<SingleIntHandler>(new SingleIntHandler(
+          [](SsvcSettings::Builder &b, const int v) { b.setTank_mmhg(v); }, 0, 50,
+          [](const int v) { return SsvcUartApiSpec::isValidTankMmhgInt(v); })));
 
   // heads_timer
   // Контракт UART API: 0…86400, кратно 300. Раньше проверялось только
@@ -95,65 +101,100 @@ std::map<String, std::unique_ptr<ParamHandler>> createHandlers() {
             return SsvcUartApiSpec::isValidHeadsTimer(static_cast<unsigned int>(v));
           })));
 
-  // hearts_timer
-  handlers.emplace("hearts_timer",
-                   std::unique_ptr<UnsignedCharHandler>(new UnsignedCharHandler(
-                       [](SsvcSettings::Builder &b, const unsigned char v) {
-                         b.setHeartsTimer(v);
-                       })));
+  // hearts_timer: REST/GET — секунды (0…1800), в SET уходят целые минуты.
+  handlers.emplace(
+      "hearts_timer",
+      std::unique_ptr<SingleIntHandler>(new SingleIntHandler(
+          [](SsvcSettings::Builder &b, const int v) {
+            b.setHeartsTimer(static_cast<unsigned int>(v));
+          },
+          0, static_cast<int>(SsvcUartApiSpec::HEARTS_TIMER_MAX_SECONDS),
+          [](const int v) {
+            return SsvcUartApiSpec::isValidHeartsTimerSeconds(
+                static_cast<unsigned int>(v));
+          })));
 
   // tails_temp
   handlers.emplace(
       "tails_temp",
       std::unique_ptr<SingleFloatHandler>(new SingleFloatHandler(
-          [](SsvcSettings::Builder &b, const float v) { b.setTailsTemp(v); })));
+          [](SsvcSettings::Builder &b, const float v) { b.setTailsTemp(v); },
+          [](SsvcSettings::Builder &, const float v) {
+            return SsvcUartApiSpec::isValidTemp(v);
+          })));
 
   // start_delay
-  handlers.emplace("start_delay",
-                   std::unique_ptr<UnsignedIntHandler>(new UnsignedIntHandler(
-                       [](SsvcSettings::Builder &b, const unsigned int v) {
-                         b.setStartDelay(v);
-                       })));
+  handlers.emplace(
+      "start_delay",
+      std::unique_ptr<UnsignedIntHandler>(new UnsignedIntHandler(
+          [](SsvcSettings::Builder &b, const unsigned int v) {
+            b.setStartDelay(v);
+          },
+          [](const unsigned int v) {
+            return v <= SsvcUartApiSpec::START_DELAY_MAX;
+          })));
 
   // hearts_finish_temp
-  handlers.emplace("hearts_finish_temp",
-                   std::unique_ptr<SingleFloatHandler>(new SingleFloatHandler(
-                       [](SsvcSettings::Builder &b, const float v) {
-                         b.setHeartsFinishTemp(v);
-                       })));
+  handlers.emplace(
+      "hearts_finish_temp",
+      std::unique_ptr<SingleFloatHandler>(new SingleFloatHandler(
+          [](SsvcSettings::Builder &b, const float v) {
+            b.setHeartsFinishTemp(v);
+          },
+          [](SsvcSettings::Builder &, const float v) {
+            return SsvcUartApiSpec::isValidTemp(v);
+          })));
 
   // formula_start_temp
-  handlers.emplace("formula_start_temp",
-                   std::unique_ptr<SingleFloatHandler>(new SingleFloatHandler(
-                       [](SsvcSettings::Builder &b, const float v) {
-                         b.setFormulaStartTemp(v);
-                       })));
+  handlers.emplace(
+      "formula_start_temp",
+      std::unique_ptr<SingleFloatHandler>(new SingleFloatHandler(
+          [](SsvcSettings::Builder &b, const float v) {
+            b.setFormulaStartTemp(v);
+          },
+          [](SsvcSettings::Builder &, const float v) {
+            return SsvcUartApiSpec::isValidFormulaStartTemp(v);
+          })));
 
   // setValveBw
-  handlers.emplace("valve_bw",
-                   std::unique_ptr<ThreeIntHandler>(new ThreeIntHandler(
-                       [](SsvcSettings::Builder &b, const int v1, const int v2, const int v3) {
-                         b.setValveBw(v1, v2, v3);
-                       })));
+  handlers.emplace(
+      "valve_bw",
+      std::unique_ptr<ThreeIntHandler>(new ThreeIntHandler(
+          [](SsvcSettings::Builder &b, const int v1, const int v2, const int v3) {
+            b.setValveBw(v1, v2, v3);
+          },
+          [](const int v1, const int v2, const int v3) {
+            return SsvcUartApiSpec::isValidValveBw(v1) &&
+                   SsvcUartApiSpec::isValidValveBw(v2) &&
+                   SsvcUartApiSpec::isValidValveBw(v3);
+          })));
 
-  // release_speed
+  // release_speed / heads_final: 0…99.9 и строго меньше периода голов.
   handlers.emplace(
       "release_speed",
       std::unique_ptr<SingleFloatHandler>(new SingleFloatHandler(
-          [](SsvcSettings::Builder &b, const float v) { b.setReleaseSpeed(v); })));
+          [](SsvcSettings::Builder &b, const float v) { b.setReleaseSpeed(v); },
+          [](SsvcSettings::Builder &b, const float v) {
+            return SsvcUartApiSpec::isValidReleaseOpening(v, b.headsPeriod());
+          })));
 
-  // release_speed
-  handlers.emplace("release_timer",
-                   std::unique_ptr<UnsignedIntHandler>(new UnsignedIntHandler(
-                       [](SsvcSettings::Builder &b, unsigned int v) {
-                         b.setReleaseTimer(v);
-                       })));
+  // release_timer
+  handlers.emplace(
+      "release_timer",
+      std::unique_ptr<SingleIntHandler>(new SingleIntHandler(
+          [](SsvcSettings::Builder &b, const int v) {
+            b.setReleaseTimer(v);
+          },
+          0, SsvcUartApiSpec::RELEASE_TIMER_MAX)));
 
   // heads_final
   handlers.emplace(
       "heads_final",
       std::unique_ptr<SingleFloatHandler>(new SingleFloatHandler(
-          [](SsvcSettings::Builder &b, const float v) { b.setHeadsFinal(v); })));
+          [](SsvcSettings::Builder &b, const float v) { b.setHeadsFinal(v); },
+          [](SsvcSettings::Builder &b, const float v) {
+            return SsvcUartApiSpec::isValidReleaseOpening(v, b.headsPeriod());
+          })));
 
     // Heads
   handlers.emplace(
@@ -186,7 +227,10 @@ std::map<String, std::unique_ptr<ParamHandler>> createHandlers() {
     handlers.emplace(
         "s_temp",
         std::unique_ptr<SingleFloatHandler>(new SingleFloatHandler(
-          [](SsvcSettings::Builder &b, const float v) { b.setStepTemp(v); }))
+          [](SsvcSettings::Builder &b, const float v) { b.setStepTemp(v); },
+          [](SsvcSettings::Builder &, const float v) {
+            return SsvcUartApiSpec::isValidStepTemp(v);
+          }))
         );
 
     handlers.emplace(
@@ -195,6 +239,9 @@ std::map<String, std::unique_ptr<ParamHandler>> createHandlers() {
             [](SsvcSettings::Builder &b, const float v)
             {
                 b.setStepHysteresis(v);
+            },
+            [](SsvcSettings::Builder &, const float v) {
+              return SsvcUartApiSpec::isValidStepHysteresis(v);
             })));
 
     handlers.emplace(
@@ -207,17 +254,21 @@ std::map<String, std::unique_ptr<ParamHandler>> createHandlers() {
 
     handlers.emplace(
         "s_decrement",
-                 std::unique_ptr<UnsignedCharHandler>(new UnsignedCharHandler(
-                     [](SsvcSettings::Builder &b, const unsigned char v) {
-                       b.setStepDecrement(v);
-                     })));
+        std::unique_ptr<SingleIntHandler>(new SingleIntHandler(
+            [](SsvcSettings::Builder &b, const int v) {
+              b.setStepDecrement(static_cast<unsigned char>(v));
+            },
+            SsvcUartApiSpec::DECREMENT_MIN, SsvcUartApiSpec::DECREMENT_MAX)));
 
     handlers.emplace(
         "s_timer",
-                 std::unique_ptr<UnsignedIntHandler>(new UnsignedIntHandler(
-                     [](SsvcSettings::Builder &b,const unsigned int v) {
-                       b.setStepTimer(v);
-                     })));
+        std::unique_ptr<UnsignedIntHandler>(new UnsignedIntHandler(
+            [](SsvcSettings::Builder &b, const unsigned int v) {
+              b.setStepTimer(v);
+            },
+            [](const unsigned int v) {
+              return SsvcUartApiSpec::isValidStepTimer(v);
+            })));
 
   // predec: предекремент (0=выкл, 7=0.07, 13=0.13)
   handlers.emplace(
@@ -236,7 +287,10 @@ std::map<String, std::unique_ptr<ParamHandler>> createHandlers() {
   handlers.emplace(
       "tank_mmhg_act",
       std::unique_ptr<SingleFloatHandler>(new SingleFloatHandler(
-          [](SsvcSettings::Builder &b, const float v) { b.setTankPressureActual(v); })));
+          [](SsvcSettings::Builder &b, const float v) { b.setTankPressureActual(v); },
+          [](SsvcSettings::Builder &, const float v) {
+            return SsvcUartApiSpec::isValidTankMmhg(v);
+          })));
 
   return handlers;
 }

@@ -17,6 +17,7 @@
 	import SettingRow from '$lib/components/SsvcSettings/SettingRow.svelte';
 	import type { SsvcSettings, SsvcTuple } from '$lib/types/ssvc';
 	import { formatRuNumber, formatTemp } from '$lib/utils/formatters';
+	import { API_LIMITS, SPEED_OPEN, SPEED_PERIOD } from '$lib/utils/apiLimits';
 	import { isTailsMode } from '$lib/utils/firmwareMode';
 	import Pencil from '~icons/tabler/pencil';
 
@@ -63,22 +64,26 @@
 				showValue={false}
 				formatValue={formatRuNumber}
 				onSave={(newValues) => onSave(field, [newValues[0].value, newValues[1].value])}
+				validate={(values) => values[0].value <= values[1].value}
+				validationMessage="Время открытия клапана не может превышать период"
 				values={[
 					{
 						name: 'Время открытия клапана',
 						value: tuple[0],
 						unit: 'сек',
-						step: 0.1,
+						step: SPEED_OPEN.step,
 						precision: 1,
-						min: 0,
-						max: 10
+						min: SPEED_OPEN.min,
+						max: SPEED_OPEN.max
 					},
 					{
 						name: 'Периодичность',
 						value: tuple[1],
 						unit: 'сек',
-						min: 0,
-						max: 100
+						step: SPEED_PERIOD.step,
+						min: SPEED_PERIOD.min,
+						max: SPEED_PERIOD.max,
+						integer: true
 					}
 				]}
 			>

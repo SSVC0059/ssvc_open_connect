@@ -22,6 +22,7 @@
 	import type { CalcIssue, RectificationSsvcSettings } from '@ssvc/rectification';
 
 	import FormSection from '$lib/components/ui/FormSection.svelte';
+	import { SPEED_PERIOD } from '$lib/utils/apiLimits';
 	import { formatPercent, formatRuFixed } from '$lib/utils/formatters';
 
 	import NumberField from './NumberField.svelte';
@@ -156,9 +157,9 @@
 					label={fieldLabel(path)}
 					dataField={path}
 					unit={fieldUnit(path)}
-					step={1}
-					min={1}
-					max={999}
+					step={SPEED_PERIOD.step}
+					min={SPEED_PERIOD.min}
+					max={SPEED_PERIOD.max}
 					bind:value={draft.ssvcSettings[stage][1]}
 				/>
 				<p

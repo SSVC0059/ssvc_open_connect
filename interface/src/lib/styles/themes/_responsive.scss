@@ -1,15 +1,10 @@
-// Адаптивность для двух живых легаси-классов:
-//   .settings-section — аварийная форма профиля (?wizard=0);
-//   .input-wrapper    — ProfileSelector (SsvcInputGroup удалён как неиспользуемый).
-// Остальные классы, которые раньше стояли здесь, ушли вместе с миграцией:
-// адаптивность вкладок, модалок и полей задаётся Tailwind-брейкпоинтами.
+// Адаптивность для живого легаси-класса `.input-wrapper` — ProfileSelector
+// (SsvcInputGroup удалён как неиспользуемый). Остальные классы, которые раньше
+// стояли здесь, ушли вместе с миграцией: адаптивность вкладок, модалок и полей
+// задаётся Tailwind-брейкпоинтами.
 @use "$lib/styles/base/variables" as v;
 
 @media (max-width: v.$breakpoint-sm) {
-	.settings-section {
-		padding: 1rem;
-	}
-
 	.input-wrapper {
 		flex-direction: column;
 		align-items: stretch;

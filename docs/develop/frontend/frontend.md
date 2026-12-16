@@ -35,15 +35,14 @@ toc:
 ## ⚙️ I. Настройки и элементы форм
 
 **Глобальных `settings-*` классов больше нет.** Из 18 SCSS-файлов (1416 строк)
-осталось пять файлов на 144 строки:
+осталось четыре файла:
 
 | Файл | Что в нём |
 | :--- | :--- |
 | `base/_variables.scss` | Брейкпоинты Sass, выровненные по Tailwind |
-| `layout/_settings-grid.scss` | `.settings-section` — только аварийная форма профиля (`?wizard=0`) |
-| `themes/_responsive.scss` | Адаптивность `.settings-section` и `.input-wrapper` |
+| `themes/_responsive.scss` | Адаптивность `.input-wrapper` |
 | `components/_settings-page-mobile.scss` | Вертикальные секции `SettingsMobileScroll` на узком экране |
-| `open-connect-main.scss` | Точка входа: перечисляет четыре модуля выше |
+| `open-connect-main.scss` | Точка входа: подключает модули выше |
 
 Удалены: `.settings-container` (стекло), `.settings-panel`, `.settings-grid`,
 `.settings-item`, `.settings-group`, `.settings-description`, `.settings-title`,
@@ -55,9 +54,8 @@ toc:
 
 | Класс | Где и почему |
 | :--- | :--- |
-| `.input-field`, `.input-label`, `.input-wrapper` | Аварийная форма профиля (`?wizard=0`), `ProfileSelector`, `NumberInput`/`TimeInput` |
+| `.input-field`, `.input-label`, `.input-wrapper` | `ProfileSelector`, `NumberInput`/`TimeInput` |
 | `.values-container`, `.value-*`, `.edit-button` | Модалки правки `SsvcSettings/EditNumbersModal`, `EditTimeModal`; на `button.edit-button` завязаны unit-тесты |
-| `.settings-section` | Аварийная форма профиля |
 
 Переменные `--radius-sm/md/lg` переименованы в `--app-radius-*`: Tailwind 4
 объявляет собственные `--radius-*` в `@layer base`, и совпадение имён
@@ -406,11 +404,9 @@ SCSS компонента удалены, остались только утил
 
 ## 🧪 VI. Калькулятор и редактор профилей
 
-С версии **0.2.10.0** редактор профиля ректификации открывается **4-шаговым мастером по умолчанию**
-(меню **SSVC → Open Connect → Профили** → редактирование). Прежняя форма осталась аварийным
-путём: `?wizard=0` (например, `http://device/oc/settings?wizard=0`). Удалять её сразу
-рискованно: в ней живёт часть сценариев сохранения, хотя вкладка «Реле OC» доступна
-и в мастере.
+С версии **0.2.10.0** редактор профиля ректификации открывается **4-шаговым мастером**
+(меню **SSVC → Open Connect → Профили** → редактирование). Прежняя форма удалена:
+`?wizard=0` больше не поддерживается.
 
 | Что | Где |
 | :--- | :--- |
@@ -421,7 +417,6 @@ SCSS компонента удалены, остались только утил
 | Черновик и derived-результат | `calculatorState.svelte.ts`, `calculatorDraft.ts` |
 | Фокус полей | `calculatorFocus.ts` |
 | Сохранение | `calculatorSave.ts` — payload без `analytics`; устаревшие `virtual_bw_*` вычищаются |
-| Старая форма | ветка `?wizard=0` в `ProfileEditor.svelte` |
 
 Правила, которые нельзя нарушать:
 
