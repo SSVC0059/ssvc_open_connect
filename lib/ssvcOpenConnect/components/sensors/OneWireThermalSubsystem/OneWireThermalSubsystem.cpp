@@ -111,11 +111,16 @@ void OneWireThermalSubsystem::discoverAndRegisterSensors(){
             );
 
             // Регистрируем в абстрактном SensorManager
-            manager.registerSensor(newSensor);
+            if (!manager.registerSensor(newSensor)) {
+                ESP_LOGW(TAG, "Sensor %s at %s is already registered — skipping.",
+                         nameBuffer, fullAddressStr.c_str());
+                delete newSensor;
+                continue;
+            }
 
             // Сохраняем указатель в специфичном списке
             ds18b20Sensors.push_back(newSensor);
-            
+
             ESP_LOGV(TAG, "Sensor %s successfully registered and added to poll list.", nameBuffer);
         } else {
             ESP_LOGW(TAG, "Could not get address for device at index %d.", i);

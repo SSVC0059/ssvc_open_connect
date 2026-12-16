@@ -116,8 +116,8 @@ void Xkc25Subsystem::enable() {
 
         auto* sensor = new Xkc25Sensor(configs[i], static_cast<uint8_t>(i));
 
-        // Two entries sharing a pin would collide in SensorManager (which deletes duplicates);
-        // skip explicitly to avoid holding a pointer to a freed object.
+        // Two entries sharing a pin would collide in SensorManager; skip explicitly
+        // so the subsystem does not hold a pointer to an unregistered object.
         const std::string key = SensorManager::addressToString(sensor->getAddress());
         if (SensorManager::getInstance().isSensorRegistered(key)) {
             ESP_LOGW(TAG, "[%s] %s already in use — skipping", sensor->getName().c_str(),
@@ -137,7 +137,13 @@ void Xkc25Subsystem::enable() {
             continue;
         }
 
-        SensorManager::getInstance().registerSensor(sensor);
+        if (!SensorManager::getInstance().registerSensor(sensor)) {
+            ESP_LOGW(TAG, "[%s] %s already registered — skipping", sensor->getName().c_str(),
+                     sensor->pinLabel().c_str());
+            sensor->setLevelObserver(nullptr);
+            delete sensor;
+            continue;
+        }
         // В SensorCoordinator не регистрируем: входы опрашивает быстрая задача подсистемы.
         _sensors.push_back(sensor);
 
@@ -208,6 +214,18 @@ void Xkc25Subsystem::disable() {
     if (_fastPollTask != nullptr) {
         vTaskDelay(pdMS_TO_TICKS(2 * kFastPollIntervalMs));
         _fastPollTask = nullptr;
+    }
+
+    // Убираем адаптер процесса из централизованного цикла: повторный enable()
+    // регистрирует его заново, дубликатов в SensorCoordinator быть не должно.
+    SensorCoordinator::getInstance().unregisterPollingSubsystem(&_watcher);
+
+    // Пока подсистема выключена, её датчики не опрашиваются: старые значения
+    // не должны оставаться валидными для публикации и AlarmMonitor.
+    for (Xkc25Sensor* sensor : _sensors) {
+        if (sensor != nullptr) {
+            sensor->invalidateData();
+        }
     }
 
     _sensorsOnAlert = 0;

@@ -22,6 +22,7 @@
  *   Disclaimer: Use at your own risk. High voltage safety precautions required.
  **/
 
+#include <mutex>
 #include <vector>
 #include "components/sensors/PollingSubsystem/PollingSubsystem.h"
 // PollingSubsystem теперь должен быть чистым интерфейсом (без RTOS-задачи)
@@ -41,10 +42,19 @@ public:
 
     /**
      * @brief Регистрирует подсистему для включения в централизованный цикл опроса.
+     * Повторная регистрация уже зарегистрированного указателя не создаёт дубликат.
      * @param subsystem Указатель на объект, реализующий PollingSubsystem.
      * @return true, если initialize() подсистемы прошёл успешно и она попала в цикл опроса.
      */
     bool registerPollingSubsystem(PollingSubsystem* subsystem);
+
+    /**
+     * @brief Исключает подсистему из цикла опроса.
+     * Возврат означает, что опрос этой подсистемы больше не выполняется (включая
+     * уже начавшийся цикл), поэтому после него объект можно безопасно удалить.
+     * @return true, если указатель был в списке опроса.
+     */
+    bool unregisterPollingSubsystem(PollingSubsystem* subsystem);
 
     /**
      * @brief Выполняет полный цикл сбора и публикации данных.
@@ -68,6 +78,10 @@ private:
     static void pollTimerCallback(TimerHandle_t xTimer);
 
     // Вектор указателей на подсистемы, которые нужно опрашивать.
+    // Мьютекс защищает список и удерживается на время poll()-цикла: unregister()
+    // не вернётся, пока идущий опрос не завершится, иначе владелец освободит
+    // объект прямо под работающим poll().
+    mutable std::mutex _subsystemsMutex;
     std::vector<PollingSubsystem*> _pollingSubsystems;
 
     static constexpr auto TAG = "SENSOR_COORDINATOR";
