@@ -397,9 +397,7 @@ export function validateProfileInput(profile, issues = []) {
                     push(
                         ISSUE_CODES.PARALLEL_V3_RANGE,
                         `ssvcSettings.parallel_v3[${index}][0]`,
-                        `Температура диапазона ${index + 1} должна быть числом 0…${OPEN_MAX} °C` +
-                            (index > 0 ? ' с шагом 0.1' : '') +
-                            `; получено ${formatValue(temperature)}`
+                        `Температура диапазона ${index + 1} должна быть числом 0…${OPEN_MAX} °C с шагом 0.1; получено ${formatValue(temperature)}`
                     );
                 }
                 if (!Number.isFinite(open) || !isTenth(open) || open < 0 || open > OPEN_MAX) {
