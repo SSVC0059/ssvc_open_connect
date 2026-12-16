@@ -43,9 +43,12 @@ public:
 
     /**
      * @brief Регистрирует новый датчик в реестре.
+     * Владелец объекта — вызывающая сторона: при отказе (дубликат адреса)
+     * объект не удаляется и не освобождается менеджером.
      * @param newSensor Указатель на новый объект AbstractSensor*.
+     * @return true, если датчик добавлен; false — null или адрес уже занят.
      */
-    void registerSensor(AbstractSensor* newSensor);
+    bool registerSensor(AbstractSensor* newSensor);
 
     /**
      * @brief Возвращает всех зарегистрированных датчиков (любого типа).

@@ -58,6 +58,8 @@ public:
     virtual float getData() const = 0;
     virtual bool isDataValid() const { return _dataValid; }
     virtual bool isInitialized() const { return _isInitialized; }
+    /** Помечает последнее показание недействительным (датчик исключается из публикации и тревог). */
+    void invalidateData() { _dataValid = false; }
 
 
     // Геттеры
