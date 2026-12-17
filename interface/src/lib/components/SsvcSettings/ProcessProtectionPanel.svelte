@@ -20,7 +20,8 @@
 		settings,
 		onSave,
 		tp1Target = null,
-		predecAvailable = true
+		predecAvailable = true,
+		readOnly = false
 	} = $props<{
 		settings: SsvcSettings;
 		onSave: (field: string, value: unknown) => void;
@@ -28,6 +29,8 @@
 		tp1Target?: number | null;
 		/** Подтверждена ли поддержка предекремента прошивкой (и API 1.9). */
 		predecAvailable?: boolean;
+		/** Режим только чтения: быстрые исправления скрыты. */
+		readOnly?: boolean;
 	}>();
 
 	/** 0.12 → «0,12»; 92 → «92»; 78.65 → «78,65». */
@@ -129,7 +132,7 @@
 					Предекремент не сработает: гистерезис {formatTemp(settings.hyst)} меньше минимального
 					{formatTemp(minHyst)} — контроллер отключит предекремент.
 				</p>
-				{#if predecAvailable}
+				{#if predecAvailable && !readOnly}
 					<button type="button" class="btn btn-warning btn-xs" onclick={raiseHysteresis}>
 						Поднять гистерезис до {formatTemp(minHyst)}
 					</button>
@@ -145,7 +148,7 @@
 					Авто 92+ без предекремента: скорость не снижается заранее — первая ступенька
 					сработает в момент остановки и будет резкой.
 				</p>
-				{#if predecAvailable}
+				{#if predecAvailable && !readOnly}
 					<button type="button" class="btn btn-warning btn-xs" onclick={enablePredec}>
 						Включить предекремент 0,07
 					</button>

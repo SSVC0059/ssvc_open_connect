@@ -17,6 +17,8 @@
 	import CircleCheck from '~icons/tabler/circle-check';
 	import Cancel from '~icons/tabler/x';
 	import Check from '~icons/tabler/check';
+	import SectionHeading from '$lib/components/ui/SectionHeading.svelte';
+	import SettingRow from '$lib/components/SsvcSettings/SettingRow.svelte';
 
 	let {
 		disabled = false,
@@ -477,16 +479,13 @@
 	}
 </script>
 
-<div class="flex flex-col gap-4">
-	<section class="space-y-3">
-		<h3 class="text-base-content/50 text-xs font-semibold tracking-wide uppercase">
-			Датчики уровня
-		</h3>
-		<p class="text-base-content/60 text-sm">
+<div class="flex min-w-0 flex-col gap-5">
+	<section class="flex min-w-0 flex-col gap-2">
+		<p class="text-base-content/60 text-xs leading-snug">
 			XKC-25-NPN — бесконтактный ёмкостный датчик: крепится на внешнюю стенку неметаллической
-			ёмкости (толщина стенки или зазор до 20 мм), питание 5–12 В, выход OUT — на выбранный GPIO или
-			на бит входного расширителя PCF8574 (на KC868-A6 сухие контакты — на 0x22). До трёх датчиков,
-			каждый на своей приёмной ёмкости.
+			ёмкости (толщина стенки или зазор до 20 мм), питание 5–12 В, выход OUT — на выбранный GPIO
+			или на бит входного расширителя PCF8574 (на KC868-A6 сухие контакты — на 0x22). До трёх
+			датчиков, каждый на своей приёмной ёмкости.
 		</p>
 
 		{#if dirty}
@@ -500,120 +499,119 @@
 				</span>
 			</p>
 		{/if}
+	</section>
 
-		{#if sensors.length === 0}
-			<p class="text-base-content/60 text-sm">Датчики не добавлены.</p>
-		{:else}
-			<ul class="m-0 flex list-none flex-col gap-3 p-0">
-				{#each sensors as sensor, idx (idx)}
-					{@const live = statusFor(sensor)}
-					{@const reserved =
-						pinSourceOf(sensor) === PIN_SOURCE_GPIO ? reservedNote(sensor.gpio) : undefined}
-					{@const pinTakenByOther = duplicateGpioOwner(idx)}
-					{@const pinIsRelay = pinSourceOf(sensor) === PIN_SOURCE_PCF && pcfAddressIsRelay(sensor)}
-					<li class="border-base-content/10 flex flex-col gap-3 rounded-xl border p-3">
-						<div class="flex flex-wrap items-center justify-between gap-2">
-							<span class="text-sm font-semibold">Датчик {idx + 1}</span>
-							<div class="flex flex-wrap items-center gap-1">
-								<span class="badge badge-sm {sensor.enabled ? 'badge-success' : 'badge-ghost'}">
-									{sensor.enabled ? 'Включён' : 'Выключен'}
-								</span>
-								<span
-									class="badge badge-sm {sensor.calibrated ? 'badge-success' : 'badge-warning'}"
-								>
-									{sensor.calibrated ? 'Откалиброван' : 'Не откалиброван'}
-								</span>
-							</div>
+	{#if sensors.length === 0}
+		<p class="text-base-content/60 text-sm">Датчики не добавлены.</p>
+	{:else}
+		<div
+			class="grid items-start gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr))]"
+		>
+			{#each sensors as sensor, idx (idx)}
+				{@const live = statusFor(sensor)}
+				{@const reserved =
+					pinSourceOf(sensor) === PIN_SOURCE_GPIO ? reservedNote(sensor.gpio) : undefined}
+				{@const pinTakenByOther = duplicateGpioOwner(idx)}
+				{@const pinIsRelay = pinSourceOf(sensor) === PIN_SOURCE_PCF && pcfAddressIsRelay(sensor)}
+				<article class="border-base-content/10 flex min-w-0 flex-col gap-3 rounded-xl border p-3">
+					<div class="flex flex-wrap items-center justify-between gap-2">
+						<span class="text-sm font-semibold">Датчик {idx + 1}</span>
+						<div class="flex flex-wrap items-center gap-1">
+							<span class="badge badge-sm {sensor.enabled ? 'badge-success' : 'badge-ghost'}">
+								{sensor.enabled ? 'Включён' : 'Выключен'}
+							</span>
+							<span class="badge badge-sm {sensor.calibrated ? 'badge-success' : 'badge-warning'}">
+								{sensor.calibrated ? 'Откалиброван' : 'Не откалиброван'}
+							</span>
 						</div>
+					</div>
 
-						<div
-							class="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))]"
-						>
-							<label class="grid gap-1">
-								<span class="text-xs font-medium">Источник сигнала</span>
+					<!-- Поля датчика: строки «подпись — контрол», как в параметрах устройств. -->
+					<div class="border-base-content/10 flex min-w-0 flex-col border-y">
+						<SettingRow label="Источник сигнала">
+							<select
+								class="select select-bordered select-sm w-48 max-w-full"
+								value={pinSourceOf(sensor)}
+								onchange={(e) => onPinSourceChange(idx, e.currentTarget.value)}
+								disabled={disabled || busy}
+								aria-label="Источник сигнала датчика {idx + 1}"
+							>
+								<option value={PIN_SOURCE_GPIO}>GPIO (нативный пин)</option>
+								<option value={PIN_SOURCE_PCF}>PCF8574 (I²C, сухой контакт)</option>
+							</select>
+						</SettingRow>
+
+						{#if pinSourceOf(sensor) === PIN_SOURCE_PCF}
+							<SettingRow label="Адрес входного расширителя">
 								<select
-									class="select select-bordered select-sm w-full"
-									value={pinSourceOf(sensor)}
-									onchange={(e) => onPinSourceChange(idx, e.currentTarget.value)}
+									class="select select-bordered select-sm w-48 max-w-full"
+									value={pcfAddressOf(sensor)}
+									onchange={(e) => onPcfAddressChange(idx, e.currentTarget.value)}
 									disabled={disabled || busy}
-									aria-label="Источник сигнала датчика {idx + 1}"
+									aria-label="Адрес PCF8574 датчика {idx + 1}"
 								>
-									<option value={PIN_SOURCE_GPIO}>GPIO (нативный пин)</option>
-									<option value={PIN_SOURCE_PCF}>PCF8574 (I²C, сухой контакт)</option>
-								</select>
-							</label>
-
-							{#if pinSourceOf(sensor) === PIN_SOURCE_PCF}
-								<label class="grid gap-1">
-									<span class="text-xs font-medium">Адрес входного расширителя</span>
-									<select
-										class="select select-bordered select-sm w-full"
-										value={pcfAddressOf(sensor)}
-										onchange={(e) => onPcfAddressChange(idx, e.currentTarget.value)}
-										disabled={disabled || busy}
-										aria-label="Адрес PCF8574 датчика {idx + 1}"
-									>
-										{#each PCF_INPUT_ADDRESSES as address (address)}
-											<option value={address}>{hexAddr(address)}</option>
-										{/each}
-									</select>
-								</label>
-
-								<label class="grid gap-1">
-									<span class="text-xs font-medium">Бит расширителя</span>
-									<select
-										class="select select-bordered select-sm w-full"
-										value={pcfBitOf(sensor)}
-										onchange={(e) => onPcfBitChange(idx, e.currentTarget.value)}
-										disabled={disabled || busy}
-										aria-label="Бит PCF8574 датчика {idx + 1}"
-									>
-										{#each PCF_BITS as bit (bit)}
-											<option value={bit}>P{bit}</option>
-										{/each}
-									</select>
-								</label>
-							{:else}
-								<label class="grid gap-1">
-									<span class="text-xs font-medium">Пин выхода OUT</span>
-									<select
-										class="select select-bordered select-sm w-full"
-										value={sensor.gpio}
-										onchange={(e) => onGpioChange(idx, e.currentTarget.value)}
-										disabled={disabled || busy}
-										aria-label="GPIO датчика {idx + 1}"
-									>
-										{#each GPIO_PINS as pin (pin)}
-											<option value={pin}>
-												GPIO {pin}{RESERVED_GPIOS[pin] ? ` — ${RESERVED_GPIOS[pin]}` : ''}
-											</option>
-										{/each}
-									</select>
-								</label>
-							{/if}
-
-							<label class="grid gap-1">
-								<span class="text-xs font-medium">Приёмная ёмкость</span>
-								<select
-									class="select select-bordered select-sm w-full"
-									value={sensor.sharedAcrossTanks ? sharedTankIndex : sensor.zoneIndex}
-									onchange={(e) => onZoneChange(idx, e.currentTarget.value)}
-									disabled={disabled || busy || sensor.sharedAcrossTanks === true}
-									aria-label="Приёмная ёмкость датчика {idx + 1}"
-								>
-									{#each ZONE_LABELS as label, zoneIndex (zoneIndex)}
-										<option value={zoneIndex}>{label}</option>
+									{#each PCF_INPUT_ADDRESSES as address (address)}
+										<option value={address}>{hexAddr(address)}</option>
 									{/each}
 								</select>
-								{#if sensor.sharedAcrossTanks}
-									<span class="text-base-content/60 text-xs">
-										Датчик переносной: ёмкость задаёт общая настройка «Датчик сейчас на ёмкости».
-									</span>
-								{/if}
-							</label>
-						</div>
+							</SettingRow>
 
-						<label class="flex items-center gap-2 text-sm">
+							<SettingRow label="Бит расширителя">
+								<select
+									class="select select-bordered select-sm w-48 max-w-full"
+									value={pcfBitOf(sensor)}
+									onchange={(e) => onPcfBitChange(idx, e.currentTarget.value)}
+									disabled={disabled || busy}
+									aria-label="Бит PCF8574 датчика {idx + 1}"
+								>
+									{#each PCF_BITS as bit (bit)}
+										<option value={bit}>P{bit}</option>
+									{/each}
+								</select>
+							</SettingRow>
+						{:else}
+							<SettingRow
+								label="Пин выхода OUT"
+								hint={reserved ? `GPIO ${sensor.gpio} зарезервирован (${reserved}): проверьте, что пин свободен` : undefined}
+							>
+								<select
+									class="select select-bordered select-sm w-48 max-w-full"
+									value={sensor.gpio}
+									onchange={(e) => onGpioChange(idx, e.currentTarget.value)}
+									disabled={disabled || busy}
+									aria-label="GPIO датчика {idx + 1}"
+								>
+									{#each GPIO_PINS as pin (pin)}
+										<option value={pin}>
+											GPIO {pin}{RESERVED_GPIOS[pin] ? ` — ${RESERVED_GPIOS[pin]}` : ''}
+										</option>
+									{/each}
+								</select>
+							</SettingRow>
+						{/if}
+
+						<SettingRow
+							label="Приёмная ёмкость"
+							hint={sensor.sharedAcrossTanks
+								? 'Датчик переносной: ёмкость задаёт общая настройка «Датчик сейчас на ёмкости»'
+								: undefined}
+						>
+							<select
+								class="select select-bordered select-sm w-48 max-w-full"
+								value={sensor.sharedAcrossTanks ? sharedTankIndex : sensor.zoneIndex}
+								onchange={(e) => onZoneChange(idx, e.currentTarget.value)}
+								disabled={disabled || busy || sensor.sharedAcrossTanks === true}
+								aria-label="Приёмная ёмкость датчика {idx + 1}"
+							>
+								{#each ZONE_LABELS as label, zoneIndex (zoneIndex)}
+									<option value={zoneIndex}>{label}</option>
+								{/each}
+							</select>
+						</SettingRow>
+					</div>
+
+					<div class="flex min-w-0 flex-col">
+						<SettingRow label="Датчик подключён и активен">
 							<input
 								type="checkbox"
 								class="toggle toggle-primary toggle-sm"
@@ -622,10 +620,13 @@
 								disabled={disabled || busy}
 								aria-label="Датчик {idx + 1}: подключён и активен"
 							/>
-							<span>Датчик подключён и активен</span>
-						</label>
-
-						<label class="flex items-center gap-2 text-sm">
+						</SettingRow>
+						<SettingRow
+							label="Один датчик на все ёмкости (переставляется вручную)"
+							hint={sensor.sharedAcrossTanks
+								? 'Датчик переставляется с ёмкости на ёмкость по фракциям: в общих опциях укажите, на какой ёмкости он стоит сейчас. Калибровка проходится один раз и при перестановке не сбрасывается.'
+								: undefined}
+						>
 							<input
 								type="checkbox"
 								class="toggle toggle-primary toggle-sm"
@@ -634,17 +635,11 @@
 								disabled={disabled || busy}
 								aria-label="Датчик {idx + 1}: один прибор используется на всех ёмкостях"
 							/>
-							<span>Один датчик на все ёмкости (переставляется вручную)</span>
-						</label>
-						{#if sensor.sharedAcrossTanks}
-							<p class="text-base-content/60 text-xs leading-snug">
-								Датчик переставляется с ёмкости на ёмкость по фракциям: в общих опциях укажите, на
-								какой ёмкости он стоит сейчас. Калибровка проходится один раз и при перестановке не
-								сбрасывается.
-							</p>
-						{/if}
-
-						<label class="flex items-center gap-2 text-sm">
+						</SettingRow>
+						<SettingRow
+							label="«Жидкость есть» = низкий уровень на пине (LOW)"
+							hint="Определяется калибровкой; смена входа, зоны или включения сбрасывает её."
+						>
 							<input
 								type="checkbox"
 								class="toggle toggle-primary toggle-sm"
@@ -652,324 +647,300 @@
 								disabled
 								aria-label="Датчик {idx + 1}: жидкость определяется низким уровнем на пине (определяется калибровкой)"
 							/>
-							<span>«Жидкость есть» = низкий уровень на пине (LOW)</span>
-						</label>
-						<p class="text-base-content/60 text-xs leading-snug">
-							Полярность измеряется при калибровке и здесь только показывается — переключать её вручную
-							нельзя. Смена пина, входа, зоны или включения датчика сбрасывает калибровку: после таких
-							правок пройдите её заново.
-						</p>
+						</SettingRow>
+					</div>
 
-						{#if live && live.live}
-							<div
-								class="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border p-2 text-xs
-									{!live.calibrated ? 'border-warning/50 bg-warning/10' : 'border-base-content/10 bg-base-content/5'}"
-							>
-								<span class="font-medium">
-									Сигнал на пине: <strong>{rawLevelText(live.rawLevel)}</strong>
+					{#if live && live.live}
+						<div
+							class="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border p-2 text-xs
+								{!live.calibrated ? 'border-warning/50 bg-warning/10' : 'border-base-content/10 bg-base-content/5'}"
+						>
+							<span class="font-medium">
+								Сигнал на пине: <strong>{rawLevelText(live.rawLevel)}</strong>
+							</span>
+							<span class={liveFilled(live) ? 'text-error font-bold' : ''}>
+								{liveFilled(live)
+									? 'Жидкость напротив датчика есть'
+									: 'Жидкости напротив датчика нет'}
+							</span>
+							{#if !live.calibrated}
+								<span class="text-base-content/60 basis-full">
+									Датчик не откалиброван: показан сырой уровень пина.
 								</span>
-								<span class={liveFilled(live) ? 'text-error font-bold' : ''}>
-									{liveFilled(live)
-										? 'Жидкость напротив датчика есть'
-										: 'Жидкости напротив датчика нет'}
+							{/if}
+							{#if stale}
+								<span class="text-base-content/60 basis-full">
+									Связь с контроллером потеряна: значения могли устареть.
 								</span>
-								{#if !live.calibrated}
-									<span class="text-base-content/60 basis-full">
-										Датчик не откалиброван: показан сырой уровень пина.
-									</span>
-								{/if}
-								{#if stale}
-									<span class="text-base-content/60 basis-full">
-										Связь с контроллером потеряна: значения могли устареть.
-									</span>
-								{/if}
-							</div>
-						{:else if status}
-							<p class="text-base-content/60 text-xs leading-snug">
-								{sensor.enabled
-									? 'Данные недоступны: сохраните настройки и перезагрузите контроллер.'
-									: 'Датчик выключен.'}
-							</p>
-						{/if}
-
-						{#if !sensor.calibrated}
-							<p
-								class="border-warning/50 bg-warning/10 flex items-start gap-1.5 rounded-lg border p-2 text-xs leading-snug"
-							>
-								<AlertTriangle class="text-warning mt-0.5 size-4 shrink-0" aria-hidden="true" />
-								<span>Работа датчика не проверена: калибровка не пройдена.</span>
-							</p>
-						{/if}
-						{#if reserved}
-							<p
-								class="border-base-content/10 bg-base-content/5 text-base-content/80 flex items-start gap-1.5 rounded-lg border p-2 text-xs leading-snug"
-							>
-								<AlertTriangle class="mt-0.5 size-4 shrink-0 opacity-60" aria-hidden="true" />
-								<span
-									>GPIO {sensor.gpio} зарезервирован ({reserved}). Проверьте, что пин свободен.</span
-								>
-							</p>
-						{/if}
-						{#if pinIsRelay}
-							<p
-								class="border-base-content/10 bg-base-content/5 text-base-content/80 flex items-start gap-1.5 rounded-lg border p-2 text-xs leading-snug"
-							>
-								<AlertTriangle class="mt-0.5 size-4 shrink-0 opacity-60" aria-hidden="true" />
-								<span>
-									Адрес {hexAddr(pcfAddressOf(sensor))} занят выходами реле. Вход датчика и реле не могут
-									делить один расширитель — выберите адрес входного расширителя (на KC868-A6 — 0x22).
-								</span>
-							</p>
-						{/if}
-						{#if pinTakenByOther}
-							<p
-								class="border-base-content/10 bg-base-content/5 text-base-content/80 flex items-start gap-1.5 rounded-lg border p-2 text-xs leading-snug"
-							>
-								<AlertTriangle class="mt-0.5 size-4 shrink-0 opacity-60" aria-hidden="true" />
-								<span>
-									{sensorPinLabel(sensor)} уже занят датчиком {pinTakenByOther}. У каждого датчика
-									должен быть свой вход.
-								</span>
-							</p>
-						{/if}
-
-						<div class="flex flex-wrap items-center gap-2">
-							<button
-								type="button"
-								class="btn btn-primary btn-sm"
-								onclick={() => openWizard(idx)}
-								disabled={disabled || dirty || busy || !sensor.enabled}
-							>
-								Калибровать
-							</button>
-							<button
-								type="button"
-								class="btn btn-outline btn-error btn-sm"
-								onclick={() => confirmRemoveSensor(idx)}
-								disabled={disabled || busy}
-							>
-								Удалить
-							</button>
+							{/if}
 						</div>
+					{:else if status}
+						<p class="text-base-content/60 text-xs leading-snug">
+							{sensor.enabled
+								? 'Данные недоступны: сохраните настройки и перезагрузите контроллер.'
+								: 'Датчик выключен.'}
+						</p>
+					{/if}
+
+					{#if !sensor.calibrated}
+						<p
+							class="border-warning/50 bg-warning/10 flex items-start gap-1.5 rounded-lg border p-2 text-xs leading-snug"
+						>
+							<AlertTriangle class="text-warning mt-0.5 size-4 shrink-0" aria-hidden="true" />
+							<span>Работа датчика не проверена: калибровка не пройдена.</span>
+						</p>
+					{/if}
+					{#if pinIsRelay}
+						<p
+							class="border-base-content/10 bg-base-content/5 text-base-content/80 flex items-start gap-1.5 rounded-lg border p-2 text-xs leading-snug"
+						>
+							<AlertTriangle class="mt-0.5 size-4 shrink-0 opacity-60" aria-hidden="true" />
+							<span>
+								Адрес {hexAddr(pcfAddressOf(sensor))} занят выходами реле. Вход датчика и реле не могут
+								делить один расширитель — выберите адрес входного расширителя (на KC868-A6 — 0x22).
+							</span>
+						</p>
+					{/if}
+					{#if pinTakenByOther}
+						<p
+							class="border-base-content/10 bg-base-content/5 text-base-content/80 flex items-start gap-1.5 rounded-lg border p-2 text-xs leading-snug"
+						>
+							<AlertTriangle class="mt-0.5 size-4 shrink-0 opacity-60" aria-hidden="true" />
+							<span>
+								{sensorPinLabel(sensor)} уже занят датчиком {pinTakenByOther}. У каждого датчика
+								должен быть свой вход.
+							</span>
+						</p>
+					{/if}
+
+					<div class="flex min-w-0 flex-wrap items-center gap-2">
+						<button
+							type="button"
+							class="btn btn-primary btn-sm"
+							onclick={() => openWizard(idx)}
+							disabled={disabled || dirty || busy || !sensor.enabled}
+						>
+							Калибровать
+						</button>
+						<button
+							type="button"
+							class="btn btn-outline btn-error btn-sm"
+							onclick={() => confirmRemoveSensor(idx)}
+							disabled={disabled || busy}
+						>
+							Удалить
+						</button>
 						{#if !sensor.enabled}
-							<p class="text-base-content/60 text-xs">Включите датчик, чтобы пройти калибровку.</p>
+							<span class="text-base-content/60 text-xs">Включите датчик, чтобы пройти калибровку.</span>
 						{/if}
+					</div>
 
-						{#if wizardIndex === idx}
-							<div
-								class="border-base-content/10 bg-base-content/5 flex flex-col gap-3 rounded-lg border border-dashed p-3"
-								aria-busy={busy}
+					{#if wizardIndex === idx}
+						<div
+							class="border-base-content/10 bg-base-content/5 flex min-w-0 flex-col gap-3 rounded-lg border border-dashed p-3"
+							aria-busy={busy}
+						>
+							<div class="flex items-center justify-between gap-2">
+								<span class="text-sm font-semibold">Калибровка датчика {idx + 1}</span>
+								<button type="button" class="btn btn-xs btn-ghost" onclick={closeWizard}>
+									Закрыть
+								</button>
+							</div>
+
+							<ol
+								class="m-0 flex list-none flex-wrap items-center gap-1 p-0"
+								aria-label="Шаги калибровки датчика"
 							>
-								<div class="flex items-center justify-between gap-2">
-									<span class="text-sm font-semibold">Калибровка датчика {idx + 1}</span>
-									<button type="button" class="btn btn-xs btn-ghost" onclick={closeWizard}>
-										Закрыть
-									</button>
-								</div>
-
-								<ol
-									class="m-0 flex list-none flex-wrap items-center gap-1 p-0"
-									aria-label="Шаги калибровки датчика"
+								<li
+									class="badge badge-sm {wizardStep === 'without'
+										? 'badge-primary'
+										: 'badge-success'}"
 								>
-									<li
-										class="badge badge-sm {wizardStep === 'without'
-											? 'badge-primary'
-											: 'badge-success'}"
-									>
-										1. Без жидкости
-									</li>
-									<li
-										class="badge badge-sm {wizardStep === 'with'
-											? 'badge-primary'
-											: wizardStep === 'verify'
-												? 'badge-success'
-												: 'badge-ghost'}"
-									>
-										2. С жидкостью
-									</li>
-									<li
-										class="badge badge-sm {wizardStep === 'verify'
-											? 'badge-primary'
+									1. Без жидкости
+								</li>
+								<li
+									class="badge badge-sm {wizardStep === 'with'
+										? 'badge-primary'
+										: wizardStep === 'verify'
+											? 'badge-success'
 											: 'badge-ghost'}"
-									>
-										3. Проверка возврата
-									</li>
-								</ol>
+								>
+									2. С жидкостью
+								</li>
+								<li
+									class="badge badge-sm {wizardStep === 'verify'
+										? 'badge-primary'
+										: 'badge-ghost'}"
+								>
+									3. Проверка возврата
+								</li>
+							</ol>
 
-								{#if wizardStep === 'without'}
-									<p class="text-base-content/60 text-xs leading-snug">
-										Опустите уровень жидкости ниже метки датчика и нажмите кнопку: прошивка снимет
-										серию чтений и запомнит состояние без жидкости.
-									</p>
+							{#if wizardStep === 'without'}
+								<p class="text-base-content/60 text-xs leading-snug">
+									Опустите уровень жидкости ниже метки датчика и нажмите кнопку: прошивка снимет
+									серию чтений и запомнит состояние без жидкости.
+								</p>
+								<button
+									type="button"
+									class="btn btn-primary btn-sm self-start"
+									onclick={() => runCalibrationStep('without_liquid')}
+									disabled={busy}
+								>
+									{#if busy}<span class="loading loading-spinner loading-xs" aria-hidden="true"
+										></span>{/if}
+									Запомнить состояние без жидкости
+								</button>
+							{:else if wizardStep === 'with'}
+								<p class="text-base-content/60 text-xs leading-snug">
+									Поднимите уровень жидкости выше метки датчика, подождите до 500 мс (время
+									реакции датчика) и нажмите кнопку.
+								</p>
+								<div class="flex min-w-0 flex-wrap items-center gap-2">
 									<button
 										type="button"
-										class="btn btn-primary btn-sm self-start"
-										onclick={() => runCalibrationStep('without_liquid')}
+										class="btn btn-primary btn-sm"
+										onclick={() => runCalibrationStep('with_liquid')}
 										disabled={busy}
 									>
 										{#if busy}<span class="loading loading-spinner loading-xs" aria-hidden="true"
 											></span>{/if}
-										Запомнить состояние без жидкости
+										Запомнить состояние с жидкостью
 									</button>
-								{:else if wizardStep === 'with'}
-									<p class="text-base-content/60 text-xs leading-snug">
-										Поднимите уровень жидкости выше метки датчика, подождите до 500 мс (время
-										реакции датчика) и нажмите кнопку.
-									</p>
-									<div class="flex flex-wrap items-center gap-2">
-										<button
-											type="button"
-											class="btn btn-primary btn-sm"
-											onclick={() => runCalibrationStep('with_liquid')}
-											disabled={busy}
-										>
-											{#if busy}<span class="loading loading-spinner loading-xs" aria-hidden="true"
-												></span>{/if}
-											Запомнить состояние с жидкостью
-										</button>
-										<button
-											type="button"
-											class="btn btn-ghost btn-sm"
-											onclick={wizardBack}
-											disabled={busy}
-										>
-											Назад
-										</button>
-									</div>
-								{:else}
-									<p class="text-base-content/60 text-xs leading-snug">
-										Калибровка сохранена. Рекомендуется проверить возврат: опустите уровень ниже
-										метки датчика и нажмите кнопку.
-									</p>
-									<div class="flex flex-wrap items-center gap-2">
-										<button
-											type="button"
-											class="btn btn-outline btn-sm"
-											onclick={() => runCalibrationStep('verify_return')}
-											disabled={busy}
-										>
-											{#if busy}<span class="loading loading-spinner loading-xs" aria-hidden="true"
-												></span>{/if}
-											Проверить возврат
-										</button>
-										<button type="button" class="btn btn-ghost btn-sm" onclick={closeWizard}>
-											Готово
-										</button>
-										<button
-											type="button"
-											class="btn btn-ghost btn-sm"
-											onclick={wizardBack}
-											disabled={busy}
-										>
-											Назад
-										</button>
-									</div>
-								{/if}
-
-								{#if wizardMessage}
-									<div
-										class="alert py-2 {wizardTone === 'ok' ? 'alert-success' : ''}{wizardTone ===
-										'warn'
-											? 'alert-warning'
-											: ''}{wizardTone === 'error' ? 'alert-error' : ''}{wizardTone === ''
-											? 'alert-info'
-											: ''}"
-										role="status"
-										aria-live="polite"
+									<button type="button" class="btn btn-ghost btn-sm" onclick={wizardBack} disabled={busy}>
+										Назад
+									</button>
+								</div>
+							{:else}
+								<p class="text-base-content/60 text-xs leading-snug">
+									Калибровка сохранена. Рекомендуется проверить возврат: опустите уровень ниже метки
+									датчика и нажмите кнопку.
+								</p>
+								<div class="flex min-w-0 flex-wrap items-center gap-2">
+									<button
+										type="button"
+										class="btn btn-outline btn-sm"
+										onclick={() => runCalibrationStep('verify_return')}
+										disabled={busy}
 									>
-										<span class="text-sm">
-											{#if wizardTone === 'ok'}
-												<CircleCheck class="mr-1 inline size-4" aria-hidden="true" />
-											{/if}
-											{wizardMessage}
-										</span>
-									</div>
-								{/if}
+										{#if busy}<span class="loading loading-spinner loading-xs" aria-hidden="true"
+											></span>{/if}
+										Проверить возврат
+									</button>
+									<button type="button" class="btn btn-ghost btn-sm" onclick={closeWizard}>
+										Готово
+									</button>
+									<button type="button" class="btn btn-ghost btn-sm" onclick={wizardBack} disabled={busy}>
+										Назад
+									</button>
+								</div>
+							{/if}
 
-								{#if wizardChecklist.length > 0}
-									<div class="text-base-content/60 text-xs">
-										<span class="font-semibold">Проверьте подключение:</span>
-										<ul class="mt-1 list-disc pl-4">
-											{#each wizardChecklist as item}
-												<li>{item}</li>
-											{/each}
-										</ul>
-									</div>
-								{/if}
-							</div>
-						{/if}
-					</li>
-				{/each}
-			</ul>
-		{/if}
+							{#if wizardMessage}
+								<div
+									class="alert py-2 {wizardTone === 'ok' ? 'alert-success' : ''}{wizardTone ===
+									'warn'
+										? 'alert-warning'
+										: ''}{wizardTone === 'error' ? 'alert-error' : ''}{wizardTone === ''
+										? 'alert-info'
+										: ''}"
+									role="status"
+									aria-live="polite"
+								>
+									<span class="text-sm">
+										{#if wizardTone === 'ok'}
+											<CircleCheck class="mr-1 inline size-4" aria-hidden="true" />
+										{/if}
+										{wizardMessage}
+									</span>
+								</div>
+							{/if}
 
-		<div class="flex flex-wrap items-center gap-2">
-			<button
-				type="button"
-				class="btn btn-outline btn-sm"
-				onclick={addSensor}
-				disabled={disabled || busy || sensors.length >= MAX_SENSORS}
-			>
-				Добавить датчик
-			</button>
-			<span class="text-base-content/60 text-xs">Добавлено {sensors.length} из {MAX_SENSORS}</span>
+							{#if wizardChecklist.length > 0}
+								<div class="text-base-content/60 text-xs">
+									<span class="font-semibold">Проверьте подключение:</span>
+									<ul class="mt-1 list-disc pl-4">
+										{#each wizardChecklist as item}
+											<li>{item}</li>
+										{/each}
+									</ul>
+								</div>
+							{/if}
+						</div>
+					{/if}
+				</article>
+			{/each}
 		</div>
-	</section>
+	{/if}
 
-	<section class="border-base-content/10 space-y-3 border-t pt-4">
-		<h3 class="text-base-content/50 text-xs font-semibold tracking-wide uppercase">Общие опции</h3>
+	<div class="flex min-w-0 flex-wrap items-center gap-2">
+		<button
+			type="button"
+			class="btn btn-outline btn-sm"
+			onclick={addSensor}
+			disabled={disabled || busy || sensors.length >= MAX_SENSORS}
+		>
+			Добавить датчик
+		</button>
+		<span class="text-base-content/60 text-xs">Добавлено {sensors.length} из {MAX_SENSORS}</span>
+	</div>
 
-		<label class="grid max-w-md gap-1">
-			<span class="text-sm font-medium">Что делать при срабатывании датчика</span>
-			<select
-				class="select select-bordered select-sm w-full"
-				value={triggerAction}
-				onchange={(e) => onTriggerActionChange(e.currentTarget.value)}
-				{disabled}
+	<section class="border-base-content/10 flex min-w-0 flex-col gap-3 border-t pt-4">
+		<SectionHeading level={3}>Общие опции</SectionHeading>
+
+		<div class="border-base-content/10 flex min-w-0 flex-col">
+			<SettingRow
+				label="Что делать при срабатывании датчика"
+				hint={actionHint}
 			>
-				<option value={0}>Только уведомление</option>
-				<option value={1}>Поставить отбор на паузу</option>
-				<option value={2}>Прервать ректификацию</option>
-			</select>
-			<span class="text-base-content/60 text-xs leading-snug">{actionHint}</span>
-		</label>
-
-		{#if hasSharedSensor}
-			<label class="grid max-w-md gap-1">
-				<span class="text-sm font-medium">Переносной датчик сейчас стоит на ёмкости</span>
 				<select
-					class="select select-bordered select-sm w-full"
-					value={sharedTankIndex}
-					onchange={(e) => onSharedTankChange(e.currentTarget.value)}
+					class="select select-bordered select-sm w-60 max-w-full"
+					value={triggerAction}
+					onchange={(e) => onTriggerActionChange(e.currentTarget.value)}
 					{disabled}
 				>
-					{#each ZONE_LABELS as label, zoneIndex (zoneIndex)}
-						<option value={zoneIndex}>{label}</option>
-					{/each}
+					<option value={0}>Только уведомление</option>
+					<option value={1}>Поставить отбор на паузу</option>
+					<option value={2}>Прервать ректификацию</option>
 				</select>
-				<span class="text-base-content/60 text-xs leading-snug">
-					Переключите, когда физически переставили датчик: зона сменится без перезагрузки,
-					калибровка сохранится.
-				</span>
-			</label>
-		{/if}
+			</SettingRow>
 
-		<label class="grid max-w-md gap-1">
-			<span class="text-sm font-medium">Проверка перед стартом, если датчик не откалиброван</span>
-			<select
-				class="select select-bordered select-sm w-full"
-				value={startGuardMode}
-				onchange={(e) => onGuardChange(e.currentTarget.value)}
-				{disabled}
+			{#if hasSharedSensor}
+				<SettingRow
+					label="Переносной датчик сейчас стоит на ёмкости"
+					hint="Переключите, когда физически переставили датчик: зона сменится без перезагрузки, калибровка сохранится."
+				>
+					<select
+						class="select select-bordered select-sm w-48 max-w-full"
+						value={sharedTankIndex}
+						onchange={(e) => onSharedTankChange(e.currentTarget.value)}
+						{disabled}
+					>
+						{#each ZONE_LABELS as label, zoneIndex (zoneIndex)}
+							<option value={zoneIndex}>{label}</option>
+						{/each}
+					</select>
+				</SettingRow>
+			{/if}
+
+			<SettingRow
+				label="Проверка перед стартом, если датчик не откалиброван"
+				hint={guardHint}
 			>
-				<option value={0}>Не проверять (off)</option>
-				<option value={1}>Предупреждать, но запускать (warn)</option>
-				<option value={2}>Блокировать старт (block)</option>
-			</select>
-			<span class="text-base-content/60 text-xs leading-snug">{guardHint}</span>
-		</label>
+				<select
+					class="select select-bordered select-sm w-60 max-w-full"
+					value={startGuardMode}
+					onchange={(e) => onGuardChange(e.currentTarget.value)}
+					{disabled}
+				>
+					<option value={0}>Не проверять (off)</option>
+					<option value={1}>Предупреждать, но запускать (warn)</option>
+					<option value={2}>Блокировать старт (block)</option>
+				</select>
+			</SettingRow>
+		</div>
 
-		<p class="text-base-content/60 text-sm leading-snug">
+		<p class="text-base-content/60 text-xs leading-snug">
 			Защита действует на команды через веб-UI, MQTT и ботов. Старт физической кнопкой SSVC-0059 она
 			предотвратить не может — придёт только уведомление.
 		</p>
@@ -977,13 +948,11 @@
 
 	{#if status && (status.blockStart || status.warnings.length > 0)}
 		<section
-			class="border-base-content/10 space-y-2 border-t pt-4"
+			class="border-base-content/10 flex min-w-0 flex-col gap-2 border-t pt-4"
 			role="status"
 			aria-live="polite"
 		>
-			<h3 class="text-base-content/50 text-xs font-semibold tracking-wide uppercase">
-				Состояние проверки старта
-			</h3>
+			<SectionHeading level={3}>Состояние проверки старта</SectionHeading>
 			{#if status.blockStart}
 				<div class="alert alert-error py-2">
 					<span class="text-sm">

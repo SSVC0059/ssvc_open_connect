@@ -16,6 +16,7 @@
  **/
 
 #include "SsvcConnector.h"
+#include "core/ReadOnlyMode/ReadOnlyMode.h"
 #include "SsvcOpenConnect.h"
 #include "core/AlarmMonitor/AlarmMonitor.h"
 #include "core/SsvcLogProtocol/SsvcLogProtocol.h"
@@ -561,6 +562,14 @@ constexpr std::size_t kMaxDiscardedBytes = 4096;
 }
 
 bool SsvcConnector::sendCommand(const char *command) {
+  // Defense-in-depth: штатный путь SET идёт через очередь, но публичный
+  // sendCommand не должен пропустить SET в режиме «Только чтение».
+  if (command != nullptr && ReadOnlyMode::isEnabled() &&
+      (strncmp(command, "SET ", 4) == 0 || strncmp(command, "SET\n", 4) == 0 ||
+       strncmp(command, "SET\r", 4) == 0)) {
+    ESP_LOGW("SsvcConnector", "sendCommand: SET отклонён — включён режим только чтения");
+    return false;
+  }
   // Защита от команд через частично созданный singleton: до Ready тракт не
   // используется, а отказ виден вызывающему как false.
   if (_ssvcConnector == nullptr || !_ssvcConnector->isReady()) {

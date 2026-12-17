@@ -4,6 +4,7 @@ import { get, writable } from 'svelte/store';
 import type { AlarmThresholdsState, TemperatureResponse } from '$lib/types/Sensors';
 import type {
 	CommandAcceptedResponse,
+	OcGeneralSettings,
 	OcHardwareConfigResponse,
 	OcHardwareFaultsResponse,
 	SendCommandResponse,
@@ -221,6 +222,26 @@ export async function getSubsystemState(): Promise<SubsystemsState | null> {
 		'GET'
 	);
 	return response.success ? response.data : null;
+}
+
+/** Общие настройки Open Connect: режим «Только чтение». */
+export async function fetchGeneralSettings(): Promise<OcGeneralSettings | null> {
+	const response = await apiFetch<OcGeneralSettings>('/rest/oc/general-settings', 'GET');
+	return response.success ? response.data : null;
+}
+
+/** Сохранить общие настройки Open Connect. */
+export async function saveGeneralSettings(settings: OcGeneralSettings): Promise<boolean> {
+	const response = await apiFetch<OcGeneralSettings>(
+		'/rest/oc/general-settings',
+		'PUT',
+		settings
+	);
+	if (!response.success) {
+		console.error('Ошибка сохранения общих настроек:', response.error);
+		return false;
+	}
+	return true;
 }
 
 export async function fetchHardwareConfig(): Promise<OcHardwareConfigResponse | null> {

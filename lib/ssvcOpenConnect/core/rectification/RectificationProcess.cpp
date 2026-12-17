@@ -3,6 +3,7 @@
 #include "components/sensors/SensorManager/SensorManager.h"
 #include "core/StatefulServices/OpenConnectHardwareSettingsService/OpenConnectHardwareConfig.h"
 #include "core/StatefulServices/OpenConnectHardwareSettingsService/OpenConnectHardwareSettingsService.h"
+#include "core/ReadOnlyMode/ReadOnlyMode.h"
 
 // Только ради события `stage`: заголовок сокета тянет ESPAsyncWebServer, поэтому
 // в RectificationProcess.h он не включён (см. forward declaration там).
@@ -194,6 +195,13 @@ void RectificationProcess::resetPressureState() {
             continue;
         }
 
+        // Режим «Только чтение» запрещает любые SET, включая оперативное
+        // давление: значение по-прежнему измеряется и показывается в UI, но в
+        // SSVC не отправляется и не помечается как отправленное.
+        if (ReadOnlyMode::isEnabled()) {
+            continue;
+        }
+
         // `tank_mmhg_act` перекрывает статическую настройку `tank_mmhg` до
         // перезагрузки SSVC. Пока избыточного давления нет и мы его ещё не
         // отправляли, ничего не шлём: иначе `tank_mmhg_act=0` обнулил бы
@@ -219,7 +227,8 @@ void RectificationProcess::resetPressureState() {
         bool claimed = false;
         if (xSemaphoreTake(mutex, pdMS_TO_TICKS(200)) == pdTRUE) {
             // Процесс могли завершить, пока считали давление.
-            claimed = self->currentProcessStatus == ProcessState::RUNNING;
+            claimed = self->currentProcessStatus == ProcessState::RUNNING &&
+                      !ReadOnlyMode::isEnabled();
             if (claimed) {
                 self->_lastSentTankMmhgAct = gaugeMmhg;
                 self->_lastSentTankMmhgActSet = true;

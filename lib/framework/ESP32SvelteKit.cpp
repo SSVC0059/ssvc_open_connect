@@ -80,7 +80,13 @@ void ESP32SvelteKit::begin()
     _wifiSettingsService.initWiFi();
 
 #ifdef EMBED_WWW
-    // Serve static resources from PROGMEM
+    // Serve static resources from PROGMEM.
+    //
+    // Имена ассетов фиксированные (bundle.js, bundle.css) — хеши убраны
+    // vite-plugin-littlefs из-за лимита LittleFS. Поэтому длительный immutable
+    // кеш после OTA оставлял в браузере старый интерфейс (без новых вкладок и
+    // режима «Только чтение») до ручного сброса кеша. Для HTML и JS/CSS
+    // требуется перепроверка: `no-cache`.
     ESP_LOGV(SVK_TAG, "Registering routes from PROGMEM static resources");
     WWWData::registerRoutes(
         [&](const String &uri, const String &contentType, const uint8_t *content, size_t len)
@@ -89,7 +95,9 @@ void ESP32SvelteKit::begin()
                         {
                 AsyncWebServerResponse *response = request->beginResponse(200, contentType, content, len);
                 response->addHeader("Content-Encoding", "gzip");
-                response->addHeader("Cache-Control", "public, immutable, max-age=31536000");
+                // Имена без хеша: всегда перепроверяем, иначе после OTA браузер
+                // продолжит исполнять старый bundle.js из кеша.
+                response->addHeader("Cache-Control", "no-cache");
                 request->send(response); });
 
             if (uri.equals("/index.html"))
@@ -99,7 +107,7 @@ void ESP32SvelteKit::begin()
                     if (request->method() == HTTP_GET) {
                         AsyncWebServerResponse *response = request->beginResponse(200, "text/html", content, len);
                         response->addHeader("Content-Encoding", "gzip");
-                        response->addHeader("Cache-Control", "public, immutable, max-age=31536000");
+                        response->addHeader("Cache-Control", "no-cache");
                         request->send(response);
                     } else {
                         request->send(404);

@@ -35,6 +35,8 @@
 		onRefresh?: () => void;
 		/** Карточка вокруг тела секции на телефоне. */
 		sectionBodyCard?: boolean;
+		/** Старые id вкладок → новые (совместимость ссылок и закладок). */
+		tabAliases?: Record<string, string>;
 	}
 
 	let {
@@ -42,15 +44,17 @@
 		sectionIdPrefix,
 		mobileTitle,
 		onRefresh,
-		sectionBodyCard = false
+		sectionBodyCard = false,
+		tabAliases = {}
 	}: Props = $props();
 
 	const tabFromUrl = $derived(page.url.searchParams.get('tab'));
 
 	/** Индекс выбранной вкладки; `0`, если в URL нет или неизвестный `tab`. */
 	const activeIndex = $derived.by(() => {
-		const id = tabFromUrl;
-		if (!id || tabs.length === 0) return 0;
+		const raw = tabFromUrl;
+		if (!raw || tabs.length === 0) return 0;
+		const id = tabAliases[raw] ?? raw;
 		const index = tabs.findIndex((tab) => tab.id === id);
 		return index === -1 ? 0 : index;
 	});
@@ -60,8 +64,9 @@
 	// Неизвестный `tab` в адресе не должен оставлять на экране «пустую» вкладку —
 	// убираем параметр, чтобы адрес соответствовал показанному.
 	$effect(() => {
-		const id = tabFromUrl;
-		if (!id || tabs.length === 0) return;
+		const raw = tabFromUrl;
+		if (!raw || tabs.length === 0) return;
+		const id = tabAliases[raw] ?? raw;
 		if (tabs.some((tab) => tab.id === id)) return;
 		goto(`?`, { replaceState: true, keepFocus: true, noScroll: true });
 	});
@@ -69,8 +74,9 @@
 	// Ссылка на конкретный раздел в мобильной раскладке: прокручиваем к нему,
 	// иначе пользователь видит начало списка и не понимает, куда вела ссылка.
 	$effect(() => {
-		const id = tabFromUrl;
-		if (!browser || !id || tabs.length === 0) return;
+		const raw = tabFromUrl;
+		if (!browser || !raw || tabs.length === 0) return;
+		const id = tabAliases[raw] ?? raw;
 		if (!tabs.some((tab) => tab.id === id)) return;
 		void tick().then(() => {
 			let isMobile = false;
@@ -90,6 +96,11 @@
 		if (!tab) return;
 		goto(`?tab=${tab.id}`, { replaceState: true, keepFocus: true, noScroll: true });
 	}
+
+	/** Нормализованный id вкладки: старый alias превращается в новый id. */
+	const normalizedTabFromUrl = $derived(
+		tabFromUrl ? (tabAliases[tabFromUrl] ?? tabFromUrl) : null
+	);
 
 	const mobileItems = $derived(
 		tabs.map((tab) => ({
@@ -143,7 +154,7 @@
 	<SettingsMobileScroll
 		items={mobileItems}
 		{sectionIdPrefix}
-		{tabFromUrl}
+		tabFromUrl={normalizedTabFromUrl}
 		pageTitle={mobileTitle}
 		{onRefresh}
 		{sectionBodyCard}

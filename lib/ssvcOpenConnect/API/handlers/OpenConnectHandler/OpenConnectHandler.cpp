@@ -19,11 +19,13 @@
 
 #include "core/SsvcOpenConnect.h"
 #include "core/SsvcSettings/SsvcSettings.h"
+#include "core/ReadOnlyMode/ReadOnlyMode.h"
 #include "core/StatefulServices/TelemetryService/TelemetryService.h"
 #include "core/StatefulServices/SensorDataService/SensorDataService.h"
 #include "commons/JsonSpiRamAllocator.h"
 #include "core/StatefulServices/OpenConnectHardwareSettingsService/OpenConnectHardwareConfig.h"
 #include "core/StatefulServices/OpenConnectHardwareSettingsService/OpenConnectHardwareSettingsService.h"
+#include "core/StatefulServices/OpenConnectGeneralSettingsService/OpenConnectGeneralSettingsService.h"
 #include "core/RelayRuleEngine/RelayRuleEngine.h"
 #include "core/RelayPortCoordinator/RelayPortCoordinator.h"
 #include "core/AlarmMonitor/AlarmMonitor.h"
@@ -87,6 +89,9 @@ void buildInfoJson(JsonObject root) {
     oc["api_target"] = SSVC_API_VERSION_TARGET;
     oc["api_compatibility"] =
         SsvcApiCapabilities::compatibilityName(settings.getSsvcApiVersionCode());
+    // Текущий режим «Только чтение» — чтобы UI и внешние клиенты видели
+    // состояние без отдельного запроса общих настроек.
+    oc["read_only"] = ReadOnlyMode::isEnabled();
     JsonArray apiFeatures = oc["api_features"].to<JsonArray>();
     for (int feature = 0; feature < SsvcApiCapabilities::FEATURE_COUNT; ++feature) {
         JsonObject item = apiFeatures.add<JsonObject>();
@@ -471,6 +476,40 @@ void appendRelayProbeStatus(JsonObject root, TwoWire* w, const std::vector<uint8
 #endif
 
 } // namespace
+
+void OpenConnectHandler::getGeneralSettings(AsyncWebServerRequest* request) {
+    AsyncJsonResponse* response = new AsyncJsonResponse();
+    JsonObject root = response->getRoot();
+    OpenConnectGeneralSettingsService::instance().read(
+        [&](OpenConnectGeneralConfig& s) { OpenConnectGeneralConfig::read(s, root); });
+    response->setLength();
+    request->send(response);
+}
+
+void OpenConnectHandler::putGeneralSettings(AsyncWebServerRequest* request, JsonVariant& json) {
+    if (!json.is<JsonObject>()) {
+        request->send(400, "application/json",
+                      R"({"success":false,"error":"body_must_be_object","message":"Тело запроса должно быть JSON-объектом"})");
+        return;
+    }
+
+    JsonObject body = json.as<JsonObject>();
+    if (!body["readOnly"].is<bool>()) {
+        request->send(400, "application/json",
+                      R"({"success":false,"error":"invalid_read_only","message":"Поле readOnly должно быть булевым"})");
+        return;
+    }
+
+    OpenConnectGeneralSettingsService::instance().update(
+        body, OpenConnectGeneralConfig::update, "rest");
+
+    AsyncJsonResponse* response = new AsyncJsonResponse();
+    JsonObject root = response->getRoot();
+    OpenConnectGeneralSettingsService::instance().read(
+        [&](OpenConnectGeneralConfig& s) { OpenConnectGeneralConfig::read(s, root); });
+    response->setLength();
+    request->send(response);
+}
 
 void OpenConnectHandler::getHardwareConfig(AsyncWebServerRequest* request) {
     auto& svc = OpenConnectHardwareSettingsService::instance();

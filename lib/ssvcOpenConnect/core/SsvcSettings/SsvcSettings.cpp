@@ -17,6 +17,7 @@
 
 #include "SsvcSettings.h"
 #include "SettingsSetterHandlers.h"
+#include "core/ReadOnlyMode/ReadOnlyMode.h"
 
 
 SsvcSettings *SsvcSettings::_ssvcSettings = nullptr;
@@ -50,6 +51,8 @@ bool SsvcSettings::load(const std::string &json) {
 
   if (doc["settings"].is<JsonObject>()) {
     updateStateFromJson(doc["settings"].as<JsonObject>());
+    const std::lock_guard<std::mutex> lock(*_snapshotMutex);
+    _settingsLoaded = true;
   }
 
   return true;
@@ -218,6 +221,11 @@ bool SsvcSettings::apiSsvcIsSupport() const { const std::lock_guard<std::mutex> 
 bool SsvcSettings::isSupportTails() const { const std::lock_guard<std::mutex> lock(*_snapshotMutex); return supportTails; }
 
 bool SsvcSettings::isSupportRelease() const { const std::lock_guard<std::mutex> lock(*_snapshotMutex); return !supportTails; }
+
+bool SsvcSettings::hasLoadedSettings() const {
+  const std::lock_guard<std::mutex> lock(*_snapshotMutex);
+  return _settingsLoaded;
+}
 
 bool SsvcSettings::isTailsBranchSetParam(const std::string& key) {
   // Хвосты и параллельный отбор клапанами №1/№3 таблицей точек — только 2.2.*.
@@ -1027,7 +1035,17 @@ void SsvcSettings::onProfileSave(JsonObject& dest) {
 }
 
 void SsvcSettings::onProfileApply(const JsonObject& src) {
-  applySettingsToController(src);
+  // В режиме «Только чтение» профиль не должен ни отправлять SET, ни
+  // переписывать локальный снимок настроек: контроллер остаётся как есть,
+  // а интерфейс продолжает показывать его фактические значения.
+  if (!applySettingsToController(src)) {
+    ESP_LOGW("SsvcSettings",
+             "onProfileApply: настройки SSVC не изменены (режим только чтения или очередь недоступна)");
+    // Часть пакетов могла всё же уйти (очередь отвергла не все) — перечитываем
+    // фактическое состояние контроллера, чтобы локальный снимок не разошёлся.
+    SsvcCommandsQueue::getQueue().getSettings();
+    return;
+  }
   updateStateFromJson(src);
   // Часть полей профиля нельзя передать контроллеру: в UART API нет SET для
   // hearts_pause, stab_limit_*, tp_filter, tp2_shift, signal_*, backlight и
@@ -1269,15 +1287,20 @@ void SsvcSettings::updateStateFromJson(const JsonObject& src) {
     }
 }
 
-void SsvcSettings::applySettingsToController(const JsonVariant json) const {
-    if (json.isNull()) return;
+bool SsvcSettings::applySettingsToController(const JsonVariant json) {
+    if (json.isNull()) return true;
+    if (ReadOnlyMode::isEnabled()) {
+        ESP_LOGW("SsvcSettings",
+                 "applySettingsToController: включён режим только чтения — SET не отправлены");
+        return false;
+    }
 
     // Извлекаем объект настроек
     const JsonObject settings = json["ssvcSettings"].is<JsonObject>()
                           ? json["ssvcSettings"].as<JsonObject>()
                           : json.as<JsonObject>();
 
-    if (settings.isNull()) return;
+    if (settings.isNull()) return true;
 
     // Снимок полей под мьютексом: updateStateFromJson() может переписать их
     // из задачи телеметрии, пока здесь сравниваются значения. Без снимка
@@ -1285,6 +1308,7 @@ void SsvcSettings::applySettingsToController(const JsonVariant json) const {
     std::tuple<float, int> headsSnapshot;
     std::tuple<float, int> heartsSnapshot;
     std::tuple<float, int> tailsSnapshot;
+    float tailsTempSnapshot = 0.0f;
     std::tuple<float, int> lateHeadsSnapshot;
     std::tuple<float, int> parallelSnapshot;
     std::tuple<float, int> parallelV1Snapshot;
@@ -1311,6 +1335,7 @@ void SsvcSettings::applySettingsToController(const JsonVariant json) const {
         headsSnapshot = heads;
         heartsSnapshot = hearts;
         tailsSnapshot = tails;
+        tailsTempSnapshot = tails_temp;
         lateHeadsSnapshot = late_heads;
         parallelSnapshot = parallel;
         parallelV1Snapshot = parallel_v1;
@@ -1506,5 +1531,49 @@ void SsvcSettings::applySettingsToController(const JsonVariant json) const {
         }
     }
 
-    builder.applySettings();
+    // Пока Builder применял поля, он мутировал глобальный снимок по одному
+    // полю (setHeads и т.п.). Если отправка не удалась или режим «Только
+    // чтение» включился посреди запроса, локальный снимок должен вернуться к
+    // прежним значениям: иначе интерфейс показал бы значения, которых нет на
+    // контроллере. Снимок уже собран под мьютексом выше.
+    const bool queued = builder.applySettings();
+    const bool readOnlyNow = ReadOnlyMode::isEnabled();
+    if (!queued || readOnlyNow) {
+        {
+            const std::lock_guard<std::mutex> lock(*_snapshotMutex);
+            heads = headsSnapshot;
+            hearts = heartsSnapshot;
+            tails = tailsSnapshot;
+            tails_temp = tailsTempSnapshot;
+            late_heads = lateHeadsSnapshot;
+            parallel = parallelSnapshot;
+            parallel_v1 = parallelV1Snapshot;
+            parallel_v3 = parallelV3Snapshot;
+            valve_bw = valveBwSnapshot;
+            heads_final = headsFinalSnapshot;
+            hyst = hystSnapshot;
+            decrement = decrementSnapshot;
+            formula = formulaSnapshot;
+            tank_mmhg = tankMmhgSnapshot;
+            heads_timer = headsTimerSnapshot;
+            hearts_timer = heartsTimerSnapshot;
+            start_delay = startDelaySnapshot;
+            hearts_finish_temp = heartsFinishTempSnapshot;
+            formula_start_temp = formulaStartTempSnapshot;
+            release_speed = releaseSpeedSnapshot;
+            release_timer = releaseTimerSnapshot;
+            late_heads_timer = lateHeadsTimerSnapshot;
+            predec = predecSnapshot;
+            extended_heads = extendedHeadsSnapshot;
+        }
+        if (!queued) {
+            ESP_LOGE("SsvcSettings",
+                     "applySettingsToController: не все SET попали в очередь — снимок восстановлен");
+        } else {
+            ESP_LOGW("SsvcSettings",
+                     "applySettingsToController: включён режим только чтения во время отправки — снимок восстановлен");
+        }
+        return false;
+    }
+    return true;
 }

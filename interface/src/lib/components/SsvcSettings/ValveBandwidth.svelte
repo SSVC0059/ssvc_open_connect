@@ -14,9 +14,10 @@
 	import { formatFlow, formatRuNumber } from '$lib/utils/formatters';
 	import Pencil from '~icons/tabler/pencil';
 
-	const { settings, onSave } = $props<{
+	const { settings, onSave, readOnly = false } = $props<{
 		settings: SsvcSettings;
 		onSave: (field: string, value: any) => void;
+		readOnly?: boolean;
 	}>();
 
 </script>
@@ -36,6 +37,7 @@
 			<div class="shrink-0">
 				<EditNumbersModal
 					showValue={false}
+					disabled={readOnly}
 					formatValue={formatRuNumber}
 					onSave={(newValues) =>
 						onSave('valve_bw', [newValues[0].value, newValues[1].value, newValues[2].value])}

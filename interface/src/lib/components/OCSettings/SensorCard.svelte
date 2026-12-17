@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { updateAlarmThresholds, updateSensorZone } from '$lib/api/ssvcApi';
-	import { availableZones } from '$lib/components/OCSettings/OSSettingsHelper';
+	import { availableZones, getZoneDescription } from '$lib/components/OCSettings/OSSettingsHelper';
 	import type { AlarmThresholdsState, ThresholdSettings, SensorReading } from '$lib/types/Sensors';
 	import ThresholdCalculatorModal from './ThresholdCalculatorModal.svelte';
+	import SettingRow from '$lib/components/SsvcSettings/SettingRow.svelte';
 
 	let {
 		sensor,
@@ -161,21 +162,23 @@
 </script>
 
 {#if sensor}
-	<div class="border-base-content/10 flex min-w-0 flex-col gap-3 rounded-xl border p-3">
+	<article class="border-base-content/10 flex min-w-0 flex-col gap-3 rounded-xl border p-3">
 		{#if error}
-			<p class="text-error text-xs">{error}</p>
+			<p class="text-error text-xs" role="alert">{error}</p>
 		{/if}
 
 		<div class="flex flex-wrap items-start justify-between gap-2">
 			<div class="min-w-0">
-				<p class="text-base-content/60 text-xs">Адрес</p>
-				<p class="truncate font-mono text-xs" title={sensor.address}>{sensor.address}</p>
+				<p class="text-base-content/60 text-xs">Зона · адрес</p>
+				<p class="truncate font-mono text-xs" title={sensor.address}>
+					<span class="font-sans">{getZoneDescription(sensor.zone ?? 'unknown')}</span> · {sensor.address}
+				</p>
 			</div>
 			<div class="text-right">
 				<p class="text-base-content/60 text-xs">
 					{isTemperature ? 'Температура' : isPressure ? 'Давление' : 'Значение'}
 				</p>
-				<p class="text-lg leading-tight font-semibold">
+				<p class="text-lg leading-tight font-semibold tabular-nums">
 					{sensor.data?.v?.toFixed(2) ?? '--'}
 					<span class="text-sm font-medium">{unit}</span>
 				</p>
@@ -222,49 +225,40 @@
 		{/if}
 
 		{#if editingSensor === sensor.address}
-			<div class="flex flex-col gap-3">
-				<div class="grid gap-2">
+			<div class="border-base-content/10 flex flex-col gap-3 border-t pt-3">
+				<div class="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr))]">
 					<label class="grid gap-1">
-						<span class="text-xs font-medium">Минимум ({unit})</span>
-						<span class="flex items-center gap-1">
-							<input
-								type="number"
-								bind:value={minThreshold}
-								class="input input-bordered input-sm w-full"
-								min="0"
-								step="0.01"
-								max="1000"
-							/>
-							<span class="text-base-content/60 text-xs">{unit}</span>
-						</span>
+						<span class="text-base-content/60 text-xs font-medium">Минимум, {unit}</span>
+						<input
+							type="number"
+							bind:value={minThreshold}
+							class="input input-bordered input-sm w-full"
+							min="0"
+							step="0.01"
+							max="1000"
+						/>
 					</label>
 					<label class="grid gap-1">
-						<span class="text-xs font-medium">Порог предупреждения ({unit})</span>
-						<span class="flex items-center gap-1">
-							<input
-								type="number"
-								bind:value={dangerousThreshold}
-								class="input input-bordered input-sm w-full"
-								min="0"
-								step="0.01"
-								max="1000"
-							/>
-							<span class="text-base-content/60 text-xs">{unit}</span>
-						</span>
+						<span class="text-base-content/60 text-xs font-medium">Предупреждение, {unit}</span>
+						<input
+							type="number"
+							bind:value={dangerousThreshold}
+							class="input input-bordered input-sm w-full"
+							min="0"
+							step="0.01"
+							max="1000"
+						/>
 					</label>
 					<label class="grid gap-1">
-						<span class="text-xs font-medium">Критический порог ({unit})</span>
-						<span class="flex items-center gap-1">
-							<input
-								type="number"
-								bind:value={criticalThreshold}
-								class="input input-bordered input-sm w-full"
-								min="0"
-								step="0.01"
-								max="1000"
-							/>
-							<span class="text-base-content/60 text-xs">{unit}</span>
-						</span>
+						<span class="text-base-content/60 text-xs font-medium">Критический, {unit}</span>
+						<input
+							type="number"
+							bind:value={criticalThreshold}
+							class="input input-bordered input-sm w-full"
+							min="0"
+							step="0.01"
+							max="1000"
+						/>
 					</label>
 				</div>
 				<div class="flex flex-wrap gap-2">
@@ -298,43 +292,47 @@
 				</div>
 			</div>
 		{:else}
-			<div class="flex flex-col gap-2">
-				<button onclick={() => startEditing(sensor)} class="btn btn-primary btn-sm self-start">
-					Пороги
-				</button>
-				<div class="flex items-center gap-2">
-					<select
-						class="select select-bordered select-sm min-w-0 flex-1"
-						value={getSelectedZone(sensor.address)}
-						onchange={(e) => handleZoneChange(sensor.address, e)}
-						disabled={movingSensor === sensor.address}
-						aria-label="Зона датчика {sensor.address}"
-					>
-						<option value="">Зона...</option>
-						{#each availableZones as zoneOption}
-							<option
-								value={zoneOption.value}
-								disabled={sensor.zone ? zoneOption.value === sensor.zone : false}
-							>
-								{zoneOption.label}
-							</option>
-						{/each}
-					</select>
-					<button
-						onclick={() => moveSensor(sensor.address)}
-						class="btn btn-sm"
-						disabled={movingSensor === sensor.address || !getSelectedZone(sensor.address)}
-					>
-						{#if movingSensor === sensor.address}
-							<span class="loading loading-spinner loading-xs" aria-hidden="true"></span>
-						{:else}
-							Переместить
-						{/if}
+			<div class="border-base-content/10 flex min-w-0 flex-col border-t">
+				<SettingRow label="Пороги">
+					<button onclick={() => startEditing(sensor)} class="btn btn-primary btn-sm">
+						Настроить
 					</button>
-				</div>
+				</SettingRow>
+				<SettingRow label="Зона">
+					<div class="flex min-w-0 items-center gap-1.5">
+						<select
+							class="select select-bordered select-sm w-48 max-w-full"
+							value={getSelectedZone(sensor.address)}
+							onchange={(e) => handleZoneChange(sensor.address, e)}
+							disabled={movingSensor === sensor.address}
+							aria-label="Зона датчика {sensor.address}"
+						>
+							<option value="">Зона...</option>
+							{#each availableZones as zoneOption}
+								<option
+									value={zoneOption.value}
+									disabled={sensor.zone ? zoneOption.value === sensor.zone : false}
+								>
+									{zoneOption.label}
+								</option>
+							{/each}
+						</select>
+						<button
+							onclick={() => moveSensor(sensor.address)}
+							class="btn btn-sm"
+							disabled={movingSensor === sensor.address || !getSelectedZone(sensor.address)}
+						>
+							{#if movingSensor === sensor.address}
+								<span class="loading loading-spinner loading-xs" aria-hidden="true"></span>
+							{:else}
+								Переместить
+							{/if}
+						</button>
+					</div>
+				</SettingRow>
 			</div>
 		{/if}
-	</div>
+	</article>
 
 	{#if isPressure}
 		<ThresholdCalculatorModal

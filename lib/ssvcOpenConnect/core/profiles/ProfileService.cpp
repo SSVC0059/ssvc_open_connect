@@ -1,13 +1,14 @@
 #include "ProfileService.h"
 #include "commons/JsonSpiRamAllocator.h"
+#include "core/ReadOnlyMode/ReadOnlyMode.h"
 #include <ctime>
 #include <ArduinoJson.h>
 #include <set>
 #include <list>
+#include <cstring>
 #include "esp_log.h"
 
 static const char* TAG = "ProfileService";
-static JsonSpiRamAllocator s_profileJsonAllocator;
 
 // Initialize the static instance pointer
 ProfileService* ProfileService::_instance = nullptr;
@@ -21,13 +22,15 @@ ProfileService* ProfileService::getInstance() {
 }
 
 void ProfileService::begin(FS* fs) {
+    const std::lock_guard<std::recursive_mutex> lock(_mutex);
     _fs = fs;
     if (!_fs->exists(_profilesDir)) {
         _fs->mkdir(_profilesDir);
     }
 
     bool metadataModified = false;
-    JsonDocument metadataDoc(&s_profileJsonAllocator);
+    JsonSpiRamAllocator jsonAlloc0;
+    JsonDocument metadataDoc(&jsonAlloc0);
     bool metadataExists = _readMetadata(metadataDoc);
 
     if (!metadataExists || !metadataDoc.is<JsonArray>()) {
@@ -105,6 +108,7 @@ void ProfileService::begin(FS* fs) {
 ProfileService::ProfileService() = default;
 
 void ProfileService::subscribe(IProfileObserver* observer) {
+    const std::lock_guard<std::recursive_mutex> lock(_mutex);
     if (observer) {
         _observers.push_back(observer);
     }
@@ -158,7 +162,8 @@ bool ProfileService::_writeMetadata(const JsonDocument& doc) const {
 }
 
 bool ProfileService::_getProfileMetadata(const String& profileId, JsonObject& profileObj) const {
-    JsonDocument doc(&s_profileJsonAllocator);
+    JsonSpiRamAllocator jsonAlloc1;
+    JsonDocument doc(&jsonAlloc1);
     if (!_readMetadata(doc)) {
         return false;
     }
@@ -182,7 +187,8 @@ bool ProfileService::_profileFileExists(const String& profileId) const {
 
 String ProfileService::_generateNewProfileId() const {
     ESP_LOGD(TAG, "_generateNewProfileId: Entry"); // Логирование входа
-    JsonDocument metadataDoc(&s_profileJsonAllocator);
+    JsonSpiRamAllocator jsonAlloc2;
+    JsonDocument metadataDoc(&jsonAlloc2);
     if (!_readMetadata(metadataDoc)) {
         ESP_LOGW(TAG, "_generateNewProfileId: Failed to read metadata, initializing new array."); // Логирование предупреждения
         metadataDoc.to<JsonArray>();
@@ -232,8 +238,10 @@ String ProfileService::_generateNewProfileId() const {
 
 // Profile management methods
 std::vector<ProfileMetadata> ProfileService::getProfileList() const {
+    const std::lock_guard<std::recursive_mutex> lock(_mutex);
     std::vector<ProfileMetadata> profiles;
-    JsonDocument doc(&s_profileJsonAllocator);
+    JsonSpiRamAllocator jsonAlloc3;
+    JsonDocument doc(&jsonAlloc3);
     if (!_readMetadata(doc)) {
         return profiles;
     }
@@ -251,7 +259,9 @@ std::vector<ProfileMetadata> ProfileService::getProfileList() const {
 }
 
 String ProfileService::getActiveProfileId() const {
-    JsonDocument doc(&s_profileJsonAllocator);
+    const std::lock_guard<std::recursive_mutex> lock(_mutex);
+    JsonSpiRamAllocator jsonAlloc4;
+    JsonDocument doc(&jsonAlloc4);
     if (!_readMetadata(doc)) {
         return "";
     }
@@ -264,7 +274,8 @@ String ProfileService::getActiveProfileId() const {
     return "";
 }
 
-bool ProfileService::_applyProfileInternal(const String& profileId) const {
+bool ProfileService::_applyProfileInternal(const String& profileId, const char* skipKey,
+                                           const char* onlyKey) const {
     const String filePath = String(_profilesDir) + "/" + profileId + ".json";
     File profileFile = _fs->open(filePath, "r");
     if (!profileFile) {
@@ -272,7 +283,8 @@ bool ProfileService::_applyProfileInternal(const String& profileId) const {
         return false;
     }
 
-    JsonDocument doc(&s_profileJsonAllocator);
+    JsonSpiRamAllocator jsonAlloc5;
+    JsonDocument doc(&jsonAlloc5);
     const DeserializationError error = deserializeJson(doc, profileFile);
     profileFile.close();
     if (error) {
@@ -284,6 +296,12 @@ bool ProfileService::_applyProfileInternal(const String& profileId) const {
 
     for (auto* observer : _observers) {
         const char* key = observer->getProfileKey();
+        if (skipKey != nullptr && strcmp(key, skipKey) == 0) {
+            continue;
+        }
+        if (onlyKey != nullptr && strcmp(key, onlyKey) != 0) {
+            continue;
+        }
         if (root[key].is<JsonObject>()) {
             observer->onProfileApply(root[key].as<JsonObject>());
         }
@@ -292,6 +310,7 @@ bool ProfileService::_applyProfileInternal(const String& profileId) const {
 }
 
 String ProfileService::createProfile(const String& displayName, const JsonObject& content) const {
+    const std::lock_guard<std::recursive_mutex> lock(_mutex);
     String newProfileId = _generateNewProfileId();
     if (_createOrUpdateProfile(newProfileId, displayName, content)) {
         return newProfileId;
@@ -300,7 +319,8 @@ String ProfileService::createProfile(const String& displayName, const JsonObject
 }
 
 bool ProfileService::_createOrUpdateProfile(const String& profileId, const String& displayName, const JsonObject& content) const {
-    JsonDocument profileDoc(&s_profileJsonAllocator);
+    JsonSpiRamAllocator jsonAlloc6;
+    JsonDocument profileDoc(&jsonAlloc6);
     JsonObject profileRoot;
 
     if (!content.isNull()) {
@@ -338,7 +358,8 @@ bool ProfileService::_createOrUpdateProfile(const String& profileId, const Strin
     profileFile.close();
 
     // 2. Update metadata
-    JsonDocument metadataDoc(&s_profileJsonAllocator);
+    JsonSpiRamAllocator jsonAlloc7;
+    JsonDocument metadataDoc(&jsonAlloc7);
     if (!_readMetadata(metadataDoc)) {
         metadataDoc.to<JsonArray>();
     }
@@ -365,6 +386,7 @@ bool ProfileService::_createOrUpdateProfile(const String& profileId, const Strin
 }
 
 bool ProfileService::deleteProfile(const String& profileId) const {
+    const std::lock_guard<std::recursive_mutex> lock(_mutex);
     // 1. Delete the actual profile data file
     const String filePath = String(_profilesDir) + "/" + profileId + ".json";
     if (_fs->exists(filePath)) {
@@ -377,7 +399,8 @@ bool ProfileService::deleteProfile(const String& profileId) const {
     }
 
     // 2. Remove from metadata
-    JsonDocument metadataDoc(&s_profileJsonAllocator);
+    JsonSpiRamAllocator jsonAlloc8;
+    JsonDocument metadataDoc(&jsonAlloc8);
     if (!_readMetadata(metadataDoc)) {
         return false;
     }
@@ -395,7 +418,8 @@ bool ProfileService::deleteProfile(const String& profileId) const {
 
 // Новая вспомогательная функция для обновления метаданных после создания нового профиля
 bool ProfileService::_addProfileToMetadata(const String& profileId, const String& displayName) const {
-    JsonDocument metadataDoc(&s_profileJsonAllocator);
+    JsonSpiRamAllocator jsonAlloc9;
+    JsonDocument metadataDoc(&jsonAlloc9);
     if (!_readMetadata(metadataDoc)) {
         ESP_LOGW(TAG, "_addProfileToMetadata: Failed to read metadata, initializing new array.");
         metadataDoc.to<JsonArray>();
@@ -413,6 +437,7 @@ bool ProfileService::_addProfileToMetadata(const String& profileId, const String
 }
 
 String ProfileService::copyProfile(const String& sourceProfileId, const String& newDisplayName) const {
+    const std::lock_guard<std::recursive_mutex> lock(_mutex);
     ESP_LOGI(TAG, "copyProfile: Entry. sourceProfileId=%s, newDisplayName=%s", sourceProfileId.c_str(), newDisplayName.c_str());
 
     if (!_profileFileExists(sourceProfileId)) {
@@ -430,7 +455,8 @@ String ProfileService::copyProfile(const String& sourceProfileId, const String& 
     }
     ESP_LOGI(TAG, "copyProfile: Source profile content retrieved successfully.");
 
-    JsonDocument profileDoc(&s_profileJsonAllocator);
+    JsonSpiRamAllocator jsonAlloc10;
+    JsonDocument profileDoc(&jsonAlloc10);
     const DeserializationError error = deserializeJson(profileDoc, sourceProfileContent);
     if (error) {
         ESP_LOGE(TAG, "copyProfile: Failed to deserialize source profile content for copying: %s", error.c_str());
@@ -470,7 +496,9 @@ String ProfileService::copyProfile(const String& sourceProfileId, const String& 
 }
 
 bool ProfileService::updateProfile(const String& profileId, const String& newDisplayName) const {
-    JsonDocument metadataDoc(&s_profileJsonAllocator);
+    const std::lock_guard<std::recursive_mutex> lock(_mutex);
+    JsonSpiRamAllocator jsonAlloc11;
+    JsonDocument metadataDoc(&jsonAlloc11);
     if (!_readMetadata(metadataDoc)) {
         return false;
     }
@@ -502,7 +530,8 @@ bool ProfileService::updateProfile(const String& profileId, const String& newDis
             return false;
         }
 
-        JsonDocument profileDoc(&s_profileJsonAllocator);
+        JsonSpiRamAllocator jsonAlloc12;
+        JsonDocument profileDoc(&jsonAlloc12);
         DeserializationError error = deserializeJson(profileDoc, profileFileRead);
         profileFileRead.close();
 
@@ -526,7 +555,8 @@ bool ProfileService::updateProfile(const String& profileId, const String& newDis
 }
 
 bool ProfileService::_setActiveProfileInternal(const String& profileId) const {
-    JsonDocument metadataDoc(&s_profileJsonAllocator);
+    JsonSpiRamAllocator jsonAlloc13;
+    JsonDocument metadataDoc(&jsonAlloc13);
     if (!_readMetadata(metadataDoc)) {
         return false;
     }
@@ -551,6 +581,11 @@ bool ProfileService::_setActiveProfileInternal(const String& profileId) const {
 }
 
 bool ProfileService::setActiveAndApplyProfile(const String& profileId) const {
+    const std::lock_guard<std::recursive_mutex> lock(_mutex);
+    if (ReadOnlyMode::isEnabled()) {
+        ESP_LOGW(TAG, "setActiveAndApplyProfile: включён режим только чтения — профиль не применён");
+        return false;
+    }
     ESP_LOGI(TAG, "setActiveAndApplyProfile: Attempting to set profile %s as active and apply it.", profileId.c_str());
 
     // 1. Set the profile as active in metadata
@@ -572,16 +607,31 @@ bool ProfileService::setActiveAndApplyProfile(const String& profileId) const {
     return true;
 }
 
-bool ProfileService::applyActiveProfileObservers() const {
+bool ProfileService::applyActiveProfileObservers(const char* skipKey) const {
+    const std::lock_guard<std::recursive_mutex> lock(_mutex);
     const String id = getActiveProfileId();
     if (id.isEmpty()) {
         ESP_LOGW(TAG, "applyActiveProfileObservers: no active profile");
         return false;
     }
-    return _applyProfileInternal(id);
+    return _applyProfileInternal(id, skipKey);
+}
+
+bool ProfileService::applyActiveProfileObserver(const char* onlyKey) const {
+    const std::lock_guard<std::recursive_mutex> lock(_mutex);
+    if (onlyKey == nullptr) {
+        return false;
+    }
+    const String id = getActiveProfileId();
+    if (id.isEmpty()) {
+        ESP_LOGW(TAG, "applyActiveProfileObserver: no active profile");
+        return false;
+    }
+    return _applyProfileInternal(id, nullptr, onlyKey);
 }
 
 bool ProfileService::getProfileContent(const String& profileId, String& dest) const {
+    const std::lock_guard<std::recursive_mutex> lock(_mutex);
     const String filePath = String(_profilesDir) + "/" + profileId + ".json";
     File profileFile = _fs->open(filePath, "r");
     if (!profileFile) {
@@ -589,7 +639,8 @@ bool ProfileService::getProfileContent(const String& profileId, String& dest) co
         return false;
     }
 
-    JsonDocument doc(&s_profileJsonAllocator);
+    JsonSpiRamAllocator jsonAlloc14;
+    JsonDocument doc(&jsonAlloc14);
     const DeserializationError error = deserializeJson(doc, profileFile);
     profileFile.close();
     if (error) {
@@ -602,9 +653,11 @@ bool ProfileService::getProfileContent(const String& profileId, String& dest) co
 }
 
 void ProfileService::getProfileListAsJson(String& dest) const {
+    const std::lock_guard<std::recursive_mutex> lock(_mutex);
     const auto profileList = getProfileList();
 
-    JsonDocument doc(&s_profileJsonAllocator);
+    JsonSpiRamAllocator jsonAlloc15;
+    JsonDocument doc(&jsonAlloc15);
     const auto array = doc.to<JsonArray>();
 
     for (const auto& meta : profileList) {
@@ -619,6 +672,7 @@ void ProfileService::getProfileListAsJson(String& dest) const {
 }
 
 bool ProfileService::saveCurrentSettingsToProfile(const String& profileId) const {
+    const std::lock_guard<std::recursive_mutex> lock(_mutex);
     // 1. Убедимся, что профиль существует
     if (!_profileFileExists(profileId)) {
         ESP_LOGE(TAG, "Cannot save settings. Profile ID '%s' not found.", profileId.c_str());
@@ -626,7 +680,8 @@ bool ProfileService::saveCurrentSettingsToProfile(const String& profileId) const
     }
 
     // 2. Получим текущее имя профиля из метаданных
-    JsonDocument metadataDoc(&s_profileJsonAllocator);
+    JsonSpiRamAllocator jsonAlloc16;
+    JsonDocument metadataDoc(&jsonAlloc16);
     if (!_readMetadata(metadataDoc)) {
         ESP_LOGE(TAG, "Failed to read metadata to get profile name for update.");
         return false;
@@ -657,13 +712,15 @@ bool ProfileService::saveCurrentSettingsToProfile(const String& profileId) const
 }
 
 bool ProfileService::updateProfileContent(const String& profileId, const JsonObject& content) const {
+    const std::lock_guard<std::recursive_mutex> lock(_mutex);
     const String filePath = String(_profilesDir) + "/" + profileId + ".json";
     if (!_fs->exists(filePath)) {
         ESP_LOGE(TAG, "Profile file not found for content update: %s", filePath.c_str());
         return false;
     }
 
-    JsonDocument doc(&s_profileJsonAllocator);
+    JsonSpiRamAllocator jsonAlloc17;
+    JsonDocument doc(&jsonAlloc17);
     File profileFileRead = _fs->open(filePath, "r");
     if (!profileFileRead) {
         ESP_LOGE(TAG, "Failed to open profile data file for reading during content update: %s", filePath.c_str());
@@ -678,7 +735,8 @@ bool ProfileService::updateProfileContent(const String& profileId, const JsonObj
     }
 
     // Создаем временный документ с исходным содержимым для проверки изменений.
-    JsonDocument originalDoc(&s_profileJsonAllocator);
+    JsonSpiRamAllocator jsonAlloc18;
+    JsonDocument originalDoc(&jsonAlloc18);
     originalDoc.set(doc);
 
     // Применяем изменения из объекта 'content'.

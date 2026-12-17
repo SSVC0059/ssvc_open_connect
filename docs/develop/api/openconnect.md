@@ -39,6 +39,7 @@ curl -X GET http://DEVICE_IP/rest/oc/info \
         "version": "0.2.9.1",
         "is_support_api": true,
         "is_support_release": false,
+        "read_only": false,
         "api_min": "1.7",
         "api_target": "1.10",
         "api_compatibility": "supported",
@@ -127,6 +128,42 @@ curl -X GET http://DEVICE_IP/rest/oc/snapshot \
 *   **`200 OK`**: снимок состояния; недоступные части перечислены в `partial`.
 *   **`401 Unauthorized`**: нет токена, токен неверен или принадлежит гостю
     (маршрут только для администратора).
+
+---
+
+## Общие настройки Open Connect
+
+Хранят опции Open Connect, не относящиеся к профилю ректификации. Сейчас там
+одно поле — режим «Только чтение».
+
+**Эндпоинты:** `GET /rest/oc/general-settings`, `PUT /rest/oc/general-settings`
+
+**Аутентификация:** требуется вход (`IS_AUTHENTICATED`).
+
+### Пример запроса
+
+```bash
+curl -X GET http://DEVICE_IP/rest/oc/general-settings      -H "Authorization: Bearer YOUR_AUTH_TOKEN"
+
+curl -X PUT http://DEVICE_IP/rest/oc/general-settings      -H "Authorization: Bearer YOUR_AUTH_TOKEN"      -H "Content-Type: application/json"      -d '{"readOnly": true}'
+```
+
+### Поля
+
+| Поле | Тип | По умолчанию | Что делает |
+|------|-----|--------------|------------|
+| `readOnly` | boolean | `false` | Запрещает отправку `SET` в SSVC из любого канала: `/rest/settings`, `/rest/profiles/set-active`, `/rest/commands` (`set`), MQTT, ботов и ректификации. Чтение, `GET_SETTINGS`, `VERSION`, `STATUS`, `START`/`STOP`/`PAUSE`/`RESUME`/`NEXT` работают |
+
+Значение сохраняется в `/config/oc_general.json` и дублируется в
+`/rest/oc/info` как `oc.read_only`. Попытка `PUT /rest/settings`,
+`POST /rest/profiles/set-active` или команды `set` в этом режиме отвечает
+`409 Conflict` с `{"success":false,"error":"read_only","message":"..."}`.
+
+### Ответы
+
+*   **`200 OK`**: текущие общие настройки (после `PUT` — уже сохранённые).
+*   **`400 Bad Request`**: тело не JSON-объект или `readOnly` не boolean.
+*   **`401 Unauthorized`**: ошибка аутентификации.
 
 ---
 

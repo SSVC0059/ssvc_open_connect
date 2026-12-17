@@ -10,14 +10,15 @@
 	import { notifications } from '$lib/components/toasts/notifications';
 	import { getActiveProfile, saveCurrentSettingsToProfile } from '$lib/api/Profiles';
 	import GeneralSettings from '$lib/components/SsvcSettings/GeneralSettings.svelte';
-	import ValveBandwidth from '$lib/components/SsvcSettings/ValveBandwidth.svelte';
-	import SpeedSettings from '$lib/components/SsvcSettings/SpeedSettings.svelte';
-	import ParallelValve from '$lib/components/SsvcSettings/ParallelValve.svelte';
-	import { hasParallelSettings } from '$lib/utils/parallelSupport';
+	import FlowSettings from '$lib/components/SsvcSettings/FlowSettings.svelte';
+	import { readOnly, refreshReadOnlyState } from '$lib/stores/readOnly';
 	import TabbedPage from '$lib/components/ui/TabbedPage.svelte';
 	import type { TabItem } from '$lib/components/ui/TabbedPage.svelte';
 
 	let ssvcSettings = $state<SsvcSettings | null>();
+	// Пока режим «Только чтение» не перечитан с контроллера, поля не показываем:
+	// иначе при прямом открытии страницы они на мгновение доступны для правки.
+	let readOnlyChecked = $state(false);
 	// Возможности API подключённого контроллера: по ним поля, появившиеся в
 	// новых версиях API, показываются неактивными с пояснением.
 	let apiFeatures = $state<OcApiFeature[]>([]);
@@ -92,6 +93,13 @@
 	}
 
 	async function saveChanges(field: string, value: unknown) {
+		if ($readOnly) {
+			notifications.warning(
+				'Режим «Только чтение»: отправка настроек SSVC запрещена',
+				5000
+			);
+			return;
+		}
 		const result = await updateSetting(field, value);
 		if (result) {
 			notifications.success('Настройка сохранена', 5000);
@@ -115,42 +123,40 @@
 		props: Record<string, unknown>;
 	}
 
-	const availableTabs = $derived(computeTabs(ssvcSettings, firmwareMode));
+	const availableTabs = $derived(computeTabs(ssvcSettings, firmwareMode, $readOnly));
 
-	function computeTabs(settings: SsvcSettings | null | undefined, mode: string | undefined): Tab[] {
+	function computeTabs(
+		settings: SsvcSettings | null | undefined,
+		mode: string | undefined,
+		isReadOnly: boolean
+	): Tab[] {
 		if (!settings) return [];
 
-		const tabs: Tab[] = [
+		// Клапаны, параметры отбора и параллельный отбор — одна вкладка
+		// «Отбор»: раньше это были три вкладки, две из которых содержали по
+		// нескольку полей. Внутри подсекции сохраняют отдельные data-setting.
+		return [
 			{
 				id: 'general',
 				title: 'Общие',
 				component: GeneralSettings,
-				props: { settings, onSave: saveChanges, apiFeatures, isSupportRelease, tp1Target, firmwareMode }
+				props: {
+					settings,
+					onSave: saveChanges,
+					apiFeatures,
+					isSupportRelease,
+					tp1Target,
+					firmwareMode,
+					readOnly: isReadOnly
+				}
 			},
 			{
-				id: 'valve-bandwidth',
-				title: 'Клапаны',
-				component: ValveBandwidth,
-				props: { settings, onSave: saveChanges }
-			},
-			{
-				id: 'speed',
-				title: 'Параметры отбора',
-				component: SpeedSettings,
-				props: { settings, onSave: saveChanges, firmwareMode }
+				id: 'flow',
+				title: 'Отбор',
+				component: FlowSettings,
+				props: { settings, onSave: saveChanges, firmwareMode, readOnly: isReadOnly }
 			}
 		];
-
-		if (hasParallelSettings(settings)) {
-			tabs.push({
-				id: 'parallel',
-				title: 'Параллельный отбор',
-				component: ParallelValve,
-				props: { settings, onSave: saveChanges, firmwareMode }
-			});
-		}
-
-		return tabs;
 	}
 
 	/**
@@ -170,6 +176,12 @@
 		// Сброс кеша /rest/oc/info (переподключение) должен перечитать гейты
 		// возможностей API, иначе они останутся от прошлого подключения.
 		void $infoCacheVersion;
+		// Режим «Только чтение» могли переключить в другой вкладке — уточняем
+		// состояние перед отрисовкой полей.
+		readOnlyChecked = false;
+		void refreshReadOnlyState().finally(() => {
+			readOnlyChecked = true;
+		});
 		// Новое поколение контроллера: старый target к новым порогам не применять.
 		tp1Target = null;
 		tp1RequestId += 1;
@@ -190,17 +202,27 @@
 
 </script>
 
-{#if !ssvcSettings}
+{#if !ssvcSettings || !readOnlyChecked}
 	<div class="flex items-center gap-2 py-3">
 		<span class="loading loading-spinner loading-sm text-primary" aria-hidden="true"></span>
 		<p class="text-base-content/60 text-sm">Загрузка настроек SSVC…</p>
 	</div>
 {:else}
+	{#if $readOnly}
+		<div class="alert alert-warning alert-soft mb-4 text-sm" role="status">
+			<span>
+				Режим «Только чтение»: отправка команд SET в SSVC запрещена, настройки доступны
+				только для просмотра. Отключить режим можно в
+				<a class="link" href="/oc/settings?tab=general">настройках Open Connect → Общие</a>.
+			</span>
+		</div>
+	{/if}
 	<TabbedPage
 		tabs={tabItems}
 		sectionIdPrefix="oc-ssvc"
 		mobileTitle="Настройки SSVC"
 		onRefresh={loadSsvcSettings}
 		sectionBodyCard={true}
+		tabAliases={{ 'valve-bandwidth': 'flow', speed: 'flow', parallel: 'flow' }}
 	/>
 {/if}

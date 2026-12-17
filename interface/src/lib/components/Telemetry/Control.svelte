@@ -14,10 +14,16 @@
 	import ChangeStageModal from '$lib/components/Telemetry/ChangeStageModal.svelte';
 	import { sendCommand } from '$lib/api/ssvcApi';
 	import ProfileSelector from '$lib/components/profiles/ProfileSelector.svelte';
+	import { readOnly, readOnlyInitialized, refreshReadOnlyState } from '$lib/stores/readOnly';
+	import { onMount } from 'svelte';
 
 	const { status } = $props<{
 		status: RectStatus | undefined;
 	}>();
+
+	onMount(() => {
+		void refreshReadOnlyState();
+	});
 
 	function confirmModalStop() {
 		modals.open(ConfirmDialog, {
@@ -80,6 +86,26 @@
 	}
 
 	function confirmModalStart() {
+		// Пока режим не прочитан, ведём себя как в «Только чтение»: мастер
+		// запуска отправляет SET, а нажимать его до ответа сервера нельзя.
+		if ($readOnly || !$readOnlyInitialized) {
+			// В режиме «Только чтение» менять настройки перед стартом нельзя,
+			// поэтому мастер запуска (он отправляет SET) заменён подтверждением.
+			modals.open(ConfirmDialog, {
+				title: 'Запуск ректификации',
+				message:
+					'Режим «Только чтение»: настройки контроллера не изменяются. Запустить ректификацию с текущими настройками?',
+				labels: {
+					cancel: { label: 'Нет', icon: Cancel },
+					confirm: { label: 'Запустить', icon: Check }
+				},
+				onConfirm: () => {
+					modals.close();
+					sendRequest('start');
+				}
+			});
+			return;
+		}
 		modals.open(StartWizard, {
 			onConfirm: () => {
 				modals.close();
@@ -175,14 +201,16 @@
 		</button>
 	</div>
 
-	<button
-		type="button"
-		class="btn btn-block stage-settings"
-		onclick={changeStageModal}
-		disabled={isWaiting}
-	>
-		Настройки этапа
-	</button>
+	{#if $readOnlyInitialized && !$readOnly}
+		<button
+			type="button"
+			class="btn btn-block stage-settings"
+			onclick={changeStageModal}
+			disabled={isWaiting}
+		>
+			Настройки этапа
+		</button>
+	{/if}
 </div>
 
 <style>

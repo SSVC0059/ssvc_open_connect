@@ -43,6 +43,9 @@ public:
 
     bool load(const std::string& json);
 
+    /** true после первого успешно разобранного ответа GET_SETTINGS. */
+    bool hasLoadedSettings() const;
+
     // --- Реализация контракта IProfileObserver ---
     const char* getProfileKey() const override { return "ssvcSettings"; }
     void onProfileSave(JsonObject& dest) override;
@@ -225,7 +228,14 @@ private:
 
     void updateStateFromJson(const JsonObject& src);
 
-    void applySettingsToController(JsonVariant json) const;
+    /**
+     * Отправить отличия настроек из JSON на контроллер.
+     *
+     * @return false, если SET не отправлены (режим только чтения, очередь
+     *         команд недоступна или флаг включился во время отправки). При
+     *         отказе локальный снимок возвращается к прежним значениям.
+     */
+    bool applySettingsToController(JsonVariant json);
 
     // Версии подисистем модуля ssvc
     std::string ssvcVersion;
@@ -302,6 +312,13 @@ private:
     int release_timer = -1;
 
     std::string lastSettingsSrc;
+    /**
+     * Признак, что снимок настроек уже получен от контроллера. Нужен при
+     * старте: активный профиль применяется только после VERSION и первого
+     * GET_SETTINGS, иначе сравнение идёт с нулевым снимком, а версия API
+     * ещё неизвестна и часть полей (formula=2, predec) отбрасывается.
+     */
+    bool _settingsLoaded = false;
 
     static SsvcSettings* _ssvcSettings;
 

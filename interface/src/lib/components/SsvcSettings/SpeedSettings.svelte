@@ -20,12 +20,14 @@
 	const {
 		settings,
 		onSave,
-		firmwareMode = undefined
+		firmwareMode = undefined,
+		readOnly = false
 	} = $props<{
 		settings: SsvcSettings;
 		onSave: (field: string, value: any) => void;
 		/** Ветка прошивки: 2.3.* — подголовники, 2.2.* — хвосты. */
 		firmwareMode?: string;
+		readOnly?: boolean;
 	}>();
 
 	type StageField = 'heads' | 'late_heads' | 'hearts' | 'tails';
@@ -38,6 +40,7 @@
 			<h3 class="text-base font-semibold">{title}</h3>
 			<EditNumbersModal
 				showValue={false}
+				disabled={readOnly}
 				formatValue={formatRuNumber}
 				onSave={(newValues) => onSave(field, [newValues[0].value, newValues[1].value])}
 				values={[

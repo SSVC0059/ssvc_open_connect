@@ -1,4 +1,5 @@
 #include "ProfileHandler.h"
+#include "core/ReadOnlyMode/ReadOnlyMode.h"
 #include <ArduinoJson.h>
 #include <string>
 #include "esp_log.h" // Добавить для логирования
@@ -224,6 +225,12 @@ void ProfileHandler::handleSetActiveAndApplyProfile(AsyncWebServerRequest* reque
     if (profileId.isEmpty()) {
         ESP_LOGE(TAG_PROFILE_HANDLER, "handleSetActiveAndApplyProfile: 'id' field cannot be empty");
         request->send(400, "application/json", R"({"error": "Field 'id' cannot be empty"})");
+        return;
+    }
+
+    if (ReadOnlyMode::isEnabled()) {
+        request->send(409, "application/json",
+                      R"({"success":false,"error":"read_only","message":"Включён режим только чтения: применение профиля к SSVC запрещено"})");
         return;
     }
 

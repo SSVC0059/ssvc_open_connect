@@ -133,7 +133,7 @@ background: var(--color-base-200);
 4. **Разделение CSS.** Критичные стили — инлайн/в layout, остальное (`views/_wizard.scss`, `components/_profile-manager.scss`) — на соответствующих маршрутах.
 5. **Длинные списки.** `content-visibility: auto` + `contain-intrinsic-size` для секций настроек и карточек датчиков; при > 100 строк — виртуализация таблиц.
 6. **Анимации.** Анимировать `transform`/`opacity`, а не `all`; убрать `will-change` из статических правил.
-7. **Раздача.** Проверить, что LittleFS отдаёт хэшированные ассеты с `Cache-Control: immutable`, а HTML — с `no-cache`.
+7. **Раздача.** `vite-plugin-littlefs` убирает хеши из имён ассетов, поэтому в прошивке все статические файлы и `index.html` отдаются с `Cache-Control: no-cache` (см. `ESP32SvelteKit.cpp`); `immutable` для хэшированных имён здесь неприменим.
 
 ## 5. Мобильная версия: что проверить и исправить
 

@@ -62,6 +62,7 @@ vi.mock('$lib/api/ssvcApi', () => ({
 	fetchSettings: vi.fn(),
 	fetchTelemetry: vi.fn(),
 	updateSetting: vi.fn(),
+	fetchGeneralSettings: vi.fn(),
 	getInfo: vi.fn(),
 	infoCacheVersion: writable(0)
 }));
@@ -79,6 +80,7 @@ import Settings from '../../../src/routes/oc/ssvc/Settings.svelte';
 import { fetchSettings, fetchTelemetry, updateSetting } from '$lib/api/ssvcApi';
 import { getActiveProfile, saveCurrentSettingsToProfile } from '$lib/api/Profiles';
 import { notifications } from '$lib/components/toasts/notifications';
+import { readOnly } from '$lib/stores/readOnly';
 
 describe('Settings — Параметры отбора (updateSetting)', () => {
 	const headsSpec = SPEED_SETTINGS_EXPECTED_REQUESTS.heads;
@@ -105,6 +107,7 @@ describe('Settings — Параметры отбора (updateSetting)', () => {
 	}
 
 	beforeEach(() => {
+		readOnly.set(false);
 		pageUrlRef.href = 'http://test/oc/ssvc?tab=speed';
 		vi.mocked(updateSetting).mockReset();
 		vi.mocked(updateSetting).mockResolvedValue(true);
@@ -175,7 +178,7 @@ describe('Settings — Параметры отбора (updateSetting)', () => {
 			).toBeInTheDocument();
 		});
 		expect(container.querySelector('#oc-ssvc-section-general')).toBeTruthy();
-		expect(container.querySelector('#oc-ssvc-section-speed')).toBeTruthy();
+		expect(container.querySelector('#oc-ssvc-section-flow')).toBeTruthy();
 	});
 
 	it('не показывает вкладку «Параллельный отбор», если параллельных полей нет', async () => {
@@ -231,6 +234,19 @@ describe('Settings — Параметры отбора (updateSetting)', () => {
 			expect(saveCurrentSettingsToProfile).toHaveBeenCalledWith('p1');
 		});
 		expect(notifications.warning).not.toHaveBeenCalled();
+	});
+
+	it('в режиме только чтения показывает баннер и блокирует редактирование', async () => {
+		readOnly.set(true);
+		pageUrlRef.href = 'http://test/oc/ssvc?tab=general';
+		render(Settings);
+
+		await waitFor(() => {
+			expect(screen.getAllByText(/Режим «Только чтение»/).length).toBeGreaterThan(0);
+		});
+		const editButton = await openHysteresisEditor();
+		expect(editButton).toBeDisabled();
+		readOnly.set(false);
 	});
 
 	it('если профиль не сохранён, показывает предупреждение о перезагрузке', async () => {

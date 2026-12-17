@@ -1,4 +1,5 @@
 #include "SettingsHandler.h"
+#include "core/ReadOnlyMode/ReadOnlyMode.h"
 
 /**
 *   SSVC Open Connect
@@ -37,6 +38,12 @@ void SettingsHandler::updateSettings(AsyncWebServerRequest* request, JsonVariant
 
     if (!json.is<JsonObject>()) {
         request->send(400, "application/json", "{\"error\":\"Body must be a JSON object\"}");
+        return;
+    }
+
+    if (ReadOnlyMode::isEnabled()) {
+        request->send(409, "application/json",
+                      R"({"success":false,"error":"read_only","message":"Включён режим только чтения: запись настроек SSVC запрещена"})");
         return;
     }
 
@@ -112,6 +119,12 @@ void SettingsHandler::updateSettings(AsyncWebServerRequest* request, JsonVariant
             }
         }
     };
+
+    if (!queued && ReadOnlyMode::isEnabled()) {
+        request->send(409, "application/json",
+                      R"({"success":false,"error":"read_only","message":"Включён режим только чтения: запись настроек SSVC запрещена"})");
+        return;
+    }
 
     if (!queued) {
         JsonDocument errorResponse;

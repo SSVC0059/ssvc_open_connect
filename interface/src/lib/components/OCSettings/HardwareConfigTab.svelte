@@ -19,11 +19,23 @@
 	import { modals } from 'svelte-modals';
 	import RebootProgressDialog from '$lib/components/RebootProgressDialog.svelte';
 	import Xkc25Section from '$lib/components/OCSettings/Xkc25Section.svelte';
+	import SensorsSettings from '$lib/components/OCSettings/SensorsSettings.svelte';
+	import SettingRow from '$lib/components/SsvcSettings/SettingRow.svelte';
+	import SectionHeading from '$lib/components/ui/SectionHeading.svelte';
+	import { COMPACT_MQ } from '$lib/breakpoints';
 	import CircleCheck from '~icons/tabler/circle-check';
 	import CircleX from '~icons/tabler/circle-x';
 
-	let { disabled = false, onSaved }: { disabled?: boolean; onSaved?: () => void | Promise<void> } =
-		$props();
+	let {
+		disabled = false,
+		onSaved,
+		thermalEnabled = true
+	}: {
+		disabled?: boolean;
+		onSaved?: () => void | Promise<void>;
+		/** Включена ли подсистема датчиков температуры (для подсказки в разделе). */
+		thermalEnabled?: boolean;
+	} = $props();
 
 	let cfg = $state<OcHardwareConfigResponse | null>(null);
 	let loadError = $state('');
@@ -50,11 +62,25 @@
 	 */
 	let hardwareFaults = $state<OcHardwareFaultsResponse | null>(null);
 
-	type HardwareSectionId = 'bmp581' | 'ds3231' | 'lcd1602' | 'relay' | 'xkc25';
+	type HardwareSectionId = 'thermal' | 'bmp581' | 'xkc25' | 'ds3231' | 'lcd1602' | 'relay';
 	type MobilePanel = 'list' | 'editor';
 
-	const sectionOrder: HardwareSectionId[] = ['bmp581', 'ds3231', 'lcd1602', 'relay', 'xkc25'];
-	let selectedSection = $state<HardwareSectionId>('bmp581');
+	/**
+	 * Группы левой колонки: датчики отделены от прочих устройств. Новый датчик
+	 * добавляется в группу «Датчики» — отдельная вкладка для него не нужна.
+	 */
+	interface HardwareGroup {
+		id: string;
+		title: string;
+		sections: HardwareSectionId[];
+	}
+
+	const hardwareGroups: HardwareGroup[] = [
+		{ id: 'sensors', title: 'Датчики', sections: ['thermal', 'bmp581', 'xkc25'] },
+		{ id: 'devices', title: 'Устройства', sections: ['ds3231', 'lcd1602', 'relay'] }
+	];
+	const sectionOrder: HardwareSectionId[] = hardwareGroups.flatMap((group) => group.sections);
+	let selectedSection = $state<HardwareSectionId>('thermal');
 	let isNarrowLayout = $state(false);
 	let mobilePanel = $state<MobilePanel>('list');
 
@@ -228,7 +254,7 @@
 	});
 
 	onMount(() => {
-		const mediaQuery = window.matchMedia('(max-width: 960px)');
+		const mediaQuery = window.matchMedia(COMPACT_MQ);
 		const syncLayout = () => {
 			isNarrowLayout = mediaQuery.matches;
 			if (!mediaQuery.matches) {
@@ -516,6 +542,7 @@
 	}
 
 	function sectionTitle(id: HardwareSectionId): string {
+		if (id === 'thermal') return 'Датчики температуры';
 		if (id === 'bmp581') return 'Датчик давления (BMP581)';
 		if (id === 'ds3231') return 'Часы реального времени (DS3231)';
 		if (id === 'lcd1602') return 'LCD1602 (I2C дисплей)';
@@ -525,6 +552,7 @@
 
 	function sectionStatus(id: HardwareSectionId): string {
 		if (!cfg) return 'Нет данных';
+		if (id === 'thermal') return thermalEnabled ? 'Включен' : 'Выключен';
 		if (id === 'bmp581') return cfg.pressureSensorEnabled ? 'Включен' : 'Выключен';
 		if (id === 'ds3231') return cfg.rtcEnabled ? 'Включен' : 'Выключен';
 		if (id === 'lcd1602') return cfg.lcd1602Enabled ? 'Включен' : 'Выключен';
@@ -538,6 +566,7 @@
 
 	function sectionStatusBadgeClass(id: HardwareSectionId): string {
 		if (!cfg) return 'badge-ghost';
+		if (id === 'thermal') return thermalEnabled ? 'badge-success' : 'badge-ghost';
 		if (id === 'bmp581') {
 			if (!cfg.pressureSensorEnabled) return 'badge-ghost';
 			if (cfg.bmp581ProbeOk === true) return 'badge-success';
@@ -570,6 +599,7 @@
 
 	function sectionSummary(id: HardwareSectionId): string {
 		if (!cfg) return 'Конфигурация недоступна';
+		if (id === 'thermal') return 'Привязка к зонам и пороги тревог';
 		if (id === 'bmp581') {
 			return `I2C ${formatHexAddress(cfg.bmp581I2cAddress)} (${cfg.bmp581I2cAddress})`;
 		}
@@ -689,7 +719,7 @@
 			</div>
 		{/if}
 
-		<div class="grid min-w-0 items-start gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]">
+		<div class="grid min-w-0 items-start gap-4 lg:grid-cols-[15rem_minmax(0,1fr)]">
 			{#if !isNarrowLayout || mobilePanel === 'list'}
 				<!--
 						Разделы — вертикальный список, как на широком экране. Горизонтальная
@@ -697,32 +727,43 @@
 						(BMP581)», «Часы реального времени») и заставляла прокручивать
 						навигацию вбок — это читалось как случайная полоса прокрутки.
 					-->
-				<ul class="m-0 flex list-none flex-col gap-0.5 p-0" aria-label="Разделы оборудования">
-					{#each sectionOrder as sectionId (sectionId)}
+				<ul class="m-0 flex list-none flex-col gap-3 p-0" aria-label="Разделы оборудования">
+					{#each hardwareGroups as group (group.id)}
 						<li class="min-w-0">
-							<button
-								type="button"
-								class="flex w-full items-start gap-2 rounded-lg px-3 py-2 text-left text-sm whitespace-normal transition {selectedSection ===
-								sectionId
-									? 'bg-base-content/10 font-medium'
-									: 'hover:bg-base-content/5'}"
-								aria-current={selectedSection === sectionId ? 'true' : undefined}
-								onclick={() => openSection(sectionId)}
+							<p
+								class="text-base-content/50 px-3 pb-1 text-xs font-semibold tracking-wide uppercase"
 							>
-								<span class="flex min-w-0 flex-col gap-0.5">
-									<span class="leading-snug">{sectionTitle(sectionId)}</span>
-									<span class="text-base-content/60 truncate text-xs">
-										{sectionSummary(sectionId)}
-									</span>
-								</span>
-								<span
-									class="badge badge-sm {sectionStatusBadgeClass(
-										sectionId
-									)} ml-auto shrink-0 self-start"
-								>
-									{sectionStatus(sectionId)}
-								</span>
-							</button>
+								{group.title}
+							</p>
+							<ul class="m-0 flex list-none flex-col gap-0.5 p-0">
+								{#each group.sections as sectionId (sectionId)}
+									<li class="min-w-0">
+										<button
+											type="button"
+											class="flex w-full items-start gap-2 rounded-lg px-3 py-2 text-left text-sm whitespace-normal transition {selectedSection ===
+											sectionId
+												? 'bg-base-content/10 font-medium'
+												: 'hover:bg-base-content/5'}"
+											aria-current={selectedSection === sectionId ? 'true' : undefined}
+											onclick={() => openSection(sectionId)}
+										>
+											<span class="flex min-w-0 flex-col gap-0.5">
+												<span class="leading-snug">{sectionTitle(sectionId)}</span>
+												<span class="text-base-content/60 truncate text-xs">
+													{sectionSummary(sectionId)}
+												</span>
+											</span>
+											<span
+												class="badge badge-sm {sectionStatusBadgeClass(
+													sectionId
+												)} ml-auto shrink-0 self-start"
+											>
+												{sectionStatus(sectionId)}
+											</span>
+										</button>
+									</li>
+								{/each}
+							</ul>
 						</li>
 					{/each}
 				</ul>
@@ -730,21 +771,26 @@
 
 			{#if !isNarrowLayout || mobilePanel === 'editor'}
 				<div class="border-base-content/10 min-w-0 lg:min-h-[26rem] lg:border-l lg:pl-5">
-					{#if isNarrowLayout}
-						<div
-							class="border-base-content/10 mb-4 flex flex-wrap items-center justify-between gap-2 border-b pb-3"
-						>
-							<div class="min-w-0">
-								<p class="text-base-content/60 text-xs">Редактор устройства</p>
-								<p class="truncate text-sm font-semibold">{sectionTitle(selectedSection)}</p>
-								<div class="mt-1 flex flex-wrap items-center gap-1">
-									<span class="badge badge-sm {sectionStatusBadgeClass(selectedSection)}">
-										{sectionStatus(selectedSection)}
-									</span>
-									<span class="text-base-content/60 text-xs">{sectionSummary(selectedSection)}</span
-									>
-								</div>
+					<!--
+						Единая шапка выбранного раздела на всех ширинах, как в «Профилях»
+						и «Общих настройках SSVC»: название, статус и сводка. Навигационные
+						кнопки нужны только в узком режиме, где список и редактор делят экран.
+					-->
+					<header
+						class="border-base-content/10 mb-4 flex flex-wrap items-start justify-between gap-2 border-b pb-3"
+					>
+						<div class="min-w-0">
+							<div class="flex flex-wrap items-center gap-2">
+								<h3 class="text-lg font-semibold">{sectionTitle(selectedSection)}</h3>
+								<span class="badge badge-sm {sectionStatusBadgeClass(selectedSection)}">
+									{sectionStatus(selectedSection)}
+								</span>
 							</div>
+							<p class="text-base-content/60 mt-0.5 text-sm">
+								{sectionSummary(selectedSection)}
+							</p>
+						</div>
+						{#if isNarrowLayout}
 							<div class="flex flex-wrap items-center gap-1">
 								<button type="button" class="btn btn-sm btn-outline" onclick={showSectionList}>
 									К списку
@@ -766,171 +812,164 @@
 									Далее
 								</button>
 							</div>
-						</div>
-					{/if}
+						{/if}
+					</header>
 
-					{#if selectedSection === 'bmp581'}
-						<div class="flex flex-col gap-4">
-							<section class="space-y-3">
-								<h3 class="text-base-content/50 text-xs font-semibold tracking-wide uppercase">
-									Состояние
-								</h3>
-								<label class="flex items-center gap-2 text-sm">
+					{#if selectedSection === 'thermal'}
+						<div class="flex min-w-0 flex-col gap-5">
+							{#if !thermalEnabled}
+								<div class="alert alert-info py-2" role="status">
+									<span class="text-sm">
+										Подсистема датчиков температуры выключена: датчики не опрашиваются.
+										Пороги и привязку к зонам можно настроить заранее — они применятся после
+										включения подсистемы.
+									</span>
+								</div>
+							{/if}
+							<SensorsSettings sensorType="temperature" />
+						</div>
+					{:else if selectedSection === 'bmp581'}
+						<div class="flex min-w-0 flex-col gap-5">
+							<section class="flex min-w-0 flex-col">
+								<SectionHeading level={3}>Параметры устройства</SectionHeading>
+								<SettingRow label="Включить модуль давления на шине I²C">
 									<input
 										type="checkbox"
-										class="toggle toggle-primary"
+										class="toggle toggle-primary toggle-sm"
 										bind:checked={cfg.pressureSensorEnabled}
 										{disabled}
 									/>
-									<span>Включить модуль давления на шине I²C</span>
-								</label>
+								</SettingRow>
+								<SettingRow
+									label="Адрес I²C BMP581 (7-bit, HEX)"
+									hint="Например: 0x46, 0x47 (допустимо также 70, 71)"
+								>
+									<div class="flex flex-col items-end gap-1">
+										<input
+											type="text"
+											inputmode="text"
+											placeholder="0x47"
+											class="input input-bordered input-sm w-28 max-w-full text-right"
+											bind:value={bmp581HexInput}
+											onblur={commitBmpAddress}
+											{disabled}
+										/>
+										<span class="text-base-content/60 text-xs tabular-nums">
+											{addressEcho(bmp581HexInput)}
+										</span>
+									</div>
+								</SettingRow>
 							</section>
 
-							<section class="border-base-content/10 space-y-3 border-t pt-4">
-								<h3 class="text-base-content/50 text-xs font-semibold tracking-wide uppercase">
-									Параметры
-								</h3>
-								<div class="grid max-w-sm gap-1">
-									<span class="text-sm font-medium">Адрес I²C BMP581 (7-bit, HEX)</span>
-									<input
-										type="text"
-										inputmode="text"
-										placeholder="0x47"
-										class="input input-bordered input-sm w-full"
-										bind:value={bmp581HexInput}
-										onblur={commitBmpAddress}
-										{disabled}
-									/>
-									<span class="text-base-content/60 text-xs"
-										>Например: 0x46, 0x47 (допустимо также 70, 71)</span
-									>
-									<span class="text-base-content/60 text-xs tabular-nums"
-										>{addressEcho(bmp581HexInput)}</span
-									>
+							<SensorsSettings sensorType="pressure" />
+
+							{#if showRebootBanner}
+								<div class="alert alert-warning py-2" role="status">
+									<span class="text-sm">Изменения применятся после перезагрузки.</span>
+									<button type="button" class="btn btn-xs btn-neutral" onclick={openRestartModal}>
+										Перезагрузить
+									</button>
 								</div>
-								{#if showRebootBanner}
-									<div class="alert alert-warning py-2" role="status">
-										<span class="text-sm">Изменения применятся после перезагрузки.</span>
-										<button type="button" class="btn btn-xs btn-neutral" onclick={openRestartModal}>
-											Перезагрузить
-										</button>
-									</div>
-								{/if}
-							</section>
+							{/if}
 						</div>
 					{:else if selectedSection === 'ds3231'}
-						<div class="flex flex-col gap-4">
-							<section class="space-y-3">
-								<h3 class="text-base-content/50 text-xs font-semibold tracking-wide uppercase">
-									Состояние
-								</h3>
-								<label class="flex items-center gap-2 text-sm">
+						<div class="flex min-w-0 flex-col gap-5">
+							<section class="flex min-w-0 flex-col">
+								<SectionHeading level={3}>Параметры устройства</SectionHeading>
+								<SettingRow label="Включить DS3231 на шине I²C">
 									<input
 										type="checkbox"
-										class="toggle toggle-primary"
+										class="toggle toggle-primary toggle-sm"
 										bind:checked={cfg.rtcEnabled}
 										{disabled}
 									/>
-									<span>Включить DS3231 на шине I²C</span>
-								</label>
-							</section>
-
-							<section class="border-base-content/10 space-y-3 border-t pt-4">
-								<h3 class="text-base-content/50 text-xs font-semibold tracking-wide uppercase">
-									Параметры
-								</h3>
-								<div class="grid max-w-sm gap-1">
-									<span class="text-sm font-medium">Адрес I²C DS3231 (7-bit, HEX)</span>
-									<input
-										type="text"
-										inputmode="text"
-										placeholder="0x68"
-										class="input input-bordered input-sm w-full"
-										bind:value={ds3231HexInput}
-										onblur={commitDsAddress}
-										{disabled}
-									/>
-									<span class="text-base-content/60 text-xs">По умолчанию: 0x68 (104)</span>
-									<span class="text-base-content/60 text-xs tabular-nums"
-										>{addressEcho(ds3231HexInput)}</span
-									>
-								</div>
-								{#if showRebootBanner}
-									<div class="alert alert-warning py-2" role="status">
-										<span class="text-sm">Изменения применятся после перезагрузки.</span>
-										<button type="button" class="btn btn-xs btn-neutral" onclick={openRestartModal}>
-											Перезагрузить
-										</button>
+								</SettingRow>
+								<SettingRow
+									label="Адрес I²C DS3231 (7-bit, HEX)"
+									hint="По умолчанию: 0x68 (104)"
+								>
+									<div class="flex flex-col items-end gap-1">
+										<input
+											type="text"
+											inputmode="text"
+											placeholder="0x68"
+											class="input input-bordered input-sm w-28 max-w-full text-right"
+											bind:value={ds3231HexInput}
+											onblur={commitDsAddress}
+											{disabled}
+										/>
+										<span class="text-base-content/60 text-xs tabular-nums">
+											{addressEcho(ds3231HexInput)}
+										</span>
 									</div>
-								{/if}
+								</SettingRow>
 							</section>
+							{#if showRebootBanner}
+								<div class="alert alert-warning py-2" role="status">
+									<span class="text-sm">Изменения применятся после перезагрузки.</span>
+									<button type="button" class="btn btn-xs btn-neutral" onclick={openRestartModal}>
+										Перезагрузить
+									</button>
+								</div>
+							{/if}
 						</div>
 					{:else if selectedSection === 'lcd1602'}
-						<div class="flex flex-col gap-4">
-							<section class="space-y-3">
-								<h3 class="text-base-content/50 text-xs font-semibold tracking-wide uppercase">
-									Состояние
-								</h3>
-								<label class="flex items-center gap-2 text-sm">
+						<div class="flex min-w-0 flex-col gap-5">
+							<section class="flex min-w-0 flex-col">
+								<SectionHeading level={3}>Параметры устройства</SectionHeading>
+								<SettingRow label="Включить LCD1602 на шине I²C">
 									<input
 										type="checkbox"
-										class="toggle toggle-primary"
+										class="toggle toggle-primary toggle-sm"
 										bind:checked={cfg.lcd1602Enabled}
 										{disabled}
 									/>
-									<span>Включить LCD1602 на шине I²C</span>
-								</label>
-							</section>
-
-							<section class="border-base-content/10 space-y-3 border-t pt-4">
-								<h3 class="text-base-content/50 text-xs font-semibold tracking-wide uppercase">
-									Параметры
-								</h3>
-								<div class="grid max-w-sm gap-1">
-									<span class="flex items-center justify-between gap-1">
-										<span class="text-sm font-medium">Адрес I²C LCD1602 (7-bit, HEX)</span>
-										{#if cfg.lcd1602ProbeOk === true}
-											<span
-												class="text-success inline-flex items-center gap-1 text-xs font-semibold"
-											>
-												<CircleCheck class="size-4" />
-												OK
-											</span>
-										{:else if cfg.lcd1602ProbeOk === false}
-											<span class="text-error inline-flex items-center gap-1 text-xs font-semibold">
-												<CircleX class="size-4" />
-												Нет ответа
-											</span>
-										{:else}
-											<span class="text-base-content/50 text-xs font-semibold">Нет данных</span>
-										{/if}
-									</span>
-									<input
-										type="text"
-										inputmode="text"
-										placeholder="0x27"
-										class="input input-bordered input-sm w-full"
-										bind:value={lcd1602HexInput}
-										onblur={commitLcdAddress}
-										{disabled}
-									/>
-									<span class="text-base-content/60 text-xs">По умолчанию: 0x27 (39)</span>
-									<span class="text-base-content/60 text-xs tabular-nums"
-										>{addressEcho(lcd1602HexInput)}</span
-									>
-								</div>
-								{#if showRebootBanner}
-									<div class="alert alert-warning py-2" role="status">
-										<span class="text-sm">Изменения применятся после перезагрузки.</span>
-										<button type="button" class="btn btn-xs btn-neutral" onclick={openRestartModal}>
-											Перезагрузить
-										</button>
+								</SettingRow>
+								<SettingRow label="Адрес I²C LCD1602 (7-bit, HEX)" hint="По умолчанию: 0x27 (39)">
+									<div class="flex flex-col items-end gap-1">
+										<div class="flex items-center gap-2">
+											{#if cfg.lcd1602ProbeOk === true}
+												<span
+													class="text-success inline-flex items-center gap-1 text-xs font-semibold"
+												>
+													<CircleCheck class="size-4" />
+													OK
+												</span>
+											{:else if cfg.lcd1602ProbeOk === false}
+												<span class="text-error inline-flex items-center gap-1 text-xs font-semibold">
+													<CircleX class="size-4" />
+													Нет ответа
+												</span>
+											{:else}
+												<span class="text-base-content/50 text-xs font-semibold">Нет данных</span>
+											{/if}
+											<input
+												type="text"
+												inputmode="text"
+												placeholder="0x27"
+												class="input input-bordered input-sm w-28 max-w-full text-right"
+												bind:value={lcd1602HexInput}
+												onblur={commitLcdAddress}
+												{disabled}
+											/>
+										</div>
+										<span class="text-base-content/60 text-xs tabular-nums">
+											{addressEcho(lcd1602HexInput)}
+										</span>
 									</div>
-								{/if}
+								</SettingRow>
 							</section>
+							{#if showRebootBanner}
+								<div class="alert alert-warning py-2" role="status">
+									<span class="text-sm">Изменения применятся после перезагрузки.</span>
+									<button type="button" class="btn btn-xs btn-neutral" onclick={openRestartModal}>
+										Перезагрузить
+									</button>
+								</div>
+							{/if}
 						</div>
 					{:else if selectedSection === 'xkc25'}
-						<div class="flex flex-col gap-4">
+						<div class="flex min-w-0 flex-col gap-5">
 							<Xkc25Section
 								bind:sensors={xkc25Sensors}
 								bind:triggerAction={xkc25TriggerAction}
@@ -955,88 +994,61 @@
 							{/if}
 						</div>
 					{:else}
-						<div class="flex flex-col gap-4">
-							<section class="space-y-3">
-								<h3 class="text-base-content/50 text-xs font-semibold tracking-wide uppercase">
-									Состояние
-								</h3>
+						<div class="flex min-w-0 flex-col gap-5">
+							<section class="flex min-w-0 flex-col">
+								<SectionHeading level={3}>Параметры реле</SectionHeading>
 								{#if relayLocked}
-									<div class="alert alert-info py-2">
+									<div class="alert alert-info my-2 py-2">
 										<span class="text-sm">
 											В этой сборке прошивки расширитель реле по I²C не используется — поля
 											зарезервированы.
 										</span>
 									</div>
 								{/if}
-								<label class="flex items-center gap-2 text-sm">
+								<SettingRow
+									label="Реле на PCF8574"
+									hint="Порядок адресов задаёт порядок чипов; первый используется линиями системной тревоги"
+								>
 									<input
 										type="checkbox"
-										class="toggle toggle-primary"
+										class="toggle toggle-primary toggle-sm"
 										bind:checked={cfg.userRelayPcfEnabled}
 										disabled={disabled || relayLocked}
 									/>
-									<span>Реле на PCF8574</span>
-								</label>
+								</SettingRow>
 							</section>
 
-							<section class="border-base-content/10 space-y-3 border-t pt-4">
-								<h3 class="text-base-content/50 text-xs font-semibold tracking-wide uppercase">
-									Параметры
-								</h3>
-								<p class="text-base-content/60 text-xs leading-snug">
-									Порядок адресов задает порядок чипов; первый используется линиями системной
-									тревоги.
-								</p>
-								<ul class="m-0 flex list-none flex-col gap-3 p-0">
+							<section class="border-base-content/10 flex min-w-0 flex-col gap-3 border-t pt-4">
+								<SectionHeading level={3}>Чипы расширителей</SectionHeading>
+								<ul
+									class="m-0 grid list-none items-start gap-3 p-0 [grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr))]"
+								>
 									{#each cfg.relayPcf8574Addresses as _, chipIdx (chipIdx)}
-										<li class="border-base-content/10 space-y-2 rounded-lg border p-3">
-											<div class="flex flex-wrap items-end justify-between gap-2">
-												<div class="grid min-w-0 max-w-xs flex-1 gap-1">
-													<span class="text-xs font-medium">Чип {chipIdx + 1}</span>
-													<span class="flex items-center justify-between gap-1">
-														<span class="text-sm font-medium">Адрес PCF8574 (7-bit)</span>
-														{#if cfg.relayPcf8574ProbeOk != null && cfg.relayPcf8574ProbeOk[chipIdx] !== undefined}
-															<span
-																class="inline-flex items-center gap-1 text-xs font-semibold {cfg
-																	.relayPcf8574ProbeOk[chipIdx]
-																	? 'text-success'
-																	: 'text-error'}"
-															>
-																{#if cfg.relayPcf8574ProbeOk[chipIdx]}
-																	<CircleCheck class="size-4" />
-																	OK
-																{:else}
-																	<CircleX class="size-4" />
-																	Нет ответа
-																{/if}
-															</span>
-														{:else}
-															<span class="text-base-content/50 text-xs font-semibold"
-																>Нет данных</span
-															>
-														{/if}
-													</span>
-													<input
-														type="text"
-														inputmode="text"
-														placeholder="0x24"
-														class="input input-bordered input-sm w-full"
-														value={relayHexInputs[chipIdx] ?? ''}
-														oninput={(e) =>
-															updateRelayHexInput(
-																chipIdx,
-																(e.currentTarget as HTMLInputElement).value
-															)}
-														onblur={() => commitRelayAddress(chipIdx)}
-														disabled={disabled || relayLocked}
-													/>
-													<span class="text-base-content/60 text-xs tabular-nums">
-														{addressEcho(relayHexInputs[chipIdx] ?? '')}
-													</span>
+										<li class="border-base-content/10 flex min-w-0 flex-col gap-2 rounded-xl border p-3">
+											<div class="flex items-start justify-between gap-2">
+												<div class="flex min-w-0 flex-wrap items-center gap-1.5">
+													<span class="text-sm font-semibold">Чип {chipIdx + 1}</span>
+													{#if cfg.relayPcf8574ProbeOk != null && cfg.relayPcf8574ProbeOk[chipIdx] !== undefined}
+														<span
+															class="badge badge-sm {cfg.relayPcf8574ProbeOk[chipIdx]
+																? 'badge-success'
+																: 'badge-error'}"
+														>
+															{#if cfg.relayPcf8574ProbeOk[chipIdx]}
+																<CircleCheck class="size-3.5" aria-hidden="true" />
+																OK
+															{:else}
+																<CircleX class="size-3.5" aria-hidden="true" />
+																Нет ответа
+															{/if}
+														</span>
+													{:else}
+														<span class="badge badge-ghost badge-sm">Нет данных</span>
+													{/if}
 												</div>
 												<button
 													type="button"
-													class="btn btn-ghost btn-sm"
+													class="btn btn-outline btn-error btn-sm"
 													disabled={disabled ||
 														relayLocked ||
 														cfg.relayPcf8574Addresses.length <= 1}
@@ -1045,6 +1057,25 @@
 													Удалить
 												</button>
 											</div>
+											<SettingRow
+												label="Адрес PCF8574 (7-bit, HEX)"
+												hint={addressEcho(relayHexInputs[chipIdx] ?? '')}
+											>
+												<input
+													type="text"
+													inputmode="text"
+													placeholder="0x24"
+													class="input input-bordered input-sm w-28 max-w-full text-right"
+													value={relayHexInputs[chipIdx] ?? ''}
+													oninput={(e) =>
+														updateRelayHexInput(
+															chipIdx,
+															(e.currentTarget as HTMLInputElement).value
+														)}
+													onblur={() => commitRelayAddress(chipIdx)}
+													disabled={disabled || relayLocked}
+												/>
+											</SettingRow>
 										</li>
 									{/each}
 								</ul>
@@ -1060,24 +1091,30 @@
 								</button>
 							</section>
 
-							<section class="border-base-content/10 space-y-3 border-t pt-4">
-								{#if cfg.relayHardwareOk === false}
-									<div class="alert alert-warning py-2">
-										<span class="text-sm">
-											Не все реле-модули отвечают на I²C. После сохранения проверьте проводку и
-											перезагрузку.
-										</span>
-									</div>
-								{/if}
-								{#if showRebootBanner}
-									<div class="alert alert-warning py-2" role="status">
-										<span class="text-sm">Изменения применятся после перезагрузки.</span>
-										<button type="button" class="btn btn-xs btn-neutral" onclick={openRestartModal}>
-											Перезагрузить
-										</button>
-									</div>
-								{/if}
-							</section>
+							{#if cfg.relayHardwareOk === false || showRebootBanner}
+								<section class="border-base-content/10 flex min-w-0 flex-col gap-3 border-t pt-4">
+									{#if cfg.relayHardwareOk === false}
+										<div class="alert alert-warning py-2">
+											<span class="text-sm">
+												Не все реле-модули отвечают на I²C. После сохранения проверьте проводку и
+												перезагрузку.
+											</span>
+										</div>
+									{/if}
+									{#if showRebootBanner}
+										<div class="alert alert-warning py-2" role="status">
+											<span class="text-sm">Изменения применятся после перезагрузки.</span>
+											<button
+												type="button"
+												class="btn btn-xs btn-neutral"
+												onclick={openRestartModal}
+											>
+												Перезагрузить
+											</button>
+										</div>
+									{/if}
+								</section>
+							{/if}
 						</div>
 					{/if}
 				</div>

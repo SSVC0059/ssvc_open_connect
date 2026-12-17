@@ -386,6 +386,11 @@ curl -X POST http://DEVICE_IP/rest/profiles/set-active \
     ```json
     {"error": "Profile not found or failed to set as active"}
     ```
+*   **`409 Conflict`**: включён режим «Только чтение» — профиль не помечен
+    активным и настройки не отправлены.
+    ```json
+    {"success": false, "error": "read_only", "message": "Включён режим только чтения: применение профиля запрещено"}
+    ```
 *   **`500 Internal Server Error`**: Не удалось применить профиль.
     ```json
     {"error": "Failed to set active and apply profile"}

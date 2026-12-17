@@ -11,12 +11,15 @@
 		seconds,
 		onSave,
 		max,
-		step = 1
+		step = 1,
+		disabled = false
 	} = $props<{
 		seconds: number;
 		onSave: (seconds: number) => void;
 		max?: number;
 		step?: number;
+		/** Режим только чтения: кнопка правки недоступна, окно не открывается. */
+		disabled?: boolean;
 	}>();
 
 	let isEditing = $state(false);
@@ -193,7 +196,10 @@
 	<button
 		class="edit-button"
 		aria-label="Изменить время"
+		disabled={disabled}
+		title={disabled ? 'Режим только чтения' : undefined}
 		onclick={() => {
+			if (disabled) return;
 			draftTime = parseTime(seconds);
 			isEditing = true;
 		}}
