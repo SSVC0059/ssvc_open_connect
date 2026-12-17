@@ -761,7 +761,9 @@ bool VkMessengerClient::editLiveMessage(const char* text, const char* keyboardJs
         return false;
     }
     _liveEditRetryAfterBackoff = false;
-    ESP_LOGI(TAG, "messages.edit ok mid=%lu peer=%lld text_len=%u", static_cast<unsigned long>(_liveMessageId),
+    // Успешное редактирование live-статуса идёт каждые ~20 с и на INFO
+    // вытесняло полезные события из журнала; ошибки выше логируются WARN.
+    ESP_LOGD(TAG, "messages.edit ok mid=%lu peer=%lld text_len=%u", static_cast<unsigned long>(_liveMessageId),
              static_cast<long long>(_peer), static_cast<unsigned>(strlen(text)));
     return true;
 }
