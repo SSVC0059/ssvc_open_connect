@@ -41,13 +41,8 @@ export async function clearDebugLog(): Promise<void> {
 	await debugFetch('/rest/debug/log', { method: 'DELETE' });
 }
 
-export async function downloadDebugLog(): Promise<Blob> {
-	const response = await debugFetch('/rest/debug/log?download=1');
-	return await response.blob();
-}
-
-export async function downloadDebugReport(): Promise<Blob> {
-	const response = await debugFetch('/rest/debug/report?download=1');
+export async function downloadDebugBundle(): Promise<Blob> {
+	const response = await debugFetch('/rest/debug/bundle?download=1');
 	return await response.blob();
 }
 
@@ -59,5 +54,6 @@ export function saveBlob(blob: Blob, filename: string): void {
 	document.body.appendChild(anchor);
 	anchor.click();
 	anchor.remove();
-	URL.revokeObjectURL(url);
+	// Отложенный revoke: браузер может начать скачивание уже после клика.
+	setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }

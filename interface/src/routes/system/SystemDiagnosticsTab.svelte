@@ -7,8 +7,7 @@
 	import SectionHeading from '$lib/components/ui/SectionHeading.svelte';
 	import {
 		clearDebugLog,
-		downloadDebugLog,
-		downloadDebugReport,
+		downloadDebugBundle,
 		fetchDebugLog,
 		fetchDebugStatus,
 		saveBlob
@@ -39,6 +38,7 @@
 	let status = $state<DebugStatus | null>(null);
 	let logText = $state('');
 	let loading = $state(true);
+	let downloading = $state(false);
 	let errorMessage = $state('');
 	let autoRefresh = $state(false);
 	let logFilter = $state('all');
@@ -275,28 +275,24 @@
 			.join('\n');
 	});
 
-	async function downloadLogFile(): Promise<void> {
+	async function downloadBundleFile(): Promise<void> {
+		if (downloading) return;
+		downloading = true;
+		errorMessage = '';
 		try {
-			const blob = await downloadDebugLog();
-			saveBlob(blob, `oc-debug-${status?.firmware.target ?? 'device'}.log`);
+			const blob = await downloadDebugBundle();
+			saveBlob(blob, `oc-diagnostics-${status?.firmware.target ?? 'device'}.txt`);
 		} catch (error) {
 			errorMessage = error instanceof Error ? error.message : String(error);
-		}
-	}
-
-	async function downloadReportFile(): Promise<void> {
-		try {
-			const blob = await downloadDebugReport();
-			saveBlob(blob, `oc-report-${status?.firmware.target ?? 'device'}.json`);
-		} catch (error) {
-			errorMessage = error instanceof Error ? error.message : String(error);
+		} finally {
+			downloading = false;
 		}
 	}
 
 	function confirmClear(): void {
 		modals.open(ConfirmDialog as any, {
 			title: 'Очистить журнал?',
-			message: 'Текущие записи будут удалены из RAM. Скачайте лог заранее, если он нужен.',
+			message: 'Текущие записи будут удалены из RAM. Скачайте диагностику заранее, если она нужна.',
 			labels: {
 				cancel: { label: 'Отмена', icon: Cancel },
 				confirm: { label: 'Очистить', icon: Trash }
@@ -332,6 +328,18 @@
 		<section class="flex min-w-0 flex-col gap-3">
 			<SectionHeading hint="Счётчики с момента запуска; лог хранится в RAM">
 				Диагностика
+				{#snippet actions()}
+					<button
+						class="btn btn-primary btn-sm"
+						type="button"
+						onclick={downloadBundleFile}
+						disabled={downloading}
+						title="Скачать JSON-отчёт и журнал одним файлом"
+					>
+						<Download class="size-4 shrink-0" aria-hidden="true" />
+						<span>{downloading ? 'Подготовка…' : 'Скачать диагностику'}</span>
+					</button>
+				{/snippet}
 			</SectionHeading>
 
 			<div class="tabs tabs-box w-fit flex-wrap" role="tablist" aria-label="Разделы диагностики">
@@ -364,10 +372,6 @@
 					<button class="btn btn-sm" type="button" onclick={loadAll} disabled={loading}>
 						<Refresh class="size-4 shrink-0" aria-hidden="true" />
 						<span>Обновить</span>
-					</button>
-					<button class="btn btn-sm" type="button" onclick={downloadReportFile}>
-						<Download class="size-4 shrink-0" aria-hidden="true" />
-						<span>Скачать отчёт</span>
 					</button>
 					<label class="label cursor-pointer gap-2">
 						<input
@@ -491,10 +495,6 @@
 					<button class="btn btn-sm" type="button" onclick={loadAll} disabled={loading}>
 						<Refresh class="size-4 shrink-0" aria-hidden="true" />
 						<span>Обновить</span>
-					</button>
-					<button class="btn btn-sm" type="button" onclick={downloadLogFile}>
-						<Download class="size-4 shrink-0" aria-hidden="true" />
-						<span>Скачать лог</span>
 					</button>
 					<button class="btn btn-sm btn-danger" type="button" onclick={confirmClear}>
 						<Trash class="size-4 shrink-0" aria-hidden="true" />

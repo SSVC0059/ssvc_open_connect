@@ -14,9 +14,11 @@ private:
     static void downloadLog(AsyncWebServerRequest* request);
     static void clearLog(AsyncWebServerRequest* request);
     static void getReport(AsyncWebServerRequest* request);
+    static void getBundle(AsyncWebServerRequest* request);
 
     static void sendLog(AsyncWebServerRequest* request, bool download);
     static void sendReport(AsyncWebServerRequest* request, bool download);
+    static void sendBundle(AsyncWebServerRequest* request, bool download);
 };
 
 #endif // SSVC_OPEN_CONNECT_DEBUG_HANDLER_H

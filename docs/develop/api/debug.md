@@ -112,6 +112,28 @@ curl -sS -X DELETE http://DEVICE_IP/rest/debug/log \
 
 ---
 
+## Единый файл диагностики (отчёт и лог)
+
+**Эндпоинт:** `GET /rest/debug/bundle`
+**Аутентификация:** администратор
+**Ответ:** `text/plain; charset=utf-8`
+
+Содержимое файла:
+
+1. Полный JSON-отчёт (те же секции, что у `/rest/debug/report`, но без
+   дублирования `log.text`).
+2. Пустая строка и текстовый лог: заголовок `# SSVC OpenConnect debug log`
+   со сводкой версии, UART и Wi-Fi, затем последние 32 КБ журнала.
+
+С `?download=1` отдаётся вложением `oc-diagnostics-*.txt`:
+
+```bash
+curl -sS -OJ "http://DEVICE_IP/rest/debug/bundle?download=1" \
+     -H "Authorization: Bearer YOUR_AUTH_TOKEN"
+```
+
+---
+
 ## Полный отчёт
 
 **Эндпоинт:** `GET /rest/debug/report`
