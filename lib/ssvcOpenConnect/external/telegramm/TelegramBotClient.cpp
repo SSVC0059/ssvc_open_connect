@@ -44,21 +44,33 @@ HeapSnapshot takeHeapSnapshot() {
 }
 
 void logHeapSnapshot(const char* tag, const char* phase, const HeapSnapshot& snap,
-                     const HeapSnapshot* baseline = nullptr) {
+                     const HeapSnapshot* baseline = nullptr, const bool debugLevel = false) {
+    char line[192];
+    int written;
     if (baseline != nullptr) {
-        ESP_LOGI(tag, "%s: free=%u alloc=%u largest=%u min_free=%u | d_alloc=%d",
-                 phase, static_cast<unsigned>(snap.freeBytes),
-                 static_cast<unsigned>(snap.allocatedBytes),
-                 static_cast<unsigned>(snap.largestBlock),
-                 static_cast<unsigned>(snap.minFreeBytes),
-                 static_cast<int>(static_cast<int32_t>(snap.allocatedBytes) -
-                                  static_cast<int32_t>(baseline->allocatedBytes)));
+        written = snprintf(line, sizeof(line),
+                           "%s: free=%u alloc=%u largest=%u min_free=%u | d_alloc=%d",
+                           phase, static_cast<unsigned>(snap.freeBytes),
+                           static_cast<unsigned>(snap.allocatedBytes),
+                           static_cast<unsigned>(snap.largestBlock),
+                           static_cast<unsigned>(snap.minFreeBytes),
+                           static_cast<int>(static_cast<int32_t>(snap.allocatedBytes) -
+                                            static_cast<int32_t>(baseline->allocatedBytes)));
     } else {
-        ESP_LOGI(tag, "%s: free=%u alloc=%u largest=%u min_free=%u",
-                 phase, static_cast<unsigned>(snap.freeBytes),
-                 static_cast<unsigned>(snap.allocatedBytes),
-                 static_cast<unsigned>(snap.largestBlock),
-                 static_cast<unsigned>(snap.minFreeBytes));
+        written = snprintf(line, sizeof(line),
+                           "%s: free=%u alloc=%u largest=%u min_free=%u",
+                           phase, static_cast<unsigned>(snap.freeBytes),
+                           static_cast<unsigned>(snap.allocatedBytes),
+                           static_cast<unsigned>(snap.largestBlock),
+                           static_cast<unsigned>(snap.minFreeBytes));
+    }
+    if (written <= 0) {
+        return;
+    }
+    if (debugLevel) {
+        ESP_LOGD(tag, "%s", line);
+    } else {
+        ESP_LOGI(tag, "%s", line);
     }
 }
 
@@ -592,14 +604,16 @@ void TelegramBotClient::sendStatusIfDue() {
     } catch (...) {
         ESP_LOGE("TelegramBotClient", "Exception in status sender");
     }
-    // Отправка статуса идёт каждые 5 с. Логируем не каждую итерацию (журнал
-    // всего 256 записей), а раз в минуту или при заметном отклонении.
+    // Отправка статуса идёт каждые 5 с. Замеры heap пишем только на DEBUG:
+    // на INFO они занимали заметную часть кольца журнала (256 записей) и
+    // вытесняли полезные события. Снимки для отладки утечек доступны при
+    // CORE_DEBUG_LEVEL=4, а нехватка памяти по-прежнему логируется WARN.
     const HeapSnapshot after = takeHeapSnapshot();
     const int32_t dAlloc = static_cast<int32_t>(after.allocatedBytes) -
                            static_cast<int32_t>(before.allocatedBytes);
     if (++_statusLogCounter % 12 == 0 || dAlloc > 2048 || dAlloc < -2048) {
         logHeapSnapshot("TG_MEM", statusMessageID != 0 ? "status update" : "status send",
-                        after, &before);
+                        after, &before, true);
     }
 }
 
