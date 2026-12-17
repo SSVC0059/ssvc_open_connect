@@ -3595,7 +3595,7 @@
 <li><strong>Разделение CSS.</strong> Критичные стили — инлайн/в layout, остальное (<code>views/_wizard.scss</code>, <code>components/_profile-manager.scss</code>) — на соответствующих маршрутах.</li>
 <li><strong>Длинные списки.</strong> <code>content-visibility: auto</code> + <code>contain-intrinsic-size</code> для секций настроек и карточек датчиков; при &gt; 100 строк — виртуализация таблиц.</li>
 <li><strong>Анимации.</strong> Анимировать <code>transform</code>/<code>opacity</code>, а не <code>all</code>; убрать <code>will-change</code> из статических правил.</li>
-<li><strong>Раздача.</strong> Проверить, что LittleFS отдаёт хэшированные ассеты с <code>Cache-Control: immutable</code>, а HTML — с <code>no-cache</code>.</li>
+<li><strong>Раздача.</strong> <code>vite-plugin-littlefs</code> убирает хеши из имён ассетов, поэтому в прошивке все статические файлы и <code>index.html</code> отдаются с <code>Cache-Control: no-cache</code> (см. <code>ESP32SvelteKit.cpp</code>); <code>immutable</code> для хэшированных имён здесь неприменим.</li>
 </ol>
 <h2 id="5">5. Мобильная версия: что проверить и исправить</h2>
 <ul>

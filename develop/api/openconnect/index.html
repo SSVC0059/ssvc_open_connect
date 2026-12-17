@@ -2871,6 +2871,56 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#open-connect" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Общие настройки Open Connect
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Общие настройки Open Connect">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Пример запроса
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Поля
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ответы
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#ssvc-bmp581" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2883,7 +2933,7 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#_3" class="md-nav__link">
+  <a href="#_6" class="md-nav__link">
     <span class="md-ellipsis">
       
         Назначение
@@ -2894,7 +2944,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#_4" class="md-nav__link">
+  <a href="#_7" class="md-nav__link">
     <span class="md-ellipsis">
       
         Ответы
@@ -3465,6 +3515,56 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#open-connect" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Общие настройки Open Connect
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Общие настройки Open Connect">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Пример запроса
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Поля
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ответы
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#ssvc-bmp581" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3477,7 +3577,7 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#_3" class="md-nav__link">
+  <a href="#_6" class="md-nav__link">
     <span class="md-ellipsis">
       
         Назначение
@@ -3488,7 +3588,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#_4" class="md-nav__link">
+  <a href="#_7" class="md-nav__link">
     <span class="md-ellipsis">
       
         Ответы
@@ -3562,6 +3662,7 @@
 <span class="w">    </span><span class="nt">"version"</span><span class="p">:</span><span class="w"> </span><span class="s2">"0.2.9.1"</span><span class="p">,</span>
 <span class="w">    </span><span class="nt">"is_support_api"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
 <span class="w">    </span><span class="nt">"is_support_release"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"read_only"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span>
 <span class="w">    </span><span class="nt">"api_min"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1.7"</span><span class="p">,</span>
 <span class="w">    </span><span class="nt">"api_target"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1.10"</span><span class="p">,</span>
 <span class="w">    </span><span class="nt">"api_compatibility"</span><span class="p">:</span><span class="w"> </span><span class="s2">"supported"</span><span class="p">,</span>
@@ -3676,6 +3777,49 @@
     (маршрут только для администратора).</li>
 </ul>
 <hr>
+<h2 id="open-connect">Общие настройки Open Connect</h2>
+<p>Хранят опции Open Connect, не относящиеся к профилю ректификации. Сейчас там
+одно поле — режим «Только чтение».</p>
+<p><strong>Эндпоинты:</strong> <code>GET /rest/oc/general-settings</code>, <code>PUT /rest/oc/general-settings</code></p>
+<p><strong>Аутентификация:</strong> чтение — требуется вход (<code>IS_AUTHENTICATED</code>), запись — только администратор (<code>IS_ADMIN</code>).</p>
+<h3 id="_3">Пример запроса</h3>
+<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-X<span class="w"> </span>GET<span class="w"> </span>http://DEVICE_IP/rest/oc/general-settings<span class="w">      </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer YOUR_AUTH_TOKEN"</span>
+
+curl<span class="w"> </span>-X<span class="w"> </span>PUT<span class="w"> </span>http://DEVICE_IP/rest/oc/general-settings<span class="w">      </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer YOUR_AUTH_TOKEN"</span><span class="w">      </span>-H<span class="w"> </span><span class="s2">"Content-Type: application/json"</span><span class="w">      </span>-d<span class="w"> </span><span class="s1">'{"readOnly": true}'</span>
+</code></pre></div>
+<h3 id="_4">Поля</h3>
+<table>
+<thead>
+<tr>
+<th>Поле</th>
+<th>Тип</th>
+<th>По умолчанию</th>
+<th>Что делает</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>readOnly</code></td>
+<td>boolean</td>
+<td><code>false</code></td>
+<td>Запрещает отправку <code>SET</code> в SSVC из любого канала: <code>/rest/settings</code>, <code>/rest/profiles/set-active</code>, <code>/rest/commands</code> (<code>set</code>), MQTT, ботов и ректификации. Чтение, <code>GET_SETTINGS</code>, <code>VERSION</code>, <code>STATUS</code>, <code>START</code>/<code>STOP</code>/<code>PAUSE</code>/<code>RESUME</code>/<code>NEXT</code> работают</td>
+</tr>
+</tbody>
+</table>
+<p>Значение сохраняется в <code>/config/oc_general.json</code> и дублируется в
+<code>/rest/oc/info</code> как <code>oc.read_only</code>. Попытка <code>PUT /rest/settings</code>,
+<code>POST /rest/profiles/set-active</code> или команды <code>set</code> в этом режиме отвечает
+<code>409 Conflict</code> с <code>{"success":false,"error":"read_only","message":"..."}</code>.</p>
+<h3 id="_5">Ответы</h3>
+<ul>
+<li><strong><code>200 OK</code></strong>: текущие общие настройки (после <code>PUT</code> — уже сохранённые).</li>
+<li><strong><code>400 Bad Request</code></strong>: тело не JSON-объект или <code>readOnly</code> не boolean.</li>
+<li><strong><code>401 Unauthorized</code></strong>: ошибка аутентификации.</li>
+<li><strong><code>403 Forbidden</code></strong>: запись доступна только администратору (<code>IS_ADMIN</code>).</li>
+<li><strong><code>500 Internal Server Error</code></strong>: не удалось записать <code>/config/oc_general.json</code>
+    (<code>error: "persist_failed"</code>); значение в памяти откатывается к прежнему.</li>
+</ul>
+<hr>
 <h2 id="ssvc-bmp581">Калибровка барометра SSVC по BMP581</h2>
 <div class="highlight"><pre><span></span><code>POST /rest/oc/pressure/calibrate
 </code></pre></div>
@@ -3690,7 +3834,7 @@
 проверка того же предела ±30 мм рт. ст.). Поэтому калибровка — это удобный
 способ измерить смещение, а не отдельный барьер прав.</p>
 </div>
-<h3 id="_3">Назначение</h3>
+<h3 id="_6">Назначение</h3>
 <p><code>common.mmhg</code> в телеметрии — показание барометра на плате SSVC0059, то есть
 <strong>атмосферное</strong> давление, по которому SSVC пересчитывает <code>tp1_sap</code>/<code>tp2_sap</code> к
 нормальному атмосферному. У этого барометра есть систематическое смещение
@@ -3702,7 +3846,7 @@
 <p>и сохраняет его в конфиг оборудования (<code>pressureOffsetMmhg</code>). Дальше поправка
 применяется как <code>SSVC + offset</code> — при отображении атмосферного давления и при
 расчёте избыточного давления в кубе (<code>tank_mmhg_act</code>).</p>
-<h3 id="_4">Ответы</h3>
+<h3 id="_7">Ответы</h3>
 <table>
 <thead>
 <tr>

@@ -4489,6 +4489,10 @@ curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </spa
 <li><strong><code>404 Not Found</code></strong>: Профиль не найден или не удалось установить как активный.
     <div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">"error"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Profile not found or failed to set as active"</span><span class="p">}</span>
 </code></pre></div></li>
+<li><strong><code>409 Conflict</code></strong>: включён режим «Только чтение» — профиль не помечен
+    активным и настройки не отправлены.
+    <div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="nt">"error"</span><span class="p">:</span><span class="w"> </span><span class="s2">"read_only"</span><span class="p">,</span><span class="w"> </span><span class="nt">"message"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Включён режим только чтения: применение профиля запрещено"</span><span class="p">}</span>
+</code></pre></div></li>
 <li><strong><code>500 Internal Server Error</code></strong>: Не удалось применить профиль.
     <div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">"error"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Failed to set active and apply profile"</span><span class="p">}</span>
 </code></pre></div></li>
@@ -4496,10 +4500,10 @@ curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </spa
 <div class="admonition warning">
 <p class="admonition-title"><code>200</code> не гарантирует, что контроллер принял все настройки</p>
 <p>Ответ <code>200</code> означает, что профиль прочитан, помечен активным и его настройки
-отправлены в подсистемы. Успешность постановки каждой SET-команды в очередь
-на этом маршруте <strong>не проверяется</strong>: часть команд может быть отброшена
-(например, при занятой очереди или на прошивке SSVC ниже требуемой версии),
-а ответ всё равно будет <code>200</code>.</p>
+отправлены в подсистемы. Если наблюдатель SSVC отказал (режим «Только чтение»
+включился во время применения или очередь отвергла SET), активным остаётся
+прежний профиль, а маршрут отвечает <code>500</code>. Поля, которых нет на устройстве
+этой версии API, по-прежнему пропускаются и в отчёт не попадают.</p>
 <p>Если профиль остался активным, но настройки не применились, проверьте
 действующие значения через <code>GET /rest/settings</code> и повторите применение.
 Для гарантированного результата с кодом ошибки используйте
