@@ -6,6 +6,7 @@
 	 * три колонки с NumberInput не помещаются в модалку на телефоне, а
 	 * таблица при этом получала горизонтальный скролл.
 	 */
+	import { VALVE_INDEX } from '@ssvc/rectification';
 	import type { SsvcSettings } from '$lib/types/ssvc';
 	import { getSamplingRate } from '$lib/components/StartWizard/wizardLogic';
 	import NumberInput from '$lib/components/NumberInput.svelte';
@@ -92,8 +93,13 @@
 
 			<!-- Скорость рассчитывается из открытия и периода — только показываем. -->
 			<SettingRow label="Скорость">
-				<span class="text-sm font-semibold tabular-nums">
-					{getSamplingRate(settings.heads[0], settings.heads[1], settings)
+				<span class="text-sm font-semibold tabular-nums" aria-label="Скорость отбора голов">
+					{getSamplingRate(
+						settings.heads[0],
+						settings.heads[1],
+						settings,
+						VALVE_INDEX.heads
+					)
 						.toFixed(1)
 						.replace('.', ',')} мл/ч
 				</span>

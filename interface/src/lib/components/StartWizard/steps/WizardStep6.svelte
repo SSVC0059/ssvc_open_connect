@@ -13,6 +13,7 @@
 	 * прежняя таблица с четырьмя колонками на телефоне не влезала в модалку
 	 * и уходила в горизонтальный скролл.
 	 */
+	import { VALVE_INDEX } from '@ssvc/rectification';
 	import type { SsvcSettings } from '$lib/types/ssvc';
 	import { getSamplingRate } from '$lib/components/StartWizard/wizardLogic';
 	import NumberInput from '$lib/components/NumberInput.svelte';
@@ -70,7 +71,12 @@
 				<!-- Расчётная скорость — справочная: приходит из периода и открытия. -->
 				<SettingRow label="Скорость">
 					<span class="text-sm font-semibold tabular-nums">
-						{getSamplingRate(settings.parallel[0], settings.parallel[1], settings)
+						{getSamplingRate(
+							settings.parallel[0],
+							settings.parallel[1],
+							settings,
+							VALVE_INDEX.third
+						)
 							.toFixed(1)
 							.replace('.', ',')} мл/ч
 					</span>
@@ -108,7 +114,12 @@
 
 				<SettingRow label="Скорость">
 					<span class="text-sm font-semibold tabular-nums">
-						{getSamplingRate(settings.parallel_v1[0], settings.parallel_v1[1], settings)
+						{getSamplingRate(
+							settings.parallel_v1[0],
+							settings.parallel_v1[1],
+							settings,
+							VALVE_INDEX.heads
+						)
 							.toFixed(1)
 							.replace('.', ',')} мл/ч
 					</span>
@@ -163,7 +174,9 @@
 
 					<SettingRow label="Скорость">
 						<span class="text-sm font-semibold tabular-nums">
-							{getSamplingRate(openTime, period, settings).toFixed(1).replace('.', ',')} мл/ч
+							{getSamplingRate(openTime, period, settings, VALVE_INDEX.third)
+								.toFixed(1)
+								.replace('.', ',')} мл/ч
 						</span>
 					</SettingRow>
 				{/each}
