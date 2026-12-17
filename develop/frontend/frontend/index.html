@@ -3511,7 +3511,7 @@
 <hr>
 <h2 id="i">⚙️ I. Настройки и элементы форм</h2>
 <p><strong>Глобальных <code>settings-*</code> классов больше нет.</strong> Из 18 SCSS-файлов (1416 строк)
-осталось пять файлов на 144 строки:</p>
+осталось четыре файла:</p>
 <table>
 <thead>
 <tr>
@@ -3525,12 +3525,8 @@
 <td style="text-align: left;">Брейкпоинты Sass, выровненные по Tailwind</td>
 </tr>
 <tr>
-<td style="text-align: left;"><code>layout/_settings-grid.scss</code></td>
-<td style="text-align: left;"><code>.settings-section</code> — только аварийная форма профиля (<code>?wizard=0</code>)</td>
-</tr>
-<tr>
 <td style="text-align: left;"><code>themes/_responsive.scss</code></td>
-<td style="text-align: left;">Адаптивность <code>.settings-section</code> и <code>.input-wrapper</code></td>
+<td style="text-align: left;">Адаптивность <code>.input-wrapper</code></td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>components/_settings-page-mobile.scss</code></td>
@@ -3538,7 +3534,7 @@
 </tr>
 <tr>
 <td style="text-align: left;"><code>open-connect-main.scss</code></td>
-<td style="text-align: left;">Точка входа: перечисляет четыре модуля выше</td>
+<td style="text-align: left;">Точка входа: подключает модули выше</td>
 </tr>
 </tbody>
 </table>
@@ -3558,15 +3554,11 @@
 <tbody>
 <tr>
 <td style="text-align: left;"><code>.input-field</code>, <code>.input-label</code>, <code>.input-wrapper</code></td>
-<td style="text-align: left;">Аварийная форма профиля (<code>?wizard=0</code>), <code>ProfileSelector</code>, <code>NumberInput</code>/<code>TimeInput</code></td>
+<td style="text-align: left;"><code>ProfileSelector</code>, <code>NumberInput</code>/<code>TimeInput</code></td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>.values-container</code>, <code>.value-*</code>, <code>.edit-button</code></td>
 <td style="text-align: left;">Модалки правки <code>SsvcSettings/EditNumbersModal</code>, <code>EditTimeModal</code>; на <code>button.edit-button</code> завязаны unit-тесты</td>
-</tr>
-<tr>
-<td style="text-align: left;"><code>.settings-section</code></td>
-<td style="text-align: left;">Аварийная форма профиля</td>
 </tr>
 </tbody>
 </table>
@@ -4113,11 +4105,9 @@ SCSS компонента удалены, остались только утил
 Состояния загрузки и ошибок теперь на DaisyUI (<code>loading</code>, <code>alert</code>).</p>
 <hr>
 <h2 id="vi">🧪 VI. Калькулятор и редактор профилей</h2>
-<p>С версии <strong>0.2.10.0</strong> редактор профиля ректификации открывается <strong>4-шаговым мастером по умолчанию</strong>
-(меню <strong>SSVC → Open Connect → Профили</strong> → редактирование). Прежняя форма осталась аварийным
-путём: <code>?wizard=0</code> (например, <code>http://device/oc/settings?wizard=0</code>). Удалять её сразу
-рискованно: в ней живёт часть сценариев сохранения, хотя вкладка «Реле OC» доступна
-и в мастере.</p>
+<p>С версии <strong>0.2.10.0</strong> редактор профиля ректификации открывается <strong>4-шаговым мастером</strong>
+(меню <strong>SSVC → Open Connect → Профили</strong> → редактирование). Прежняя форма удалена:
+<code>?wizard=0</code> больше не поддерживается.</p>
 <table>
 <thead>
 <tr>
@@ -4153,10 +4143,6 @@ SCSS компонента удалены, остались только утил
 <tr>
 <td style="text-align: left;">Сохранение</td>
 <td style="text-align: left;"><code>calculatorSave.ts</code> — payload без <code>analytics</code>; устаревшие <code>virtual_bw_*</code> вычищаются</td>
-</tr>
-<tr>
-<td style="text-align: left;">Старая форма</td>
-<td style="text-align: left;">ветка <code>?wizard=0</code> в <code>ProfileEditor.svelte</code></td>
 </tr>
 </tbody>
 </table>
