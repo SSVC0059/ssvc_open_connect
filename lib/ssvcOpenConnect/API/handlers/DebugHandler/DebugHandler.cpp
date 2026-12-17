@@ -6,10 +6,42 @@
 
 #include <Arduino.h>
 #include <Features.h>
+#include <cstring>
+#include <memory>
+#include <string>
 
 #ifndef BUILD_TARGET
 #define BUILD_TARGET "unknown"
 #endif
+
+namespace {
+
+struct DiagnosticBundleState {
+    std::string report;
+    std::string logHeader;
+    std::string logText;
+};
+
+std::size_t copyBundleSegment(const std::string& source, std::size_t segmentStart,
+                              std::size_t& cursor, uint8_t* buffer, std::size_t written,
+                              std::size_t maxLen)
+{
+    if (written >= maxLen || cursor < segmentStart) {
+        return written;
+    }
+    const std::size_t local = cursor - segmentStart;
+    if (local >= source.size()) {
+        return written;
+    }
+    const std::size_t room = maxLen - written;
+    const std::size_t available = source.size() - local;
+    const std::size_t count = available < room ? available : room;
+    std::memcpy(buffer + written, source.data() + local, count);
+    cursor += count;
+    return written + count;
+}
+
+} // namespace
 
 void DebugHandler::registerHandlers(AsyncWebServer& server, SecurityManager* securityManager)
 {
@@ -38,6 +70,11 @@ void DebugHandler::registerHandlers(AsyncWebServer& server, SecurityManager* sec
     server.on(AsyncURIMatcher::exact("/rest/debug/report"), HTTP_GET,
               securityManager->wrapRequest(
                   [](AsyncWebServerRequest* request) { getReport(request); },
+                  AuthenticationPredicates::IS_ADMIN));
+
+    server.on(AsyncURIMatcher::exact("/rest/debug/bundle"), HTTP_GET,
+              securityManager->wrapRequest(
+                  [](AsyncWebServerRequest* request) { getBundle(request); },
                   AuthenticationPredicates::IS_ADMIN));
 #else
     (void)server;
@@ -83,6 +120,11 @@ void DebugHandler::clearLog(AsyncWebServerRequest* request)
 void DebugHandler::getReport(AsyncWebServerRequest* request)
 {
     sendReport(request, request->hasParam("download"));
+}
+
+void DebugHandler::getBundle(AsyncWebServerRequest* request)
+{
+    sendBundle(request, request->hasParam("download"));
 }
 
 void DebugHandler::sendLog(AsyncWebServerRequest* request, bool download)
@@ -170,6 +212,87 @@ void DebugHandler::sendReport(AsyncWebServerRequest* request, bool download)
     if (download) {
         const String filename = String("oc-report-") + BUILD_TARGET + "-" + APP_VERSION + "-" +
                                 String(millis() / 1000) + "s.json";
+        response->addHeader("Content-Disposition",
+                            String("attachment; filename=\"") + filename + "\"");
+    }
+    request->send(response);
+}
+
+void DebugHandler::sendBundle(AsyncWebServerRequest* request, bool download)
+{
+    constexpr std::size_t kLogTailBytes = 32768;
+    constexpr std::size_t kHeapReserve = 16 * 1024;
+
+    if (!DebugLog::instance().ready()) {
+        request->send(503, "application/json", R"({"error":"log_unavailable"})");
+        return;
+    }
+    // Минимум, при котором вообще имеет смысл строить отчёт и хвост лога.
+    if (ESP.getFreeHeap() < 64 * 1024) {
+        request->send(503, "application/json", R"({"error":"low_heap"})");
+        return;
+    }
+
+    auto state = std::make_shared<DiagnosticBundleState>();
+    {
+        JsonSpiRamAllocator allocator;
+        JsonDocument doc(&allocator);
+        // В едином файле лог идёт отдельным блоком после отчёта, поэтому
+        // не дублируем его в log.text.
+        DiagnosticsReport::buildJson(doc, true, 0);
+        const std::size_t jsonSize = measureJsonPretty(doc);
+        if (jsonSize == 0) {
+            request->send(500, "application/json", R"({"error":"report_failed"})");
+            return;
+        }
+        // Строка отчёта живёт во внутренней RAM; JSON-документ — в PSRAM
+        // (при отсутствии PSRAM аллокатор кладёт его во внутреннюю RAM).
+        if (ESP.getFreeHeap() < jsonSize * 2 + kHeapReserve) {
+            request->send(503, "application/json", R"({"error":"low_heap"})");
+            return;
+        }
+        state->report.reserve(jsonSize);
+        if (serializeJsonPretty(doc, state->report) != jsonSize) {
+            request->send(500, "application/json", R"({"error":"report_failed"})");
+            return;
+        }
+    }
+
+    state->logHeader = "\n\n";
+    state->logHeader += DiagnosticsReport::buildLogHeader();
+    if (ESP.getFreeHeap() < kLogTailBytes + kHeapReserve) {
+        request->send(503, "application/json", R"({"error":"low_heap"})");
+        return;
+    }
+    state->logText = DebugLog::instance().snapshotText(kLogTailBytes);
+    if (ESP.getFreeHeap() < kHeapReserve) {
+        request->send(503, "application/json", R"({"error":"low_heap"})");
+        return;
+    }
+
+    // Отдаём части потоково: держать в памяти ещё и полную копию ответа
+    // (отчёт + лог) на ESP32 рискованно.
+    auto* response = request->beginChunkedResponse(
+        "text/plain; charset=utf-8",
+        [state](uint8_t* buffer, std::size_t maxLen, std::size_t index) -> std::size_t {
+            if (buffer == nullptr || maxLen == 0) {
+                return 0;
+            }
+            const std::size_t reportStart = 0;
+            const std::size_t headerStart = state->report.size();
+            const std::size_t logStart = headerStart + state->logHeader.size();
+            std::size_t cursor = index;
+            std::size_t written = 0;
+            written = copyBundleSegment(state->report, reportStart, cursor, buffer, written, maxLen);
+            written = copyBundleSegment(state->logHeader, headerStart, cursor, buffer, written, maxLen);
+            written = copyBundleSegment(state->logText, logStart, cursor, buffer, written, maxLen);
+            return written;
+        });
+    response->addHeader("Cache-Control", "no-store");
+    response->addHeader("X-Content-Type-Options", "nosniff");
+    if (download) {
+        const String filename = String("oc-diagnostics-") + BUILD_TARGET + "-" + APP_VERSION + "-" +
+                                String(millis() / 1000) + "s.txt";
         response->addHeader("Content-Disposition",
                             String("attachment; filename=\"") + filename + "\"");
     }
