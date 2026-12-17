@@ -13,7 +13,13 @@
 		saveGeneralSettings
 	} from '$lib/api/ssvcApi';
 	import { untrack } from 'svelte';
-	import { readOnly as readOnlyStore, setReadOnlyState } from '$lib/stores/readOnly';
+	import {
+		getReadOnlyRevision,
+		readOnly as readOnlyStore,
+		readOnlyInitialized,
+		setReadOnlyState
+	} from '$lib/stores/readOnly';
+	import { get } from 'svelte/store';
 	import { notifications } from '$lib/components/toasts/notifications';
 	import Toggle from '$lib/components/Toggle.svelte';
 	import ReadOnlyInfoModal from './ReadOnlyInfoModal.svelte';
@@ -30,9 +36,17 @@
 		if (!loaded) isLoading = true;
 		error = '';
 		try {
+			const startedAt = getReadOnlyRevision();
 			const settings = await fetchGeneralSettings();
 			if (settings === null) {
 				error = 'Не удалось загрузить общие настройки. Проверьте связь с контроллером.';
+				return;
+			}
+			// Пока шёл GET, режим могли сохранить в этом же компоненте или в
+			// другой вкладке: тогда ответ устарел, оставляем сохранённое значение.
+			if (startedAt !== getReadOnlyRevision()) {
+				readOnly = get(readOnlyStore);
+				loaded = true;
 				return;
 			}
 			readOnly = settings.readOnly === true;
@@ -81,11 +95,18 @@
 	}
 
 	// Стор обновляют опрос в layout и другие вкладки: локальное состояние
-	// переключателя не должно застывать, пока экран открыт.
+	// переключателя не должно застывать, пока экран открыт. Валидный ответ
+	// общего опроса также снимает ошибку первого GET и открывает тумблер.
 	$effect(() => {
 		const fromStore = $readOnlyStore;
+		const initialized = $readOnlyInitialized;
 		if (!isSaving) {
 			readOnly = fromStore;
+		}
+		if (initialized && !loaded) {
+			loaded = true;
+			isLoading = false;
+			error = '';
 		}
 	});
 

@@ -35,14 +35,31 @@ describe('readOnly store', () => {
 		expect(get(readOnlyInitialized)).toBe(true);
 	});
 
-	it('при ошибке сети сохраняет прежнее значение, но снимает признак загрузки', async () => {
+	it('при ошибке сети сохраняет прежнее значение и не считает режим известным', async () => {
 		readOnly.set(true);
 		vi.mocked(fetchGeneralSettings).mockRejectedValue(new Error('offline'));
 
-		await refreshReadOnlyState();
+		const valid = await refreshReadOnlyState();
+
+		expect(valid).toBe(false);
+		expect(get(readOnly)).toBe(true);
+		expect(get(readOnlyInitialized)).toBe(false);
+	});
+
+	it('устаревший GET не перезаписывает только что сохранённый режим', async () => {
+		let resolveOld!: (value: { readOnly: boolean }) => void;
+		vi.mocked(fetchGeneralSettings).mockReturnValue(
+			new Promise((resolve) => {
+				resolveOld = resolve;
+			}) as never
+		);
+
+		const stale = refreshReadOnlyState();
+		setReadOnlyState(true);
+		resolveOld({ readOnly: false });
+		await stale;
 
 		expect(get(readOnly)).toBe(true);
-		expect(get(readOnlyInitialized)).toBe(true);
 	});
 
 	it('объединяет параллельные запросы в один', async () => {

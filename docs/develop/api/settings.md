@@ -45,7 +45,10 @@ JSON-объект, содержащий пары "ключ-значение" д�
 *   **`400 Bad Request`**: Ошибка в формате запроса (например, некорректный JSON) или неверные значения для настроек.
 *   **`401 Unauthorized`**: Ошибка аутентификации.
 *   **`409 Conflict`**: Включён режим «Только чтение» (`error: "read_only"`).
-    See `GET/PUT /rest/oc/general-settings` in [API OpenConnect](openconnect.md).
+    Если режим включился посреди многоблочной записи, ответ содержит
+    `partial: true`, `accepted`, `failedChunks` и `failed` — часть SET уже
+    ушла в контроллер, поэтому перечитайте настройки и не повторяйте тело
+    целиком. См. `GET/PUT /rest/oc/general-settings` в [API OpenConnect](openconnect.md).
 *   **`500 Internal Server Error`**: Внутренняя ошибка сервера при попытке сохранить настройки.
 
 ---

@@ -121,8 +121,29 @@ void SettingsHandler::updateSettings(AsyncWebServerRequest* request, JsonVariant
     };
 
     if (!queued && ReadOnlyMode::isEnabled()) {
-        request->send(409, "application/json",
-                      R"({"success":false,"error":"read_only","message":"Включён режим только чтения: запись настроек SSVC запрещена"})");
+        if (failed.empty()) {
+            request->send(409, "application/json",
+                          R"({"success":false,"error":"read_only","message":"Включён режим только чтения: запись настроек SSVC запрещена"})");
+            return;
+        }
+        // Режим включился посреди многоблочной записи: часть SET уже ушла.
+        // Сохраняем partial-отчёт, чтобы клиент перечитал настройки, а не
+        // повторял всё тело целиком.
+        JsonDocument errorResponse;
+        errorResponse["success"] = false;
+        errorResponse["error"] = "read_only";
+        errorResponse["message"] = "Включён режим только чтения: часть настроек уже отправлена";
+        errorResponse["partial"] = true;
+        errorResponse["accepted"] = accepted;
+        errorResponse["failedChunks"] = static_cast<uint32_t>(failed.size());
+        fillReport(errorResponse);
+        JsonArray failedArray = errorResponse["failed"].to<JsonArray>();
+        for (const auto& item : failed) {
+            failedArray.add(item);
+        }
+        String errorMsg;
+        serializeJson(errorResponse, errorMsg);
+        request->send(409, "application/json", errorMsg.c_str());
         return;
     }
 

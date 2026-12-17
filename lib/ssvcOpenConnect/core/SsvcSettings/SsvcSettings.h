@@ -49,7 +49,7 @@ public:
     // --- Реализация контракта IProfileObserver ---
     const char* getProfileKey() const override { return "ssvcSettings"; }
     void onProfileSave(JsonObject& dest) override;
-    void onProfileApply(const JsonObject& src) override;
+    bool onProfileApply(const JsonObject& src) override;
 
     // GETTERS
 
@@ -346,6 +346,12 @@ public:
     public:
         bool hasChanges = false;
         explicit Builder() : settings(SsvcSettings::init())
+        {
+        }
+
+        /// Билдер поверх отдельной копии настроек: изменения не трогают
+        /// общий снимок, пока отправка не подтверждена.
+        explicit Builder(SsvcSettings& target) : settings(target)
         {
         }
 

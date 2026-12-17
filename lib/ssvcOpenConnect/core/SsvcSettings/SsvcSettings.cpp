@@ -1034,7 +1034,7 @@ void SsvcSettings::onProfileSave(JsonObject& dest) {
     fillSettings(dest);
 }
 
-void SsvcSettings::onProfileApply(const JsonObject& src) {
+bool SsvcSettings::onProfileApply(const JsonObject& src) {
   // В режиме «Только чтение» профиль не должен ни отправлять SET, ни
   // переписывать локальный снимок настроек: контроллер остаётся как есть,
   // а интерфейс продолжает показывать его фактические значения.
@@ -1044,7 +1044,7 @@ void SsvcSettings::onProfileApply(const JsonObject& src) {
     // Часть пакетов могла всё же уйти (очередь отвергла не все) — перечитываем
     // фактическое состояние контроллера, чтобы локальный снимок не разошёлся.
     SsvcCommandsQueue::getQueue().getSettings();
-    return;
+    return false;
   }
   updateStateFromJson(src);
   // Часть полей профиля нельзя передать контроллеру: в UART API нет SET для
@@ -1053,6 +1053,7 @@ void SsvcSettings::onProfileApply(const JsonObject& src) {
   // контроллере оставались бы прежние значения — интерфейс показывал бы
   // не то, что реально работает. Перечитываем фактическое состояние.
   SsvcCommandsQueue::getQueue().getSettings();
+  return true;
 }
 
 void SsvcSettings::updateStateFromJson(const JsonObject& src) {
@@ -1308,7 +1309,6 @@ bool SsvcSettings::applySettingsToController(const JsonVariant json) {
     std::tuple<float, int> headsSnapshot;
     std::tuple<float, int> heartsSnapshot;
     std::tuple<float, int> tailsSnapshot;
-    float tailsTempSnapshot = 0.0f;
     std::tuple<float, int> lateHeadsSnapshot;
     std::tuple<float, int> parallelSnapshot;
     std::tuple<float, int> parallelV1Snapshot;
@@ -1335,7 +1335,6 @@ bool SsvcSettings::applySettingsToController(const JsonVariant json) {
         headsSnapshot = heads;
         heartsSnapshot = hearts;
         tailsSnapshot = tails;
-        tailsTempSnapshot = tails_temp;
         lateHeadsSnapshot = late_heads;
         parallelSnapshot = parallel;
         parallelV1Snapshot = parallel_v1;
@@ -1359,7 +1358,43 @@ bool SsvcSettings::applySettingsToController(const JsonVariant json) {
         supportTailsSnapshot = supportTails;
     }
 
-    Builder builder;
+    // Сеттеры Builder мутируют переданный снимок. Работаем на отдельных
+    // копиях: при отказе отправки глобальный снимок не меняется вовсе, и
+    // откат не может затереть более свежие значения из GET_SETTINGS.
+    SsvcSettings staged;
+    {
+        std::lock_guard<std::mutex> lock(*_snapshotMutex);
+        staged.heads = heads;
+        staged.hearts = hearts;
+        staged.tails = tails;
+        staged.tails_temp = tails_temp;
+        staged.late_heads = late_heads;
+        staged.parallel = parallel;
+        staged.parallel_v1 = parallel_v1;
+        staged.parallel_v3 = parallel_v3;
+        staged.valve_bw = valve_bw;
+        staged.heads_final = heads_final;
+        staged.hyst = hyst;
+        staged.decrement = decrement;
+        staged.formula = formula;
+        staged.tank_mmhg = tank_mmhg;
+        staged.heads_timer = heads_timer;
+        staged.hearts_timer = hearts_timer;
+        staged.start_delay = start_delay;
+        staged.hearts_finish_temp = hearts_finish_temp;
+        staged.formula_start_temp = formula_start_temp;
+        staged.release_speed = release_speed;
+        staged.release_timer = release_timer;
+        staged.late_heads_timer = late_heads_timer;
+        staged.predec = predec;
+        staged.extended_heads = extended_heads;
+        staged.supportTails = supportTails;
+        staged.ssvcVersion = ssvcVersion;
+        staged.ssvcApiVersionText = ssvcApiVersionText;
+        staged.ssvcApiVersionCode = ssvcApiVersionCode;
+        staged.isSupportApi = isSupportApi;
+    }
+    Builder builder(staged);
     builder.beginBatch();
 
     if (settings["heads"].is<JsonArray>()) {
@@ -1531,48 +1566,16 @@ bool SsvcSettings::applySettingsToController(const JsonVariant json) {
         }
     }
 
-    // Пока Builder применял поля, он мутировал глобальный снимок по одному
-    // полю (setHeads и т.п.). Если отправка не удалась или режим «Только
-    // чтение» включился посреди запроса, локальный снимок должен вернуться к
-    // прежним значениям: иначе интерфейс показал бы значения, которых нет на
-    // контроллере. Снимок уже собран под мьютексом выше.
+    // Builder работал на копии: глобальный снимок не затронут, откат не нужен.
     const bool queued = builder.applySettings();
-    const bool readOnlyNow = ReadOnlyMode::isEnabled();
-    if (!queued || readOnlyNow) {
-        {
-            const std::lock_guard<std::mutex> lock(*_snapshotMutex);
-            heads = headsSnapshot;
-            hearts = heartsSnapshot;
-            tails = tailsSnapshot;
-            tails_temp = tailsTempSnapshot;
-            late_heads = lateHeadsSnapshot;
-            parallel = parallelSnapshot;
-            parallel_v1 = parallelV1Snapshot;
-            parallel_v3 = parallelV3Snapshot;
-            valve_bw = valveBwSnapshot;
-            heads_final = headsFinalSnapshot;
-            hyst = hystSnapshot;
-            decrement = decrementSnapshot;
-            formula = formulaSnapshot;
-            tank_mmhg = tankMmhgSnapshot;
-            heads_timer = headsTimerSnapshot;
-            hearts_timer = heartsTimerSnapshot;
-            start_delay = startDelaySnapshot;
-            hearts_finish_temp = heartsFinishTempSnapshot;
-            formula_start_temp = formulaStartTempSnapshot;
-            release_speed = releaseSpeedSnapshot;
-            release_timer = releaseTimerSnapshot;
-            late_heads_timer = lateHeadsTimerSnapshot;
-            predec = predecSnapshot;
-            extended_heads = extendedHeadsSnapshot;
-        }
-        if (!queued) {
-            ESP_LOGE("SsvcSettings",
-                     "applySettingsToController: не все SET попали в очередь — снимок восстановлен");
-        } else {
-            ESP_LOGW("SsvcSettings",
-                     "applySettingsToController: включён режим только чтения во время отправки — снимок восстановлен");
-        }
+    if (!queued) {
+        ESP_LOGE("SsvcSettings",
+                 "applySettingsToController: не все SET попали в очередь");
+        return false;
+    }
+    if (ReadOnlyMode::isEnabled()) {
+        ESP_LOGW("SsvcSettings",
+                 "applySettingsToController: включён режим только чтения во время отправки");
         return false;
     }
     return true;

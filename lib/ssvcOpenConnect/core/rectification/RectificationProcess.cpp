@@ -11,6 +11,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
+#include <cstdio>
 
 
 /**
@@ -126,6 +128,13 @@ void RectificationProcess::resetPressureState() {
     portEXIT_CRITICAL(&_pressureMux);
 }
 
+void RectificationProcess::clearPressureSent() {
+    portENTER_CRITICAL(&_pressureMux);
+    _pressure.tankMmhgAct = 0.0f;
+    _pressure.tankMmhgActSent = false;
+    portEXIT_CRITICAL(&_pressureMux);
+}
+
 [[noreturn]] void RectificationProcess::pressureSenderTask(void* pvParameters) {
     auto* self = static_cast<RectificationProcess*>(pvParameters);
     constexpr TickType_t xDelay = pdMS_TO_TICKS(5000); // 5 секунд
@@ -135,6 +144,39 @@ void RectificationProcess::resetPressureState() {
 
     while (true) {
         vTaskDelay(xDelay);
+
+        // Судьба последней команды `tank_mmhg_act`: воркер мог отбросить уже
+        // принятый SET (например, при включении режима «Только чтение»).
+        // Тогда признак «отправлено» снимается, и значение повторится, когда
+        // запись снова разрешена, — иначе при неизменном давлении оно терялось.
+        if (self->_lastTankMmhgActCommandId != 0) {
+            SsvcCommandStatus lastStatus;
+            if (SsvcCommandsQueue::getQueue().getCommandStatus(self->_lastTankMmhgActCommandId,
+                                                               lastStatus)) {
+                if (lastStatus.state == SsvcCommandState::Rejected &&
+                    lastStatus.reason != nullptr &&
+                    std::strcmp(lastStatus.reason, "read_only") == 0) {
+                    ESP_LOGW(TAG,
+                             "tank_mmhg_act id=%u отклонён (read_only) — значение будет повторено",
+                             static_cast<unsigned>(self->_lastTankMmhgActCommandId));
+                    if (xSemaphoreTake(mutex, pdMS_TO_TICKS(200)) == pdTRUE) {
+                        self->_lastSentTankMmhgActSet = false;
+                        self->_lastSentTankMmhgAct = 0.0f;
+                        xSemaphoreGive(mutex);
+                    }
+                    self->clearPressureSent();
+                    self->_lastTankMmhgActCommandId = 0;
+                } else if (lastStatus.state == SsvcCommandState::Done ||
+                           lastStatus.state == SsvcCommandState::Timeout ||
+                           lastStatus.state == SsvcCommandState::Sent ||
+                           lastStatus.state == SsvcCommandState::Rejected) {
+                    self->_lastTankMmhgActCommandId = 0;
+                }
+            } else {
+                // Запись вытеснена из кольца журнала — отслеживание снимаем.
+                self->_lastTankMmhgActCommandId = 0;
+            }
+        }
 
         // Поправку барометра читаем без удержания mutex ректификации: у
         // StatefulService своя блокировка, а два мьютекса в разном порядке —
@@ -219,8 +261,6 @@ void RectificationProcess::resetPressureState() {
         ESP_LOGD(TAG,
                  "Отправка давления в кубе в SSVC: %.1f мм рт. ст. (куб %.2f, атм %.2f + поправка %.2f)",
                  gaugeMmhg, tankMmhg, ssvcMmhg, offsetMmhg);
-        SsvcSettings::Builder builder;
-
         // Запоминаем отправленное под `mutex` ректификации: признак сбрасывает
         // `update()` при старте нового процесса. Саму команду ставим в очередь
         // уже после — очередь асинхронная и может ждать до 1 с.
@@ -235,11 +275,32 @@ void RectificationProcess::resetPressureState() {
             }
             xSemaphoreGive(mutex);
         }
-        if (claimed) {
-            // Диагностика для UI: показываем именно то, что ушло в SSVC.
-            self->setPressureState(gaugeMmhg, true, gaugeMmhg, true);
-            builder.setTankPressureActual(gaugeMmhg);
+        if (!claimed) {
+            continue;
         }
+
+        char pressureCmd[48];
+        std::snprintf(pressureCmd, sizeof(pressureCmd), "tank_mmhg_act=%.1f",
+                      std::min(std::max(gaugeMmhg, 0.0f), 50.0f));
+        uint32_t commandId = 0;
+        const bool queued = SsvcCommandsQueue::getQueue().set(
+            pressureCmd, ATTEMPT_COUNT, TIMEOUT, nullptr, &commandId);
+        if (!queued) {
+            // Очередь отвергла SET (read-only включился после claim или очередь
+            // занята): снимаем признаки, чтобы значение не считалось отправленным.
+            ESP_LOGW(TAG, "tank_mmhg_act не поставлен в очередь — повтор на следующем такте");
+            if (xSemaphoreTake(mutex, pdMS_TO_TICKS(200)) == pdTRUE) {
+                self->_lastSentTankMmhgActSet = false;
+                self->_lastSentTankMmhgAct = 0.0f;
+                xSemaphoreGive(mutex);
+            }
+            self->clearPressureSent();
+            continue;
+        }
+
+        self->_lastTankMmhgActCommandId = commandId;
+        // Диагностика для UI: показываем именно то, что ушло в SSVC.
+        self->setPressureState(gaugeMmhg, true, gaugeMmhg, true);
     }
 }
 
@@ -552,6 +613,7 @@ void RectificationProcess::update(void* pvParameters)
             // датчикам непрерывно и от номера процесса не зависит.
             self->_lastSentTankMmhgActSet = false;
             self->_lastSentTankMmhgAct = 0.0f;
+            self->_lastTankMmhgActCommandId = 0;
             self->resetPressureState();
           }
           else

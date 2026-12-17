@@ -11,7 +11,7 @@
 	import { getActiveProfile, saveCurrentSettingsToProfile } from '$lib/api/Profiles';
 	import GeneralSettings from '$lib/components/SsvcSettings/GeneralSettings.svelte';
 	import FlowSettings from '$lib/components/SsvcSettings/FlowSettings.svelte';
-	import { readOnly, refreshReadOnlyState } from '$lib/stores/readOnly';
+	import { readOnly, readOnlyInitialized, refreshReadOnlyState } from '$lib/stores/readOnly';
 	import TabbedPage from '$lib/components/ui/TabbedPage.svelte';
 	import type { TabItem } from '$lib/components/ui/TabbedPage.svelte';
 
@@ -172,6 +172,13 @@
 		}))
 	);
 
+	// Общий опрос в layout мог получить валидный режим после ошибки этого экрана.
+	$effect(() => {
+		if ($readOnlyInitialized) {
+			readOnlyChecked = true;
+		}
+	});
+
 	$effect(() => {
 		// Сброс кеша /rest/oc/info (переподключение) должен перечитать гейты
 		// возможностей API, иначе они останутся от прошлого подключения.
@@ -179,8 +186,10 @@
 		// Режим «Только чтение» могли переключить в другой вкладке — уточняем
 		// состояние перед отрисовкой полей.
 		readOnlyChecked = false;
-		void refreshReadOnlyState().finally(() => {
-			readOnlyChecked = true;
+		// Только валидный ответ о режиме открывает редакторы: ошибка запроса
+		// означает «режим неизвестен», а не «запись разрешена».
+		void refreshReadOnlyState().then((valid) => {
+			if (valid) readOnlyChecked = true;
 		});
 		// Новое поколение контроллера: старый target к новым порогам не применять.
 		tp1Target = null;

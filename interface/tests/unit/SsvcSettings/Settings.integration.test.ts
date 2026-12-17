@@ -77,7 +77,7 @@ vi.mock('$lib/components/toasts/notifications', () => ({
 }));
 
 import Settings from '../../../src/routes/oc/ssvc/Settings.svelte';
-import { fetchSettings, fetchTelemetry, updateSetting } from '$lib/api/ssvcApi';
+import { fetchGeneralSettings, fetchSettings, fetchTelemetry, updateSetting } from '$lib/api/ssvcApi';
 import { getActiveProfile, saveCurrentSettingsToProfile } from '$lib/api/Profiles';
 import { notifications } from '$lib/components/toasts/notifications';
 import { readOnly } from '$lib/stores/readOnly';
@@ -108,6 +108,8 @@ describe('Settings — Параметры отбора (updateSetting)', () => {
 
 	beforeEach(() => {
 		readOnly.set(false);
+		vi.mocked(fetchGeneralSettings).mockReset();
+		vi.mocked(fetchGeneralSettings).mockResolvedValue({ readOnly: false });
 		pageUrlRef.href = 'http://test/oc/ssvc?tab=speed';
 		vi.mocked(updateSetting).mockReset();
 		vi.mocked(updateSetting).mockResolvedValue(true);
@@ -237,6 +239,7 @@ describe('Settings — Параметры отбора (updateSetting)', () => {
 	});
 
 	it('в режиме только чтения показывает баннер и блокирует редактирование', async () => {
+		vi.mocked(fetchGeneralSettings).mockResolvedValue({ readOnly: true });
 		readOnly.set(true);
 		pageUrlRef.href = 'http://test/oc/ssvc?tab=general';
 		render(Settings);

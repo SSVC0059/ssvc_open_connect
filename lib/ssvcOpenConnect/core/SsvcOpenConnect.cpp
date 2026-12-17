@@ -49,6 +49,10 @@ namespace {
 std::atomic<bool> helloSent{false};
 /// Активный профиль SSVC уже обработан в этой загрузке (применён или пропущен).
 std::atomic<bool> bootProfileHandled{false};
+/// Задача отложенного применения профиля сейчас выполняется.
+std::atomic<bool> bootProfileTaskRunning{false};
+
+void startBootProfileTask();
 
 /**
  * Применение активного профиля SSVC после получения VERSION и первого
@@ -68,6 +72,7 @@ void bootSsvcProfileApplyTask(void*) {
     const uint32_t startMs = millis();
     while (millis() - startMs < kMaxWaitMs) {
         if (SsvcOpenConnect::maybeApplyBootSsvcProfile()) {
+            bootProfileTaskRunning.store(false);
             vTaskDelete(nullptr);
             return;
         }
@@ -75,10 +80,27 @@ void bootSsvcProfileApplyTask(void*) {
     }
     if (!SsvcOpenConnect::maybeApplyBootSsvcProfile()) {
         ESP_LOGW("SsvcOpenConnect",
-                 "bootProfileApply: VERSION/GET_SETTINGS не получены за %u с — профиль SSVC не применён",
+                 "bootProfileApply: VERSION/GET_SETTINGS не получены за %u с — профиль SSVC не применён; "
+                 "поздний ответ перезапустит применение",
                  static_cast<unsigned>(kMaxWaitMs / 1000));
     }
+    bootProfileTaskRunning.store(false);
     vTaskDelete(nullptr);
+}
+
+void startBootProfileTask() {
+    if (bootProfileHandled.load()) {
+        return;
+    }
+    bool expected = false;
+    if (!bootProfileTaskRunning.compare_exchange_strong(expected, true)) {
+        return;
+    }
+    if (xTaskCreate(bootSsvcProfileApplyTask, "bootProfileApply", 8192, nullptr,
+                    tskIDLE_PRIORITY + 1, nullptr) != pdPASS) {
+        bootProfileTaskRunning.store(false);
+        ESP_LOGE("SsvcOpenConnect", "begin: не удалось создать задачу bootProfileApply");
+    }
 }
 } // namespace
 
@@ -270,10 +292,7 @@ void SsvcOpenConnect::begin(AsyncWebServer& server,
     // Активный профиль SSVC применяем после ответов на эти команды в
     // отдельной задаче (8 КБ стека): обработчики BIT10/BIT11 только
     // обновляют снимок настроек.
-    if (xTaskCreate(bootSsvcProfileApplyTask, "bootProfileApply", 8192, nullptr,
-                    tskIDLE_PRIORITY + 1, nullptr) != pdPASS) {
-        ESP_LOGE(TAG, "begin: не удалось создать задачу bootProfileApply");
-    }
+    startBootProfileTask();
 
     ESP_LOGD(TAG, "begin: MqttBridge + MqttCommandHandler");
     MqttBridge::getInstance(_esp32sveltekit->getMqttSettingsService());
@@ -285,6 +304,17 @@ void SsvcOpenConnect::begin(AsyncWebServer& server,
     this->subsystemManager();
 
     ESP_LOGI(TAG, "begin: done");
+}
+
+void SsvcOpenConnect::notifySsvcDataReady() {
+    if (bootProfileHandled.load()) {
+        return;
+    }
+    SsvcSettings& settings = SsvcSettings::init();
+    if (settings.getSsvcApiVersionCode() == 0 || !settings.hasLoadedSettings()) {
+        return;
+    }
+    startBootProfileTask();
 }
 
 bool SsvcOpenConnect::maybeApplyBootSsvcProfile() {

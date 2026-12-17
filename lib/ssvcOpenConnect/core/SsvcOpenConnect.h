@@ -67,6 +67,13 @@ public:
    */
   static bool maybeApplyBootSsvcProfile();
 
+  /**
+   * Сообщить, что VERSION или GET_SETTINGS только что обновили данные SSVC.
+   * Если окно ожидания стартовой задачи уже истекло, запускает её заново
+   * (поздний ответ не теряет отложенное применение активного профиля).
+   */
+  static void notifySsvcDataReady();
+
   /// Приветствие SSVC: пять STATUS с версиями. Отправляется один раз за сеанс
   /// связи, повторный ответ VERSION его не дублирует.
   static void sendHello();

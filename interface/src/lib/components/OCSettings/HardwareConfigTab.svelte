@@ -832,8 +832,12 @@
 						<div class="flex min-w-0 flex-col gap-5">
 							<section class="flex min-w-0 flex-col">
 								<SectionHeading level={3}>Параметры устройства</SectionHeading>
-								<SettingRow label="Включить модуль давления на шине I²C">
+								<SettingRow
+									label="Включить модуль давления на шине I²C"
+									labelFor="bmp581-enabled"
+								>
 									<input
+										id="bmp581-enabled"
 										type="checkbox"
 										class="toggle toggle-primary toggle-sm"
 										bind:checked={cfg.pressureSensorEnabled}
@@ -842,10 +846,12 @@
 								</SettingRow>
 								<SettingRow
 									label="Адрес I²C BMP581 (7-bit, HEX)"
+									labelFor="bmp581-address"
 									hint="Например: 0x46, 0x47 (допустимо также 70, 71)"
 								>
 									<div class="flex flex-col items-end gap-1">
 										<input
+											id="bmp581-address"
 											type="text"
 											inputmode="text"
 											placeholder="0x47"
@@ -876,8 +882,12 @@
 						<div class="flex min-w-0 flex-col gap-5">
 							<section class="flex min-w-0 flex-col">
 								<SectionHeading level={3}>Параметры устройства</SectionHeading>
-								<SettingRow label="Включить DS3231 на шине I²C">
+								<SettingRow
+									label="Включить DS3231 на шине I²C"
+									labelFor="ds3231-enabled"
+								>
 									<input
+										id="ds3231-enabled"
 										type="checkbox"
 										class="toggle toggle-primary toggle-sm"
 										bind:checked={cfg.rtcEnabled}
@@ -886,10 +896,12 @@
 								</SettingRow>
 								<SettingRow
 									label="Адрес I²C DS3231 (7-bit, HEX)"
+									labelFor="ds3231-address"
 									hint="По умолчанию: 0x68 (104)"
 								>
 									<div class="flex flex-col items-end gap-1">
 										<input
+											id="ds3231-address"
 											type="text"
 											inputmode="text"
 											placeholder="0x68"
@@ -917,15 +929,20 @@
 						<div class="flex min-w-0 flex-col gap-5">
 							<section class="flex min-w-0 flex-col">
 								<SectionHeading level={3}>Параметры устройства</SectionHeading>
-								<SettingRow label="Включить LCD1602 на шине I²C">
+								<SettingRow label="Включить LCD1602 на шине I²C" labelFor="lcd1602-enabled">
 									<input
+										id="lcd1602-enabled"
 										type="checkbox"
 										class="toggle toggle-primary toggle-sm"
 										bind:checked={cfg.lcd1602Enabled}
 										{disabled}
 									/>
 								</SettingRow>
-								<SettingRow label="Адрес I²C LCD1602 (7-bit, HEX)" hint="По умолчанию: 0x27 (39)">
+								<SettingRow
+									label="Адрес I²C LCD1602 (7-bit, HEX)"
+									labelFor="lcd1602-address"
+									hint="По умолчанию: 0x27 (39)"
+								>
 									<div class="flex flex-col items-end gap-1">
 										<div class="flex items-center gap-2">
 											{#if cfg.lcd1602ProbeOk === true}
@@ -944,6 +961,7 @@
 												<span class="text-base-content/50 text-xs font-semibold">Нет данных</span>
 											{/if}
 											<input
+												id="lcd1602-address"
 												type="text"
 												inputmode="text"
 												placeholder="0x27"
@@ -1007,9 +1025,11 @@
 								{/if}
 								<SettingRow
 									label="Реле на PCF8574"
+									labelFor="relay-enabled"
 									hint="Порядок адресов задаёт порядок чипов; первый используется линиями системной тревоги"
 								>
 									<input
+										id="relay-enabled"
 										type="checkbox"
 										class="toggle toggle-primary toggle-sm"
 										bind:checked={cfg.userRelayPcfEnabled}
@@ -1059,9 +1079,11 @@
 											</div>
 											<SettingRow
 												label="Адрес PCF8574 (7-bit, HEX)"
+												labelFor={`relay-address-${chipIdx}`}
 												hint={addressEcho(relayHexInputs[chipIdx] ?? '')}
 											>
 												<input
+													id={`relay-address-${chipIdx}`}
 													type="text"
 													inputmode="text"
 													placeholder="0x24"

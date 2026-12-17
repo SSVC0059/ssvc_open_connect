@@ -28,6 +28,13 @@
 	let hourStep = $state(1);
 	let minuteStep = $state(1);
 
+	// Режим «Только чтение» могли включить при открытом окне: закрываем его.
+	$effect(() => {
+		if (disabled) {
+			isEditing = false;
+		}
+	});
+
 	$effect(() => {
 		// Обновляем вычисляемые свойства при изменении step
 		showSeconds = step < 60 || step % 60 !== 0;

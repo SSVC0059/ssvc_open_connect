@@ -138,7 +138,7 @@ curl -X GET http://DEVICE_IP/rest/oc/snapshot \
 
 **Эндпоинты:** `GET /rest/oc/general-settings`, `PUT /rest/oc/general-settings`
 
-**Аутентификация:** требуется вход (`IS_AUTHENTICATED`).
+**Аутентификация:** чтение — требуется вход (`IS_AUTHENTICATED`), запись — только администратор (`IS_ADMIN`).
 
 ### Пример запроса
 
@@ -164,6 +164,9 @@ curl -X PUT http://DEVICE_IP/rest/oc/general-settings      -H "Authorization: Be
 *   **`200 OK`**: текущие общие настройки (после `PUT` — уже сохранённые).
 *   **`400 Bad Request`**: тело не JSON-объект или `readOnly` не boolean.
 *   **`401 Unauthorized`**: ошибка аутентификации.
+*   **`403 Forbidden`**: запись доступна только администратору (`IS_ADMIN`).
+*   **`500 Internal Server Error`**: не удалось записать `/config/oc_general.json`
+    (`error: "persist_failed"`); значение в памяти откатывается к прежнему.
 
 ---
 

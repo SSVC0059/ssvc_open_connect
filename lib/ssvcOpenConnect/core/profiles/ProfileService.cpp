@@ -294,6 +294,7 @@ bool ProfileService::_applyProfileInternal(const String& profileId, const char* 
 
     const auto root = doc.as<JsonObject>();
 
+    bool allApplied = true;
     for (auto* observer : _observers) {
         const char* key = observer->getProfileKey();
         if (skipKey != nullptr && strcmp(key, skipKey) == 0) {
@@ -303,10 +304,14 @@ bool ProfileService::_applyProfileInternal(const String& profileId, const char* 
             continue;
         }
         if (root[key].is<JsonObject>()) {
-            observer->onProfileApply(root[key].as<JsonObject>());
+            if (!observer->onProfileApply(root[key].as<JsonObject>())) {
+                ESP_LOGW(TAG, "Observer '%s' не применил секцию профиля %s",
+                         key, profileId.c_str());
+                allApplied = false;
+            }
         }
     }
-    return true;
+    return allApplied;
 }
 
 String ProfileService::createProfile(const String& displayName, const JsonObject& content) const {
@@ -554,6 +559,19 @@ bool ProfileService::updateProfile(const String& profileId, const String& newDis
     return true;
 }
 
+bool ProfileService::_clearActiveProfileInternal() const {
+    JsonSpiRamAllocator jsonAllocClear;
+    JsonDocument metadataDoc(&jsonAllocClear);
+    if (!_readMetadata(metadataDoc)) {
+        return false;
+    }
+    auto profiles = metadataDoc.as<JsonArray>();
+    for (JsonObject profile : profiles) {
+        profile["isApplied"] = false;
+    }
+    return _writeMetadata(metadataDoc);
+}
+
 bool ProfileService::_setActiveProfileInternal(const String& profileId) const {
     JsonSpiRamAllocator jsonAlloc13;
     JsonDocument metadataDoc(&jsonAlloc13);
@@ -588,6 +606,8 @@ bool ProfileService::setActiveAndApplyProfile(const String& profileId) const {
     }
     ESP_LOGI(TAG, "setActiveAndApplyProfile: Attempting to set profile %s as active and apply it.", profileId.c_str());
 
+    const String previousActiveId = getActiveProfileId();
+
     // 1. Set the profile as active in metadata
     if (!_setActiveProfileInternal(profileId)) {
         ESP_LOGE(TAG, "setActiveAndApplyProfile: Failed to set profile %s as active.", profileId.c_str());
@@ -595,11 +615,16 @@ bool ProfileService::setActiveAndApplyProfile(const String& profileId) const {
     }
     ESP_LOGI(TAG, "setActiveAndApplyProfile: Profile %s successfully marked as active.", profileId.c_str());
 
-    // 2. Apply the profile settings
+    // 2. Apply the profile settings. Наблюдатель может отказать (например,
+    // read-only включился между проверкой и отправкой): тогда активным
+    // остаётся прежний профиль, а не «наполовину применённый» новый.
     if (!_applyProfileInternal(profileId)) {
-        ESP_LOGE(TAG, "setActiveAndApplyProfile: Failed to apply profile %s.", profileId.c_str());
-        // Optionally, you might want to revert the 'isApplied' status here if apply fails
-        // However, for simplicity, we'll just log and return false.
+        ESP_LOGE(TAG, "setActiveAndApplyProfile: Failed to apply profile %s — возвращаю прежний активный профиль.", profileId.c_str());
+        if (!previousActiveId.isEmpty()) {
+            _setActiveProfileInternal(previousActiveId);
+        } else {
+            _clearActiveProfileInternal();
+        }
         return false;
     }
     ESP_LOGI(TAG, "setActiveAndApplyProfile: Profile %s successfully applied.", profileId.c_str());

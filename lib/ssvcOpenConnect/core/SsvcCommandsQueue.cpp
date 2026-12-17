@@ -600,9 +600,18 @@ void SsvcCommandsQueue::commandProcessorTask(void *pvParameters) {
       // Проверка на каждой попытке: SET мог быть отправлен до включения режима,
       // не получить ответ и повториться уже после переключения.
       if (cmd->type == SsvcCommandType::SET && ReadOnlyMode::isEnabled()) {
-        ESP_LOGW(TAG, "SET id=%u: повтор отменён, включён режим только чтения",
-                 static_cast<unsigned>(cmd->journalId));
-        self->journalFinish(cmd->journalId, SsvcCommandState::Rejected, 0, "read_only");
+        if (sent) {
+          // Первая попытка уже ушла в UART: контроллер мог её применить, а
+          // ответ потеряться. Исход неизвестен — не выдаём Rejected/ok=0.
+          ESP_LOGW(TAG,
+                   "SET id=%u: повтор отменён, включён режим только чтения (исход предыдущей попытки неизвестен)",
+                   static_cast<unsigned>(cmd->journalId));
+          self->journalFinish(cmd->journalId, SsvcCommandState::Sent, -1, "read_only");
+        } else {
+          ESP_LOGW(TAG, "SET id=%u: повтор отменён, включён режим только чтения",
+                   static_cast<unsigned>(cmd->journalId));
+          self->journalFinish(cmd->journalId, SsvcCommandState::Rejected, 0, "read_only");
+        }
         journalFinalized = true;
         break;
       }
@@ -941,6 +950,7 @@ void SsvcCommandsQueue::registerCallbackCommands() {
     // Профиль применяет отдельная задача bootProfileApply (8 КБ стека):
     // разбор JSON профиля и отправка SET не помещаются в 4-КБ стек
     // CmdProcessor, а обработчик должен только принять кадр.
+    SsvcOpenConnect::notifySsvcDataReady();
     return true;
   });
 
@@ -969,6 +979,7 @@ void SsvcCommandsQueue::registerCallbackCommands() {
       // повторов сбрасывается: следующий таймаут снова получит полный лимит.
       SsvcCommandsQueue::getQueue().cancelVersionRetryTimer();
       SsvcOpenConnect::sendHello();
+      SsvcOpenConnect::notifySsvcDataReady();
     }
     return result;
   });

@@ -80,6 +80,7 @@ private:
     bool _applyProfileInternal(const String& profileId, const char* skipKey = nullptr,
                                const char* onlyKey = nullptr) const;
     bool _setActiveProfileInternal(const String& profileId) const;
+    bool _clearActiveProfileInternal() const;
 };
 
 #endif // ProfileService_h

@@ -25,6 +25,13 @@
 	let isEditing = $state(false);
 	let draftPoints = $state<Array<[number, number, number]>>([]);
 
+	// Режим «Только чтение» могли включить при открытом окне: закрываем его.
+	$effect(() => {
+		if (disabled) {
+			isEditing = false;
+		}
+	});
+
 	$effect(() => {
 		if (!isEditing) return;
 

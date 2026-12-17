@@ -500,12 +500,30 @@ void OpenConnectHandler::putGeneralSettings(AsyncWebServerRequest* request, Json
         return;
     }
 
-    OpenConnectGeneralSettingsService::instance().update(
-        body, OpenConnectGeneralConfig::update, "rest");
+    auto& service = OpenConnectGeneralSettingsService::instance();
+    bool previous = false;
+    service.read([&](OpenConnectGeneralConfig& s) { previous = s.readOnly; });
+
+    const StateUpdateResult result =
+        service.update(body, OpenConnectGeneralConfig::update, "rest");
+    // persist() вызывается всегда, даже при UNCHANGED: повторный PUT с тем же
+    // значением после ранее неудачной записи должен повторить запись на диск,
+    // иначе после перезагрузки вернётся прежний режим.
+    if (!service.persist()) {
+        if (result == StateUpdateResult::CHANGED) {
+            JsonDocument rollbackDoc;
+            JsonObject rollbackObj = rollbackDoc.to<JsonObject>();
+            rollbackObj["readOnly"] = previous;
+            service.update(rollbackObj, OpenConnectGeneralConfig::update, "rest_rollback");
+        }
+        request->send(500, "application/json",
+                      R"({"success":false,"error":"persist_failed","message":"Не удалось сохранить общие настройки на диск"})");
+        return;
+    }
 
     AsyncJsonResponse* response = new AsyncJsonResponse();
     JsonObject root = response->getRoot();
-    OpenConnectGeneralSettingsService::instance().read(
+    service.read(
         [&](OpenConnectGeneralConfig& s) { OpenConnectGeneralConfig::read(s, root); });
     response->setLength();
     request->send(response);

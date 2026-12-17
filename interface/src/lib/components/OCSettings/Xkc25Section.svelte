@@ -528,8 +528,9 @@
 
 					<!-- Поля датчика: строки «подпись — контрол», как в параметрах устройств. -->
 					<div class="border-base-content/10 flex min-w-0 flex-col border-y">
-						<SettingRow label="Источник сигнала">
+						<SettingRow label="Источник сигнала" labelFor={`xkc-pin-source-${idx}`}>
 							<select
+								id={`xkc-pin-source-${idx}`}
 								class="select select-bordered select-sm w-48 max-w-full"
 								value={pinSourceOf(sensor)}
 								onchange={(e) => onPinSourceChange(idx, e.currentTarget.value)}
@@ -542,8 +543,9 @@
 						</SettingRow>
 
 						{#if pinSourceOf(sensor) === PIN_SOURCE_PCF}
-							<SettingRow label="Адрес входного расширителя">
+							<SettingRow label="Адрес входного расширителя" labelFor={`xkc-pcf-addr-${idx}`}>
 								<select
+									id={`xkc-pcf-addr-${idx}`}
 									class="select select-bordered select-sm w-48 max-w-full"
 									value={pcfAddressOf(sensor)}
 									onchange={(e) => onPcfAddressChange(idx, e.currentTarget.value)}
@@ -556,8 +558,9 @@
 								</select>
 							</SettingRow>
 
-							<SettingRow label="Бит расширителя">
+							<SettingRow label="Бит расширителя" labelFor={`xkc-pcf-bit-${idx}`}>
 								<select
+									id={`xkc-pcf-bit-${idx}`}
 									class="select select-bordered select-sm w-48 max-w-full"
 									value={pcfBitOf(sensor)}
 									onchange={(e) => onPcfBitChange(idx, e.currentTarget.value)}
@@ -572,9 +575,11 @@
 						{:else}
 							<SettingRow
 								label="Пин выхода OUT"
+								labelFor={`xkc-gpio-${idx}`}
 								hint={reserved ? `GPIO ${sensor.gpio} зарезервирован (${reserved}): проверьте, что пин свободен` : undefined}
 							>
 								<select
+									id={`xkc-gpio-${idx}`}
 									class="select select-bordered select-sm w-48 max-w-full"
 									value={sensor.gpio}
 									onchange={(e) => onGpioChange(idx, e.currentTarget.value)}
@@ -592,11 +597,13 @@
 
 						<SettingRow
 							label="Приёмная ёмкость"
+							labelFor={`xkc-tank-${idx}`}
 							hint={sensor.sharedAcrossTanks
 								? 'Датчик переносной: ёмкость задаёт общая настройка «Датчик сейчас на ёмкости»'
 								: undefined}
 						>
 							<select
+								id={`xkc-tank-${idx}`}
 								class="select select-bordered select-sm w-48 max-w-full"
 								value={sensor.sharedAcrossTanks ? sharedTankIndex : sensor.zoneIndex}
 								onchange={(e) => onZoneChange(idx, e.currentTarget.value)}
@@ -611,8 +618,9 @@
 					</div>
 
 					<div class="flex min-w-0 flex-col">
-						<SettingRow label="Датчик подключён и активен">
+						<SettingRow label="Датчик подключён и активен" labelFor={`xkc-enabled-${idx}`}>
 							<input
+								id={`xkc-enabled-${idx}`}
 								type="checkbox"
 								class="toggle toggle-primary toggle-sm"
 								checked={sensor.enabled}
@@ -623,11 +631,13 @@
 						</SettingRow>
 						<SettingRow
 							label="Один датчик на все ёмкости (переставляется вручную)"
+							labelFor={`xkc-shared-${idx}`}
 							hint={sensor.sharedAcrossTanks
 								? 'Датчик переставляется с ёмкости на ёмкость по фракциям: в общих опциях укажите, на какой ёмкости он стоит сейчас. Калибровка проходится один раз и при перестановке не сбрасывается.'
 								: undefined}
 						>
 							<input
+								id={`xkc-shared-${idx}`}
 								type="checkbox"
 								class="toggle toggle-primary toggle-sm"
 								checked={sensor.sharedAcrossTanks === true}
@@ -638,9 +648,11 @@
 						</SettingRow>
 						<SettingRow
 							label="«Жидкость есть» = низкий уровень на пине (LOW)"
+							labelFor={`xkc-active-low-${idx}`}
 							hint="Определяется калибровкой; смена входа, зоны или включения сбрасывает её."
 						>
 							<input
+								id={`xkc-active-low-${idx}`}
 								type="checkbox"
 								class="toggle toggle-primary toggle-sm"
 								checked={sensor.activeLow}
@@ -891,9 +903,11 @@
 		<div class="border-base-content/10 flex min-w-0 flex-col">
 			<SettingRow
 				label="Что делать при срабатывании датчика"
+				labelFor="xkc-trigger-action"
 				hint={actionHint}
 			>
 				<select
+					id="xkc-trigger-action"
 					class="select select-bordered select-sm w-60 max-w-full"
 					value={triggerAction}
 					onchange={(e) => onTriggerActionChange(e.currentTarget.value)}
@@ -908,9 +922,11 @@
 			{#if hasSharedSensor}
 				<SettingRow
 					label="Переносной датчик сейчас стоит на ёмкости"
+					labelFor="xkc-shared-tank"
 					hint="Переключите, когда физически переставили датчик: зона сменится без перезагрузки, калибровка сохранится."
 				>
 					<select
+						id="xkc-shared-tank"
 						class="select select-bordered select-sm w-48 max-w-full"
 						value={sharedTankIndex}
 						onchange={(e) => onSharedTankChange(e.currentTarget.value)}
@@ -925,9 +941,11 @@
 
 			<SettingRow
 				label="Проверка перед стартом, если датчик не откалиброван"
+				labelFor="xkc-start-guard"
 				hint={guardHint}
 			>
 				<select
+					id="xkc-start-guard"
 					class="select select-bordered select-sm w-60 max-w-full"
 					value={startGuardMode}
 					onchange={(e) => onGuardChange(e.currentTarget.value)}

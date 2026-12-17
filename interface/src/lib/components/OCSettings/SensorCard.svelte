@@ -298,9 +298,10 @@
 						Настроить
 					</button>
 				</SettingRow>
-				<SettingRow label="Зона">
+				<SettingRow label="Зона" labelFor={`sensor-zone-${sensor.address}`}>
 					<div class="flex min-w-0 items-center gap-1.5">
 						<select
+							id={`sensor-zone-${sensor.address}`}
 							class="select select-bordered select-sm w-48 max-w-full"
 							value={getSelectedZone(sensor.address)}
 							onchange={(e) => handleZoneChange(sensor.address, e)}

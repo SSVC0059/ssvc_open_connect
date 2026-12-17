@@ -66,7 +66,14 @@
 			handledProfileFromUrl = requested;
 			return;
 		}
-		if (requested && requested !== handledProfileFromUrl) {
+		if (!requested) {
+			// Параметр исчез (например, кликнули пункт меню «Профили»):
+			// выбор оставляем, но следующий возврат к тому же `?profile=`
+			// через историю снова обработаем.
+			handledProfileFromUrl = null;
+			return;
+		}
+		if (requested !== handledProfileFromUrl) {
 			const match = profiles.find((profile) => profile.id === requested);
 			if (match) selectedProfile = match;
 			handledProfileFromUrl = requested;

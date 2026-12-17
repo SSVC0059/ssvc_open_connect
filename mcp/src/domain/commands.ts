@@ -220,12 +220,30 @@ function parseCommandResponse(name: string, response: HttpResponse): CommandDisp
     case 409: {
       const parsed = parseJsonBody(response.body);
       if (parsed.ok) {
-        const rejected = commandRejectedBodySchema.safeParse(parsed.value);
+        const value = parsed.value;
+        if (
+          typeof value === 'object' &&
+          value !== null &&
+          'error' in value &&
+          (value as { error?: unknown }).error === 'read_only'
+        ) {
+          throw new OcError(
+            'disabled_by_policy',
+            `Команда «${name}» запрещена режимом «Только чтение»`,
+            {
+              hint:
+                'Включён режим «Только чтение»: SET в SSVC не отправляется. Отключите режим в Open Connect → Общие, если команда действительно нужна.',
+              retryable: false,
+              details: { ...details, reason: 'read_only' },
+            },
+          );
+        }
+        const rejected = commandRejectedBodySchema.safeParse(value);
         if (rejected.success && rejected.data.blockReasons !== undefined) {
           throw guardBlocked(name, rejected.data.blockReasons, details);
         }
         // 409 JSON без blockReasons: всё равно предохранитель, но причин нет.
-        if (typeof parsed.value === 'object' && parsed.value !== null) {
+        if (typeof value === 'object' && value !== null) {
           throw guardBlocked(name, [], details);
         }
       }

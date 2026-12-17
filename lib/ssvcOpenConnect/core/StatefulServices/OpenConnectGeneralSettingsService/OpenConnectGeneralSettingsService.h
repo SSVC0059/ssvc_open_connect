@@ -69,6 +69,13 @@ class OpenConnectGeneralSettingsService final
   /** Загружает настройки из FS. Повторный вызов безопасен. */
   void begin(FS* fs);
 
+  /**
+   * Синхронно записать текущие настройки в `/config/oc_general.json`.
+   * @return false, если файловая система недоступна или файл не открылся —
+   *         тогда PUT /rest/oc/general-settings должен вернуть ошибку, а не 200.
+   */
+  bool persist();
+
  private:
   OpenConnectGeneralSettingsService() = default;
 

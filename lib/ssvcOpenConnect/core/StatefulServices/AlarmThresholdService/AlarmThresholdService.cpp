@@ -173,14 +173,14 @@ void AlarmThresholdService::onProfileSave(JsonObject& dest) {
     });
 }
 
-void AlarmThresholdService::onProfileApply(const JsonObject& src) {
+bool AlarmThresholdService::onProfileApply(const JsonObject& src) {
     JsonDocument copyDoc;
     copyDoc.set(src);
     JsonObject copyRoot = copyDoc.as<JsonObject>();
 
-    update(copyRoot,
-           [](JsonObject& root, AlarmThresholdsState& state, const String&) {
-               return AlarmThresholdsState::update(root, state);
-           },
-           "profile");
+    return update(copyRoot,
+                  [](JsonObject& root, AlarmThresholdsState& state, const String&) {
+                      return AlarmThresholdsState::update(root, state);
+                  },
+                  "profile") != StateUpdateResult::ERROR;
 }

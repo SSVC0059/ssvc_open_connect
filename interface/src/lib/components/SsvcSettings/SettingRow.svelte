@@ -11,6 +11,13 @@
 
 	interface Props {
 		label: string;
+		/**
+		 * `id` контрола в строке: тогда подпись рендерится `<label for>` и
+		 * клик по ней фокусирует/переключает контрол, а у контрола есть
+		 * доступное имя. Без `labelFor` подпись остаётся `<span>` (строки с
+		 * кнопками/значениями, а не полями ввода).
+		 */
+		labelFor?: string;
 		/** Пояснение под строкой: ограничения API, поведение прошивки. */
 		hint?: string;
 		/** Имя поля `PUT /rest/settings`: по нему строку находят тесты и e2e. */
@@ -18,7 +25,7 @@
 		children: Snippet;
 	}
 
-	let { label, hint, field, children }: Props = $props();
+	let { label, labelFor, hint, field, children }: Props = $props();
 </script>
 
 <div
@@ -31,7 +38,13 @@
 		строку и остаётся прижат вправо, а не вылезает за карточку.
 	-->
 	<div class="flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
-		<span class="min-w-0 flex-1 basis-40 text-sm leading-snug">{label}</span>
+		{#if labelFor}
+			<label for={labelFor} class="min-w-0 flex-1 basis-40 cursor-pointer text-sm leading-snug">
+				{label}
+			</label>
+		{:else}
+			<span class="min-w-0 flex-1 basis-40 text-sm leading-snug">{label}</span>
+		{/if}
 		<div class="ml-auto flex shrink-0 items-center gap-1">
 			{@render children()}
 		</div>

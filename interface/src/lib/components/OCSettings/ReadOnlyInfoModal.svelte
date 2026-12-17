@@ -5,11 +5,25 @@
 	 * Вынесено из строки настройки: длинный текст мелким шрифтом под
 	 * переключателем читался плохо, поэтому описание открывается по кнопке «?».
 	 */
+	import { onDestroy } from 'svelte';
 	import { focusTrap } from '$lib/actions/focusTrap';
 	import { fly } from 'svelte/transition';
 	import Cancel from '~icons/tabler/x';
 
 	let { onClose } = $props<{ onClose: () => void }>();
+
+	// Элемент, с которого открыли диалог (кнопка «?»): после закрытия
+	// возвращаем фокус на него, если он ещё в документе.
+	const opener =
+		typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
+			? document.activeElement
+			: null;
+
+	onDestroy(() => {
+		if (opener?.isConnected) {
+			opener.focus();
+		}
+	});
 
 	function handleKeydown(event: KeyboardEvent) {
 		if (event.key === 'Escape') {

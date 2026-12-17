@@ -54,6 +54,10 @@ void OpenConnectGeneralSettingsService::begin(FS* fs) {
       this,
       fs,
       FILE_PATH));
+  // Автоматическая запись по update-обработчику не умеет вернуть ошибку
+  // вызывающему: PUT отвечал бы 200 даже при незаписанном файле. Запись
+  // делается явно через persist(), чтобы отказ открытия файла стал 500.
+  _fsPersistence->disableUpdateHandler();
 
   _fsPersistence->readFromFS();
 
@@ -65,4 +69,11 @@ void OpenConnectGeneralSettingsService::begin(FS* fs) {
 
   ESP_LOGI(TAG, "General settings loaded (readOnly=%s)",
            ReadOnlyMode::isEnabled() ? "true" : "false");
+}
+
+bool OpenConnectGeneralSettingsService::persist() {
+  if (!_fsPersistence) {
+    return false;
+  }
+  return _fsPersistence->writeToFS();
 }
