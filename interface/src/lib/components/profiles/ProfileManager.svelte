@@ -24,9 +24,16 @@
 		getProfileContent
 	} from '$lib/api/Profiles';
 	import { notifications } from '$lib/components/toasts/notifications';
+	import { readOnly, readOnlyInitialized } from '$lib/stores/readOnly';
 	import { modals } from 'svelte-modals';
 	import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
 	import InputDialog from '$lib/components/InputDialog.svelte';
+	import { page } from '$app/state';
+
+	/** `?profile=<id>` — открыть конкретный профиль (переход с телеметрии по шестерёнке). */
+	const profileFromUrl = $derived(page.url.searchParams.get('profile'));
+	/** Последний `?profile=`, который уже применили: выбор пользователя не перебиваем. */
+	let handledProfileFromUrl: string | null = null;
 
 	let profiles: Profiles | undefined = $state(undefined);
 	let isLoading: boolean = $state(true);
@@ -45,18 +52,31 @@
 		loadData();
 	});
 
-	// При первом успешном получении списка профилей автоматически выбираем первый,
-	// чтобы при открытии вкладки «Профили» сразу открывался профиль (если он есть).
+	// При первом успешном получении списка профилей открываем профиль из `?profile=`
+	// (переход с телеметрии), иначе первый — чтобы вкладка «Профили» сразу
+	// показывала содержимое. Дальше выбор пользователя не перебивается: новый
+	// `?profile=` применяется только если он действительно изменился.
 	$effect(() => {
-		if (
-			!hasInitializedSelection &&
-			!editingProfile &&
-			!selectedProfile &&
-			profiles &&
-			profiles.length > 0
-		) {
-			selectedProfile = profiles[0];
+		if (editingProfile || !profiles || profiles.length === 0) return;
+		const requested = profileFromUrl;
+		if (!hasInitializedSelection) {
+			selectedProfile =
+				(requested && profiles.find((profile) => profile.id === requested)) || profiles[0];
 			hasInitializedSelection = true;
+			handledProfileFromUrl = requested;
+			return;
+		}
+		if (!requested) {
+			// Параметр исчез (например, кликнули пункт меню «Профили»):
+			// выбор оставляем, но следующий возврат к тому же `?profile=`
+			// через историю снова обработаем.
+			handledProfileFromUrl = null;
+			return;
+		}
+		if (requested !== handledProfileFromUrl) {
+			const match = profiles.find((profile) => profile.id === requested);
+			if (match) selectedProfile = match;
+			handledProfileFromUrl = requested;
 		}
 	});
 
@@ -78,6 +98,7 @@
 	}
 
 	async function handleApply(id: string) {
+		if ($readOnly || !$readOnlyInitialized) return;
 		try {
 			const success = await setActiveAndApplyProfile(id.toString());
 			if (success) {
@@ -452,6 +473,12 @@
 								type="button"
 								class="btn btn-sm gap-1"
 								onclick={() => handleApply(selectedProfile!.id)}
+								disabled={$readOnly || !$readOnlyInitialized}
+								title={$readOnly
+									? 'Режим «Только чтение»: применение профиля к SSVC запрещено'
+									: !$readOnlyInitialized
+										? 'Проверка режима «Только чтение»…'
+										: undefined}
 							>
 								<IconCheck class="size-4 shrink-0" />
 								Применить

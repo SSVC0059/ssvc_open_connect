@@ -129,11 +129,12 @@ const char* VkSettingsService::getProfileKey() const {
     return "vk";
 }
 
-void VkSettingsService::onProfileApply(const JsonObject& profile) {
+bool VkSettingsService::onProfileApply(const JsonObject& profile) {
     JsonDocument doc;
     JsonObject obj = doc.to<JsonObject>();
     obj.set(profile);
-    update([&](VkSettings& settings) { return updateVkSettings(obj, settings); }, "profile_apply");
+    return update([&](VkSettings& settings) { return updateVkSettings(obj, settings); },
+                  "profile_apply") != StateUpdateResult::ERROR;
 }
 
 void VkSettingsService::onProfileSave(JsonObject& profile) {

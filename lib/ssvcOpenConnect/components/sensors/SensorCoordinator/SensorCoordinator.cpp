@@ -21,6 +21,8 @@
 #include "core/AlarmMonitor/AlarmMonitor.h"
 #include "core/StatefulServices/SensorDataService/SensorDataService.h"
 
+#include <algorithm>
+
 
 #define SENSOR_POLL_TIMER_NAME "SensorPollTimer"
 
@@ -73,6 +75,14 @@ bool SensorCoordinator::registerPollingSubsystem(PollingSubsystem* subsystem) {
         return false;
     }
 
+    std::lock_guard<std::mutex> lock(_subsystemsMutex);
+    if (std::find(_pollingSubsystems.begin(), _pollingSubsystems.end(), subsystem) !=
+        _pollingSubsystems.end()) {
+        // Повторное включение подсистемы не должно плодить дубликаты в цикле опроса.
+        ESP_LOGW(TAG, "Polling subsystem '%s' is already registered", subsystem->getName().c_str());
+        return true;
+    }
+
     // initialize() вызывается здесь ровно один раз: подсистема не должна делать
     // это сама, иначе датчик инициализируется дважды (для BMP581 это означало
     // лишний soft reset уже настроенного сенсора).
@@ -85,16 +95,36 @@ bool SensorCoordinator::registerPollingSubsystem(PollingSubsystem* subsystem) {
     return true;
 }
 
+bool SensorCoordinator::unregisterPollingSubsystem(PollingSubsystem* subsystem) {
+    if (!subsystem) {
+        return false;
+    }
+
+    // Ждём завершения текущего poll()-цикла: executePollCycle() держит тот же
+    // мьютекс на время обхода, поэтому после возврата указатель больше не
+    // используется координатором и объект можно освобождать.
+    std::lock_guard<std::mutex> lock(_subsystemsMutex);
+    const auto it = std::find(_pollingSubsystems.begin(), _pollingSubsystems.end(), subsystem);
+    if (it == _pollingSubsystems.end()) {
+        return false;
+    }
+    _pollingSubsystems.erase(it);
+    return true;
+}
+
 void SensorCoordinator::executePollCycle() const
 {
-    if (_pollingSubsystems.empty()) {
-        ESP_LOGV(TAG, "No polling subsystems registered. Skipping poll cycle.");
-        return;
-    }
-    ESP_LOGV(TAG, "Sensor poll cycle finished. Data published.");
+    {
+        std::lock_guard<std::mutex> lock(_subsystemsMutex);
+        if (_pollingSubsystems.empty()) {
+            ESP_LOGV(TAG, "No polling subsystems registered. Skipping poll cycle.");
+            return;
+        }
+        ESP_LOGV(TAG, "Sensor poll cycle started.");
 
-    for (PollingSubsystem* subsystem : _pollingSubsystems) {
-        subsystem->poll();
+        for (PollingSubsystem* subsystem : _pollingSubsystems) {
+            subsystem->poll();
+        }
     }
 
     // 3. Проверка порогов после каждого обновления данных

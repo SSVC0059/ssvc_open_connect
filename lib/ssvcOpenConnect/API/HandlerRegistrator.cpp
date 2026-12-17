@@ -204,6 +204,22 @@ void HandlerRegistrator::registerTelegramBotHandler() const
                   },
                   AuthenticationPredicates::IS_AUTHENTICATED));
 
+    _server.on("/rest/oc/general-settings", HTTP_GET,
+              _securityManager->wrapRequest(
+                  [](AsyncWebServerRequest* request) {
+                      OpenConnectHandler::getGeneralSettings(request);
+                  },
+                  AuthenticationPredicates::IS_AUTHENTICATED));
+
+    // Режим «Только чтение» — общая политика записи для всех каналов:
+    // менять её может только администратор (гостю доступно лишь чтение).
+    _server.on("/rest/oc/general-settings", HTTP_PUT,
+              _securityManager->wrapCallback(
+                  [](AsyncWebServerRequest* request, JsonVariant& json) {
+                      OpenConnectHandler::putGeneralSettings(request, json);
+                  },
+                  AuthenticationPredicates::IS_ADMIN));
+
     _server.on("/rest/oc/hardware-faults", HTTP_GET,
               _securityManager->wrapRequest(
                   [](AsyncWebServerRequest* request) {

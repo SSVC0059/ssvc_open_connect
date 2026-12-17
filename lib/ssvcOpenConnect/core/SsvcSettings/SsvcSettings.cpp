@@ -18,6 +18,7 @@
 #include "SsvcSettings.h"
 #include "SettingsSetterHandlers.h"
 #include "SsvcJsonUtils.h"
+#include "core/ReadOnlyMode/ReadOnlyMode.h"
 #include <algorithm>
 
 
@@ -52,6 +53,8 @@ bool SsvcSettings::load(const std::string &json) {
 
   if (doc["settings"].is<JsonObject>()) {
     updateStateFromJson(doc["settings"].as<JsonObject>());
+    const std::lock_guard<std::mutex> lock(*_snapshotMutex);
+    _settingsLoaded = true;
   }
 
   return true;
@@ -220,6 +223,11 @@ bool SsvcSettings::apiSsvcIsSupport() const { const std::lock_guard<std::mutex> 
 bool SsvcSettings::isSupportTails() const { const std::lock_guard<std::mutex> lock(*_snapshotMutex); return supportTails; }
 
 bool SsvcSettings::isSupportRelease() const { const std::lock_guard<std::mutex> lock(*_snapshotMutex); return !supportTails; }
+
+bool SsvcSettings::hasLoadedSettings() const {
+  const std::lock_guard<std::mutex> lock(*_snapshotMutex);
+  return _settingsLoaded;
+}
 
 bool SsvcSettings::isTailsBranchSetParam(const std::string& key) {
   // Хвосты и параллельный отбор клапанами №1/№3 таблицей точек — только 2.2.*.
@@ -1089,8 +1097,18 @@ void SsvcSettings::onProfileSave(JsonObject& dest) {
     fillSettings(dest);
 }
 
-void SsvcSettings::onProfileApply(const JsonObject& src) {
-  applySettingsToController(src);
+bool SsvcSettings::onProfileApply(const JsonObject& src) {
+  // В режиме «Только чтение» профиль не должен ни отправлять SET, ни
+  // переписывать локальный снимок настроек: контроллер остаётся как есть,
+  // а интерфейс продолжает показывать его фактические значения.
+  if (!applySettingsToController(src)) {
+    ESP_LOGW("SsvcSettings",
+             "onProfileApply: настройки SSVC не изменены (режим только чтения или очередь недоступна)");
+    // Часть пакетов могла всё же уйти (очередь отвергла не все) — перечитываем
+    // фактическое состояние контроллера, чтобы локальный снимок не разошёлся.
+    SsvcCommandsQueue::getQueue().getSettings();
+    return false;
+  }
   updateStateFromJson(src);
   // Часть полей профиля нельзя передать контроллеру: в UART API нет SET для
   // hearts_pause, stab_limit_*, tp_filter, tp2_shift, signal_*, backlight и
@@ -1098,6 +1116,7 @@ void SsvcSettings::onProfileApply(const JsonObject& src) {
   // контроллере оставались бы прежние значения — интерфейс показывал бы
   // не то, что реально работает. Перечитываем фактическое состояние.
   SsvcCommandsQueue::getQueue().getSettings();
+  return true;
 }
 
 void SsvcSettings::updateStateFromJson(const JsonObject& src) {
@@ -1389,15 +1408,20 @@ void SsvcSettings::updateStateFromJson(const JsonObject& src) {
     }
 }
 
-void SsvcSettings::applySettingsToController(const JsonVariant json) const {
-    if (json.isNull()) return;
+bool SsvcSettings::applySettingsToController(const JsonVariant json) {
+    if (json.isNull()) return true;
+    if (ReadOnlyMode::isEnabled()) {
+        ESP_LOGW("SsvcSettings",
+                 "applySettingsToController: включён режим только чтения — SET не отправлены");
+        return false;
+    }
 
     // Извлекаем объект настроек
     const JsonObject settings = json["ssvcSettings"].is<JsonObject>()
                           ? json["ssvcSettings"].as<JsonObject>()
                           : json.as<JsonObject>();
 
-    if (settings.isNull()) return;
+    if (settings.isNull()) return true;
 
     // Снимок полей под мьютексом: updateStateFromJson() может переписать их
     // из задачи телеметрии, пока здесь сравниваются значения. Без снимка
@@ -1456,7 +1480,43 @@ void SsvcSettings::applySettingsToController(const JsonVariant json) const {
         supportTailsSnapshot = supportTails;
     }
 
-    Builder builder;
+    // Сеттеры Builder мутируют переданный снимок. Работаем на отдельных
+    // копиях: при отказе отправки глобальный снимок не меняется вовсе, и
+    // откат не может затереть более свежие значения из GET_SETTINGS.
+    SsvcSettings staged;
+    {
+        std::lock_guard<std::mutex> lock(*_snapshotMutex);
+        staged.heads = heads;
+        staged.hearts = hearts;
+        staged.tails = tails;
+        staged.tails_temp = tails_temp;
+        staged.late_heads = late_heads;
+        staged.parallel = parallel;
+        staged.parallel_v1 = parallel_v1;
+        staged.parallel_v3 = parallel_v3;
+        staged.valve_bw = valve_bw;
+        staged.heads_final = heads_final;
+        staged.hyst = hyst;
+        staged.decrement = decrement;
+        staged.formula = formula;
+        staged.tank_mmhg = tank_mmhg;
+        staged.heads_timer = heads_timer;
+        staged.hearts_timer = hearts_timer;
+        staged.start_delay = start_delay;
+        staged.hearts_finish_temp = hearts_finish_temp;
+        staged.formula_start_temp = formula_start_temp;
+        staged.release_speed = release_speed;
+        staged.release_timer = release_timer;
+        staged.late_heads_timer = late_heads_timer;
+        staged.predec = predec;
+        staged.extended_heads = extended_heads;
+        staged.supportTails = supportTails;
+        staged.ssvcVersion = ssvcVersion;
+        staged.ssvcApiVersionText = ssvcApiVersionText;
+        staged.ssvcApiVersionCode = ssvcApiVersionCode;
+        staged.isSupportApi = isSupportApi;
+    }
+    Builder builder(staged);
     builder.beginBatch();
 
     // Пара [открытие, период]: период в JSON должен быть целым (в том числе
@@ -1759,5 +1819,17 @@ void SsvcSettings::applySettingsToController(const JsonVariant json) const {
         }
     }
 
-    builder.applySettings();
+    // Builder работал на копии: глобальный снимок не затронут, откат не нужен.
+    const bool queued = builder.applySettings();
+    if (!queued) {
+        ESP_LOGE("SsvcSettings",
+                 "applySettingsToController: не все SET попали в очередь");
+        return false;
+    }
+    if (ReadOnlyMode::isEnabled()) {
+        ESP_LOGW("SsvcSettings",
+                 "applySettingsToController: включён режим только чтения во время отправки");
+        return false;
+    }
+    return true;
 }

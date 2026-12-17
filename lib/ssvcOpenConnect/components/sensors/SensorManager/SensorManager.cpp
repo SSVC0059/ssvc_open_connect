@@ -31,26 +31,28 @@ SensorManager& SensorManager::getInstance() {
     return instance;
 }
 
-void SensorManager::registerSensor(AbstractSensor* newSensor) {
+bool SensorManager::registerSensor(AbstractSensor* newSensor) {
     if (!newSensor) {
         ESP_LOGW(TAG, "Attempted to register a NULL sensor. Ignoring.");
-        return;
+        return false;
     }
 
     // Преобразуем адрес в строковый ключ
     const std::string key = addressToString(newSensor->getAddress());
 
-    // Проверяем, что датчик с таким адресом еще не зарегистрирован
+    // Проверяем, что датчик с таким адресом еще не зарегистрирован.
+    // Не удаляем newSensor здесь: вызывающая сторона может хранить указатель
+    // (например, подсистема-владелец) и должна сама решить его судьбу.
     if (sensors.count(key)) {
-        ESP_LOGE(TAG, "Registration failed: Sensor with address %s already exists. Deleting new object.", key.c_str());
-        delete newSensor; // Освобождаем память, так как дубликат не нужен
-        return;
+        ESP_LOGE(TAG, "Registration failed: Sensor with address %s already exists.", key.c_str());
+        return false;
     }
 
     sensors[key] = newSensor;
     // Логируем тип датчика (используя getMeasurementType для информации)
     ESP_LOGV(TAG, "Registered sensor %s (Type: %d). Total sensors: %zu.",
              key.c_str(), (int)newSensor->getMeasurementType(), sensors.size());
+    return true;
 }
 
 const std::map<std::string, AbstractSensor*>& SensorManager::getAllSensors() const {

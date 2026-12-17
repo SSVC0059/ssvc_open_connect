@@ -9,7 +9,7 @@ public:
 
   const char* getProfileKey() const override { return "openConnectRelayRules"; }
   void onProfileSave(JsonObject& dest) override;
-  void onProfileApply(const JsonObject& src) override;
+  bool onProfileApply(const JsonObject& src) override;
 
 private:
   UserRelayProfileBridge() = default;

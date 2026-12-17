@@ -59,6 +59,21 @@ public:
   SsvcOpenConnect(const SsvcOpenConnect&) = delete;
   void operator=(const SsvcOpenConnect&) = delete;
 
+  /**
+   * Применить активный профиль SSVC, как только получены VERSION и первый
+   * GET_SETTINGS. Идемпотентно: применяется один раз за загрузку.
+   * @return true, если данные готовы (профиль применён или применение
+   *         осознанно пропущено из-за режима «Только чтение»).
+   */
+  static bool maybeApplyBootSsvcProfile();
+
+  /**
+   * Сообщить, что VERSION или GET_SETTINGS только что обновили данные SSVC.
+   * Если окно ожидания стартовой задачи уже истекло, запускает её заново
+   * (поздний ответ не теряет отложенное применение активного профиля).
+   */
+  static void notifySsvcDataReady();
+
   /// Приветствие SSVC: пять STATUS с версиями. Отправляется один раз за сеанс
   /// связи, повторный ответ VERSION его не дублирует.
   static void sendHello();

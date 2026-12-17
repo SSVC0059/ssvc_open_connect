@@ -1,14 +1,14 @@
 <script lang="ts">
-	import SensorsSettings from '$lib/components/OCSettings/SensorsSettings.svelte';
 	import MessengerSettings from '$lib/components/OCSettings/MessengerSettings.svelte';
 	import HardwareConfigTab from '$lib/components/OCSettings/HardwareConfigTab.svelte';
+	import OpenConnectGeneralSettings from '$lib/components/OCSettings/OpenConnectGeneralSettings.svelte';
 	import ProfileManager from '$lib/components/profiles/ProfileManager.svelte';
-	import { fetchHardwareConfig, getSubsystemState, setSubsystemState } from '$lib/api/ssvcApi';
+	import { getSubsystemState, setSubsystemState } from '$lib/api/ssvcApi';
 	import type { SubsystemsState } from '$lib/types/ssvc';
 	import TabbedPage from '$lib/components/ui/TabbedPage.svelte';
 	import type { TabItem } from '$lib/components/ui/TabbedPage.svelte';
 
-	type SettingsTabId = keyof SubsystemsState | 'profiles' | 'hardware' | 'messengers';
+	type SettingsTabId = keyof SubsystemsState | 'general' | 'profiles' | 'hardware' | 'messengers';
 
 	interface Tab {
 		id: SettingsTabId;
@@ -38,7 +38,7 @@
 	async function loadAll() {
 		error = '';
 		try {
-			const [state, hw] = await Promise.all([getSubsystemState(), fetchHardwareConfig()]);
+			const state = await getSubsystemState();
 			if (state) {
 				subsystemsState = {
 					...SUBSYSTEM_DEFAULTS,
@@ -47,8 +47,7 @@
 			}
 
 			filteredTabs = availableTabs.filter((tab) => {
-				if (tab.id === 'hardware' || tab.id === 'profiles') return true;
-				if (tab.id === 'atm_sensor') return hw?.pressureSensorEnabled === true;
+				if (tab.id === 'hardware' || tab.id === 'profiles' || tab.id === 'general') return true;
 				if (tab.alwaysShow) return true;
 				if (!state) return false;
 				return Boolean(state[tab.id as keyof SubsystemsState]);
@@ -56,7 +55,7 @@
 		} catch (err) {
 			error = err instanceof Error ? err.message : 'Ошибка загрузки';
 			filteredTabs = availableTabs.filter(
-				(tab) => tab.id === 'hardware' || tab.id === 'profiles' || tab.alwaysShow
+				(tab) => tab.id === 'hardware' || tab.id === 'profiles' || tab.id === 'general' || tab.alwaysShow
 			);
 		} finally {
 			isLoading = false;
@@ -64,6 +63,13 @@
 	}
 
 	const availableTabs: Tab[] = [
+		{
+			id: 'general',
+			title: 'Общие',
+			component: OpenConnectGeneralSettings,
+			alwaysShow: true,
+			noSubsystemToggle: true
+		},
 		{
 			id: 'profiles',
 			title: 'Профили',
@@ -77,19 +83,6 @@
 			alwaysShow: true,
 			noSubsystemToggle: true,
 			props: { onSaved: loadAll }
-		},
-		{
-			id: 'thermal',
-			title: 'Датчики температуры',
-			component: SensorsSettings,
-			props: { sensorType: 'thermal' }
-		},
-		{
-			id: 'atm_sensor',
-			title: 'Датчики давления',
-			component: SensorsSettings,
-			noSubsystemToggle: true,
-			props: { sensorType: 'pressure' }
 		},
 		{
 			id: 'messengers',
@@ -135,7 +128,7 @@
 	};
 
 	function isSubsystemEnabled(id: string): boolean {
-		if (id === 'hardware' || id === 'profiles' || id === 'messengers') return true;
+		if (id === 'hardware' || id === 'profiles' || id === 'messengers' || id === 'general') return true;
 
 		const key = id as keyof SubsystemsState;
 		return subsystemsState[key] ?? false;
@@ -160,17 +153,26 @@
 					}
 				};
 			}
+			const baseProps = {
+				...tab.props,
+				disabled: !isSubsystemEnabled(tab.id),
+				onToggle: tabSupportsSubsystemToggle(tab)
+					? toggleSubsystemHandler(tab.id as keyof SubsystemsState)
+					: undefined
+			};
+			if (tab.id === 'hardware') {
+				return {
+					id: String(tab.id),
+					title: tab.title,
+					component: tab.component,
+					props: { ...baseProps, thermalEnabled: subsystemsState.thermal }
+				};
+			}
 			return {
 				id: String(tab.id),
 				title: tab.title,
 				component: tab.component,
-				props: {
-					...tab.props,
-					disabled: !isSubsystemEnabled(tab.id),
-					onToggle: tabSupportsSubsystemToggle(tab)
-						? toggleSubsystemHandler(tab.id as keyof SubsystemsState)
-						: undefined
-				}
+				props: baseProps
 			};
 		})
 	);
@@ -190,5 +192,6 @@
 		sectionIdPrefix="oc-settings"
 		mobileTitle="Open Connect"
 		sectionBodyCard={true}
+		tabAliases={{ thermal: 'hardware', atm_sensor: 'hardware', sensors: 'hardware' }}
 	/>
 {/if}

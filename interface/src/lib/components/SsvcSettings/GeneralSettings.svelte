@@ -40,7 +40,8 @@
 		apiFeatures = [],
 		isSupportRelease,
 		tp1Target = null,
-		firmwareMode = undefined
+		firmwareMode = undefined,
+		readOnly = false
 	} = $props<{
 		settings: SsvcSettings;
 		onSave: (field: string, value: unknown) => void;
@@ -54,6 +55,8 @@
 		tp1Target?: number | null;
 		/** Ветка прошивки: `late_heads` (2.3.*) или `tails` (2.2.*). */
 		firmwareMode?: string;
+		/** Режим «Только чтение»: поля недоступны для изменения. */
+		readOnly?: boolean;
 	}>();
 
 	/** 2.3.*: полей хвостов у контроллера нет, редактировать их бессмысленно. */
@@ -167,11 +170,12 @@
 
 {#snippet sectionBody(id: SectionId)}
 	{#if id === 'protection'}
-		<ProcessProtectionPanel {settings} {onSave} {tp1Target} {predecAvailable} />
+		<ProcessProtectionPanel {settings} {onSave} {tp1Target} {predecAvailable} {readOnly} />
 	{:else if id === 'process'}
 		<div class="flex flex-col">
 			<SettingRow label="Гистерезис при отборе тела" field="hyst">
 				<EditNumbersModal
+					disabled={readOnly}
 					formatValue={formatRuNumber}
 					onSave={(newValues) => {
 						onSave('hyst', newValues[0].value);
@@ -198,7 +202,7 @@
 				<select
 					class="select select-sm w-32"
 					aria-label="Предекремент"
-					disabled={!predecAvailable}
+					disabled={readOnly || !predecAvailable}
 					value={settings.predec}
 					onchange={(e) => onSave('predec', Number(e.currentTarget.value))}
 				>
@@ -210,6 +214,7 @@
 
 			<SettingRow label="Декремент при отборе тела" field="decrement">
 				<EditNumbersModal
+					disabled={readOnly}
 					formatValue={formatRuNumber}
 					onSave={(newValues) => {
 						onSave('decrement', newValues[0].value);
@@ -230,6 +235,7 @@
 
 			<SettingRow label="Время отбора голов" field="heads_timer">
 				<EditTimeModal
+					disabled={readOnly}
 					max={API_LIMITS.heads_timer.max}
 					onSave={(v) => onSave('heads_timer', v)}
 					seconds={settings.heads_timer}
@@ -244,6 +250,7 @@
 			-->
 			<SettingRow label="Таймер фиксации температуры отбора тела" field="hearts_timer">
 				<EditTimeModal
+					disabled={readOnly}
 					max={API_LIMITS.hearts_timer.max}
 					onSave={(v) => onSave('hearts_timer', v)}
 					seconds={settings.hearts_timer}
@@ -318,6 +325,7 @@
 				hint="На сколько давление в кубе выше атмосферного: гидравлическое сопротивление колонны. SSVC прибавляет это значение к показаниям барометра. OpenConnect перекрывает его измерением BMP581, пока идёт процесс"
 			>
 				<EditNumbersModal
+					disabled={readOnly}
 					formatValue={formatRuNumber}
 					onSave={(newValues) => {
 						onSave('tank_mmhg', newValues[0].value);
@@ -355,6 +363,7 @@
 			{#if !lateHeadsMode}
 				<SettingRow label="Температура ТД2 завершения отбора хвостов" field="tails_temp">
 					<EditNumbersModal
+						disabled={readOnly}
 						values={[
 							{
 								name: 'Температура ТД2 завершения отбора хвостов',
@@ -375,6 +384,7 @@
 
 			<SettingRow label="Температура ТД2 (куба) завершения отбора тела" field="hearts_finish_temp">
 				<EditNumbersModal
+					disabled={readOnly}
 					values={[
 						{
 							name: 'Температура ТД2 (куба) завершения отбора тела',
@@ -408,6 +418,7 @@
 				<select
 					class="select select-sm w-36"
 					aria-label="Формула"
+					disabled={readOnly}
 					value={settings.formula}
 					onchange={(e) => onSave('formula', Number(e.currentTarget.value))}
 				>
@@ -444,6 +455,7 @@
 						: undefined}
 				>
 					<EditNumbersModal
+						disabled={readOnly}
 						formatValue={formatRuNumber}
 						onSave={(newValues) => {
 							onSave('formula_start_temp', newValues[0].value);
@@ -490,6 +502,7 @@
 			<SettingRow label="Время сброса" field="release_timer">
 				{#if releaseSectionEnabled}
 					<EditNumbersModal
+						disabled={readOnly}
 						formatValue={formatRuNumber}
 						onSave={(newValues) => {
 							onSave('release_timer', newValues[0].value);
@@ -516,6 +529,7 @@
 			<SettingRow label="Скорость сброса" field="release_speed">
 				{#if releaseSectionEnabled}
 					<EditNumbersModal
+						disabled={readOnly}
 						formatValue={formatRuNumber}
 						onSave={(newValues) => {
 							onSave('release_speed', newValues[0].value);
@@ -543,6 +557,7 @@
 			<SettingRow label="Скорость отбора к окончанию голов" field="heads_final">
 				{#if releaseSectionEnabled}
 					<EditNumbersModal
+						disabled={readOnly}
 						formatValue={formatRuNumber}
 						onSave={(newValues) => {
 							onSave('heads_final', newValues[0].value);

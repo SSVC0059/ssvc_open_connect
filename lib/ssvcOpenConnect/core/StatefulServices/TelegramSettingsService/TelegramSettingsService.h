@@ -28,7 +28,7 @@ public:
 
     // IProfileObserver implementation
     const char* getProfileKey() const override;
-    void onProfileApply(const JsonObject& profile) override;
+    bool onProfileApply(const JsonObject& profile) override;
     void onProfileSave(JsonObject& profile) override;
 
 private:

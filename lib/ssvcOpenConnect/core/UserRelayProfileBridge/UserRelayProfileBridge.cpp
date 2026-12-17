@@ -10,6 +10,7 @@ void UserRelayProfileBridge::onProfileSave(JsonObject& dest) {
   RelayRuleEngine::getInstance().serializeToJson(dest);
 }
 
-void UserRelayProfileBridge::onProfileApply(const JsonObject& src) {
+bool UserRelayProfileBridge::onProfileApply(const JsonObject& src) {
   RelayRuleEngine::getInstance().loadRules(src);
+  return true;
 }

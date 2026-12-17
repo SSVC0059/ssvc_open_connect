@@ -131,9 +131,12 @@ async function putSettings(
   const response = await client.request('PUT', SETTINGS_PATH, settings, {});
   const parsed = parseJsonBody(response.body);
 
-  if (response.status === 503 && parsed.ok) {
+  if ((response.status === 503 || response.status === 409) && parsed.ok) {
     const partial = settingsWriteResponseSchema.safeParse(parsed.value);
     if (partial.success && partial.data.partial === true) {
+      // 409 read_only с partial:true — режим чтения включился посреди
+      // многоблочной записи, часть SET уже ушла. Возвращаем partial, а не
+      // ошибку: клиент перечитает настройки и не повторит всё тело.
       return toOutcome(partial.data, true);
     }
     // 503 без partial — обычная занятость контроллера: ниже httpError → busy.

@@ -16,6 +16,7 @@
  **/
 
 #include "SsvcCommandsQueue.h"
+#include "core/ReadOnlyMode/ReadOnlyMode.h"
 #include "core/SsvcLogProtocol/SsvcLogProtocol.h"
 
 #include "SsvcOpenConnect.h"
@@ -578,12 +579,42 @@ void SsvcCommandsQueue::commandProcessorTask(void *pvParameters) {
       continue;
     }
 
+    // Режим «Только чтение» мог включиться уже после постановки SET в очередь:
+    // проверяем до journalMarkRunning, чтобы отклонённая команда не получала
+    // промежуточное состояние running.
+    if (cmd->type == SsvcCommandType::SET && ReadOnlyMode::isEnabled()) {
+      ESP_LOGW(TAG, "SET id=%u отброшен перед отправкой: включён режим только чтения",
+               static_cast<unsigned>(cmd->journalId));
+      self->journalFinish(cmd->journalId, SsvcCommandState::Rejected, 0, "read_only");
+      delete cmd;
+      continue;
+    }
+
     // Воркер забрал команду: до первой записи в UART она в журнале "running".
     self->journalMarkRunning(cmd->journalId);
 
     while (cmd->attempt_count != 0) {
       cmd->attempt_count--;
       ++attemptNo;
+
+      // Проверка на каждой попытке: SET мог быть отправлен до включения режима,
+      // не получить ответ и повториться уже после переключения.
+      if (cmd->type == SsvcCommandType::SET && ReadOnlyMode::isEnabled()) {
+        if (sent) {
+          // Первая попытка уже ушла в UART: контроллер мог её применить, а
+          // ответ потеряться. Исход неизвестен — не выдаём Rejected/ok=0.
+          ESP_LOGW(TAG,
+                   "SET id=%u: повтор отменён, включён режим только чтения (исход предыдущей попытки неизвестен)",
+                   static_cast<unsigned>(cmd->journalId));
+          self->journalFinish(cmd->journalId, SsvcCommandState::Sent, -1, "read_only");
+        } else {
+          ESP_LOGW(TAG, "SET id=%u: повтор отменён, включён режим только чтения",
+                   static_cast<unsigned>(cmd->journalId));
+          self->journalFinish(cmd->journalId, SsvcCommandState::Rejected, 0, "read_only");
+        }
+        journalFinalized = true;
+        break;
+      }
 
       // Поздний ответ уже отброшенной по таймауту команды не должен
       // засчитываться этой: биты ожидания и отказа сбрасываются до записи в
@@ -916,6 +947,10 @@ void SsvcCommandsQueue::registerCallbackCommands() {
       return false;
     }
     SsvcSettings::init().load(message);
+    // Профиль применяет отдельная задача bootProfileApply (8 КБ стека):
+    // разбор JSON профиля и отправка SET не помещаются в 4-КБ стек
+    // CmdProcessor, а обработчик должен только принять кадр.
+    SsvcOpenConnect::notifySsvcDataReady();
     return true;
   });
 
@@ -944,6 +979,7 @@ void SsvcCommandsQueue::registerCallbackCommands() {
       // повторов сбрасывается: следующий таймаут снова получит полный лимит.
       SsvcCommandsQueue::getQueue().cancelVersionRetryTimer();
       SsvcOpenConnect::sendHello();
+      SsvcOpenConnect::notifySsvcDataReady();
     }
     return result;
   });
@@ -1059,6 +1095,17 @@ bool SsvcCommandsQueue::pushCommandInQueue(const SsvcCommandType type,
   const SsvcSettings& settings = SsvcSettings::init();
   const int deviceCode = settings.getSsvcApiVersionCode();
   const std::string deviceApi = settings.getSsvcApiVersion();
+
+  // Режим «Только чтение» — единая точка запрета SET для всех каналов:
+  // HTTP /rest/settings, команд, профилей, MQTT, ботов и ректификации.
+  // Проверка стоит до фильтрации по API, чтобы отказ не выглядел как
+  // несовместимость версии прошивки.
+  if (type == SsvcCommandType::SET && ReadOnlyMode::isEnabled()) {
+    ESP_LOGW(TAG, "SET отклонён: включён режим только чтения");
+    journalRejected(commandNameFor(type), parameters, "read_only");
+    rememberRejection("read_only", "", "", deviceApi);
+    return false;
+  }
 
   std::string effectiveParameters = parameters;
 

@@ -24,12 +24,14 @@
 	const {
 		settings,
 		onSave,
-		firmwareMode = undefined
+		firmwareMode = undefined,
+		readOnly = false
 	} = $props<{
 		settings: SsvcSettings;
 		onSave: (field: string, value: any) => void;
 		/** Ветка прошивки: 2.3.* — `parallel`, 2.2.* — `parallel_v1`/`parallel_v3`. */
 		firmwareMode?: string;
+		readOnly?: boolean;
 	}>();
 
 	/**
@@ -62,6 +64,7 @@
 			</div>
 			<EditNumbersModal
 				showValue={false}
+				disabled={readOnly}
 				formatValue={formatRuNumber}
 				onSave={(newValues) => onSave(field, [newValues[0].value, newValues[1].value])}
 				validate={(values) => values[0].value <= values[1].value}
@@ -131,6 +134,7 @@
 					</div>
 					<EditParallelV3
 						points={settings.parallel_v3}
+						disabled={readOnly}
 						onSave={(newPoints) => onSave('parallel_v3', newPoints)}
 					/>
 				</header>

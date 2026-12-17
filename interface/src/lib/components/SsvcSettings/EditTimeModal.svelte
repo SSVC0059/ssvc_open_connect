@@ -11,12 +11,15 @@
 		seconds,
 		onSave,
 		max,
-		step = 1
+		step = 1,
+		disabled = false
 	} = $props<{
 		seconds: number;
 		onSave: (seconds: number) => void;
 		max?: number;
 		step?: number;
+		/** Режим только чтения: кнопка правки недоступна, окно не открывается. */
+		disabled?: boolean;
 	}>();
 
 	let isEditing = $state(false);
@@ -24,6 +27,13 @@
 	let showSeconds = $state(true);
 	let hourStep = $state(1);
 	let minuteStep = $state(1);
+
+	// Режим «Только чтение» могли включить при открытом окне: закрываем его.
+	$effect(() => {
+		if (disabled) {
+			isEditing = false;
+		}
+	});
 
 	$effect(() => {
 		// Обновляем вычисляемые свойства при изменении step
@@ -199,7 +209,10 @@
 	<button
 		class="edit-button"
 		aria-label="Изменить время"
+		disabled={disabled}
+		title={disabled ? 'Режим только чтения' : undefined}
 		onclick={() => {
+			if (disabled) return;
 			draftTime = parseTime(seconds);
 			isEditing = true;
 		}}
