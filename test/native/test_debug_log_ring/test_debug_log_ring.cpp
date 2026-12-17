@@ -186,6 +186,26 @@ TEST_CASE("SafeJsonText escapes control bytes and clamps age")
     CHECK(diagnostics_text::ageMs(0, 0xFFFFFFFFu) > 0);
 }
 
+TEST_CASE("DebugLogRing snapshot reserves extra space without breaking the limit")
+{
+    DebugLogRing::Entry storage[2]{};
+    DebugLogRing ring(storage, 2);
+    for (int i = 1; i <= 2; ++i) {
+        const std::string line = "[ " + std::to_string(i) + "][I][test] line " + std::to_string(i);
+        ring.appendLine(line.c_str(), line.size(), static_cast<uint32_t>(i));
+    }
+
+    // Запас под дописываемую строку помещается в лимит: содержимое не меняется.
+    const std::string withReserve = ring.snapshotText(200, false, 32);
+    const std::string plain = ring.snapshotText(200, false);
+    CHECK(withReserve == plain);
+    CHECK(withReserve.size() <= 200);
+
+    // Запас не помещается в лимит: снимок всё равно не превышает maxBytes.
+    const std::string tight = ring.snapshotText(60, false, 32);
+    CHECK(tight.size() <= 60);
+}
+
 TEST_CASE("DebugLogRing clear resets counters")
 {
     DebugLogRing::Entry storage[2]{};

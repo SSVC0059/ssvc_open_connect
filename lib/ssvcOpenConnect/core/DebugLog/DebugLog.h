@@ -50,8 +50,19 @@ public:
     /// Вызывается из переопределённых ESP_LOGx и vprintf-хука ESP-IDF.
     static void captureRaw(const char* data, std::size_t len);
 
-    /// Последние строки; maxBytes ограничивает хвост (0 — без ограничения).
-    std::string snapshotText(std::size_t maxBytes = 32768) const;
+    enum class SnapshotStatus {
+        Ok,
+        Unavailable,
+        Busy,
+    };
+
+    /**
+     * Последние строки; maxBytes ограничивает хвост (0 — без ограничения).
+     * Возвращает статус, чтобы HTTP-обработчик отличал пустой лог от
+     * занятого или неинициализированного кольца и не отдавал неполный
+     * снимок как успешный.
+     */
+    SnapshotStatus snapshotText(std::string& out, std::size_t maxBytes = 32768) const;
 
     /// Метаданные кольца (без текста).
     void fillJson(JsonObject& out) const;

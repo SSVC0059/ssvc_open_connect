@@ -176,8 +176,11 @@ std::string redactedText(const std::string& input, std::size_t maxLength)
 
 namespace DiagnosticsReport {
 
-void buildJson(JsonDocument& doc, bool full, std::size_t logBytes)
+void buildJson(JsonDocument& doc, bool full, std::size_t logBytes, bool* logBusy)
 {
+    if (logBusy != nullptr) {
+        *logBusy = false;
+    }
     JsonObject root = doc.to<JsonObject>();
     root["schema"] = 1;
     root["generated_by"] = "SSVC OpenConnect";
@@ -380,7 +383,17 @@ void buildJson(JsonDocument& doc, bool full, std::size_t logBytes)
     JsonObject log = root["log"].to<JsonObject>();
     DebugLog::instance().fillJson(log);
     if (full && logBytes > 0) {
-        log["text"] = DebugLog::instance().snapshotText(logBytes);
+        std::string text;
+        const DebugLog::SnapshotStatus status = DebugLog::instance().snapshotText(text, logBytes);
+        if (status == DebugLog::SnapshotStatus::Ok) {
+            log["text"] = text;
+        } else if (status == DebugLog::SnapshotStatus::Busy) {
+            if (logBusy != nullptr) {
+                *logBusy = true;
+            }
+        } else {
+            log["text_unavailable"] = true;
+        }
     }
 
     JsonArray notes = root["notes"].to<JsonArray>();

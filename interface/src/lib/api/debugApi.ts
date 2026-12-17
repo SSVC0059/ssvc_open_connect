@@ -41,9 +41,24 @@ export async function clearDebugLog(): Promise<void> {
 	await debugFetch('/rest/debug/log', { method: 'DELETE' });
 }
 
-export async function downloadDebugBundle(): Promise<Blob> {
+export interface DebugBundleDownload {
+	blob: Blob;
+	/** Кольцо RAM-лога не инициализировано: в файле есть отчёт, но нет журнала. */
+	logUnavailable: boolean;
+}
+
+export async function downloadDebugBundle(): Promise<DebugBundleDownload> {
 	const response = await debugFetch('/rest/debug/bundle?download=1');
-	return await response.blob();
+	const contentType = response.headers.get('content-type') ?? '';
+	// Старая прошивка без /rest/debug/bundle отвечает SPA-страницей с 200:
+	// не сохраняем HTML как .txt вместо файла диагностики.
+	if (!contentType.startsWith('text/plain')) {
+		throw new Error(
+			'Контроллер не вернул файл диагностики: возможно, прошивка и веб-интерфейс разных версий. Обновите прошивку.'
+		);
+	}
+	const logUnavailable = response.headers.get('x-debug-log-status') === 'unavailable';
+	return { blob: await response.blob(), logUnavailable };
 }
 
 export function saveBlob(blob: Blob, filename: string): void {

@@ -40,6 +40,7 @@
 	let loading = $state(true);
 	let downloading = $state(false);
 	let errorMessage = $state('');
+	let warningMessage = $state('');
 	let autoRefresh = $state(false);
 	let logFilter = $state('all');
 	let activeSection = $state<'data' | 'log'>('data');
@@ -279,9 +280,14 @@
 		if (downloading) return;
 		downloading = true;
 		errorMessage = '';
+		warningMessage = '';
 		try {
-			const blob = await downloadDebugBundle();
+			const { blob, logUnavailable } = await downloadDebugBundle();
 			saveBlob(blob, `oc-diagnostics-${status?.firmware.target ?? 'device'}.txt`);
+			if (logUnavailable) {
+				warningMessage =
+					'Файл сохранён без журнала: RAM-журнал на контроллере недоступен. В файле есть отчёт и пометка об отсутствии лога.';
+			}
 		} catch (error) {
 			errorMessage = error instanceof Error ? error.message : String(error);
 		} finally {
@@ -322,6 +328,12 @@
 			<div class="alert alert-error">
 				<AlertTriangle class="size-5" aria-hidden="true" />
 				<span>{errorMessage}</span>
+			</div>
+		{/if}
+		{#if warningMessage}
+			<div class="alert alert-warning">
+				<AlertTriangle class="size-5" aria-hidden="true" />
+				<span>{warningMessage}</span>
 			</div>
 		{/if}
 
