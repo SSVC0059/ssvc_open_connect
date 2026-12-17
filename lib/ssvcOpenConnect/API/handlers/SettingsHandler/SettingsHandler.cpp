@@ -62,9 +62,8 @@ void SettingsHandler::updateSettings(AsyncWebServerRequest* request, JsonVariant
 
     ESP_LOGD(TAG, "Request has JSON body.");
     JsonObject bodyObj = json.as<JsonObject>();
-    for (JsonPair kv : bodyObj) {
-        const String& key = kv.key().c_str();
-        JsonVariant value = kv.value();
+
+    auto processPair = [&](const String& key, JsonVariant value) {
         ESP_LOGV("HTTP", "Processing body parameter: %s", key.c_str());
         ESP_LOGV(TAG, "Processing parameter: '%s'", key.c_str());
 
@@ -75,19 +74,38 @@ void SettingsHandler::updateSettings(AsyncWebServerRequest* request, JsonVariant
             // остальные поля валидны. Клиент получает их список в "ignored" и
             // видит расхождение с контроллером, но не теряет всю запись.
             ignored.add(key);
-            continue;
+            return;
         }
 
         if (!it->second->handle(builder, value)) {
             ESP_LOGE(TAG, "Invalid value for parameter: '%s'", key.c_str());
             errors[key] = "Invalid value";
             hasErrors = true;
-            continue;
+            return;
         }
         accepted++;
+    };
+
+    // heads обрабатывается первым: от его периода зависит проверка
+    // release_speed/heads_final (открытие строго меньше периода голов),
+    // а порядок ключей в JSON-теле произволен. Некорректный тип heads
+    // обработает общий цикл ниже и вернёт обычную ошибку валидации.
+    const String headsKey = "heads";
+    if (bodyObj[headsKey].is<JsonArray>()) {
+        processPair(headsKey, bodyObj[headsKey]);
+    }
+    for (JsonPair kv : bodyObj) {
+        const String key = kv.key().c_str();
+        if (key == headsKey) {
+            continue;
+        }
+        processPair(key, kv.value());
     }
 
     if (hasErrors) {
+        // Сеттеры Builder меняют singleton сразу (batch лишь откладывает
+        // отправку), поэтому отклоняемую запись откатываем к снимку начала.
+        builder.cancelBatch();
         String errorMsg;
         serializeJson(errors, errorMsg);
         request->send(400, "application/json", errorMsg.c_str());

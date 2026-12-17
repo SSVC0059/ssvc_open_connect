@@ -6,6 +6,7 @@
 	 * Шаг показывается только для прошивки с подголовниками (условие в
 	 * StartWizard), поэтому отдельной проверки здесь нет.
 	 */
+	import { VALVE_INDEX } from '@ssvc/rectification';
 	import type { SsvcSettings } from '$lib/types/ssvc';
 	import { getSamplingRate } from '$lib/components/StartWizard/wizardLogic';
 	import NumberInput from '$lib/components/NumberInput.svelte';
@@ -21,7 +22,12 @@
 
 	/** Ожидаемая скорость подголовников: клапан 3 (`valve_bw[2]`). */
 	const samplingRate = $derived(
-		getSamplingRate(settings.late_heads[0], settings.late_heads[1], settings)
+		getSamplingRate(
+			settings.late_heads[0],
+			settings.late_heads[1],
+			settings,
+			VALVE_INDEX.third
+		)
 	);
 
 	/**

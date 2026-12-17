@@ -158,6 +158,7 @@ describe('GeneralSettings (Общие)', () => {
 	it('при сохранении времени сброса вызывает onSave согласно реестру (секция «Сброс и снижение»)', async () => {
 		const spec = GENERAL_SETTINGS_EXPECTED_REQUESTS.release_timer;
 		const settings = createMockSsvcSettings({
+			heads: [1.5, 10],
 			release_timer: 60,
 			release_speed: 5,
 			heads_final: 2.5
@@ -173,6 +174,7 @@ describe('GeneralSettings (Общие)', () => {
 	it('при сохранении скорости сброса вызывает onSave согласно реестру', async () => {
 		const spec = GENERAL_SETTINGS_EXPECTED_REQUESTS.release_speed;
 		const settings = createMockSsvcSettings({
+			heads: [1.5, 10],
 			release_timer: 60,
 			release_speed: spec.expectedRequestBody as number,
 			heads_final: 2.5
@@ -188,6 +190,7 @@ describe('GeneralSettings (Общие)', () => {
 	it('при сохранении скорости отбора к окончанию голов вызывает onSave согласно реестру (heads_final)', async () => {
 		const spec = GENERAL_SETTINGS_EXPECTED_REQUESTS.heads_final;
 		const settings = createMockSsvcSettings({
+			heads: [1.5, 10],
 			release_timer: 60,
 			release_speed: 5,
 			heads_final: spec.expectedRequestBody as number
@@ -263,5 +266,43 @@ describe('GeneralSettings (Общие)', () => {
 		await openSection(/^Температурные настройки/);
 
 		expect(document.querySelector('[data-setting="tails_temp"]')).not.toBeNull();
+	});
+
+	it('на прошивке 2.2.* не показывает секцию «Сброс и снижение»', async () => {
+		// release_* есть только у ветки 2.3.*; поля из профиля 2.3.* не должны
+		// выглядеть редактируемыми на 2.2.*.
+		const settings = createMockSsvcSettings({
+			release_timer: 60,
+			release_speed: 5,
+			heads_final: 2.5
+		});
+		render(GeneralSettings, {
+			props: {
+				settings,
+				onSave: mockOnSave,
+				firmwareMode: 'tails',
+				isSupportRelease: true
+			}
+		});
+
+		expect(screen.queryByRole('button', { name: /^Сброс и снижение/ })).toBeNull();
+	});
+
+	it('на прошивке 2.3.* показывает секцию «Сброс и снижение»', async () => {
+		const settings = createMockSsvcSettings({
+			release_timer: 60,
+			release_speed: 5,
+			heads_final: 2.5
+		});
+		render(GeneralSettings, {
+			props: {
+				settings,
+				onSave: mockOnSave,
+				firmwareMode: 'late_heads',
+				isSupportRelease: false
+			}
+		});
+
+		expect(screen.getByRole('button', { name: /^Сброс и снижение/ })).toBeTruthy();
 	});
 });

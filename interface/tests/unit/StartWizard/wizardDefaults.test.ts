@@ -30,4 +30,15 @@ describe('normalizeSettingsForWizard', () => {
 	it('возвращает undefined при undefined на входе', () => {
 		expect(normalizeSettingsForWizard(undefined)).toBeUndefined();
 	});
+
+	it('подменяет -1 на 0 и в release_speed/heads_final', () => {
+		const settings = createMockSsvcSettings({
+			release_speed: -1,
+			heads_final: -1
+		});
+		const result = normalizeSettingsForWizard(settings);
+		expect(result).toBeDefined();
+		expect(result!.release_speed).toBe(0);
+		expect(result!.heads_final).toBe(0);
+	});
 });

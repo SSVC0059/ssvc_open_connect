@@ -155,8 +155,8 @@
 						<NumberInput
 							value={92}
 							disabled
-							min={84}
-							max={100}
+							min={API_LIMITS.formula_start_temp.min}
+							max={API_LIMITS.formula_start_temp.max}
 							unit="°С"
 							placeholder="Начальная температура"
 							title="В режиме «Авто 92+» начало формулы всегда 92 °C"

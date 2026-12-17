@@ -76,6 +76,25 @@ export function tailsStageAvailable(
 }
 
 /**
+ * Доступны ли поля «Сброса и снижения» (`release_timer`, `release_speed`,
+ * `heads_final`, `extended_heads`).
+ *
+ * По документации API и руководству SSVC они есть только у прошивки 2.3.*
+ * (ветка с подголовниками). У 2.2.* поля не отправляются контроллером и не
+ * принимаются им, поэтому секция скрывается целиком. При неизвестной ветке
+ * (старая прошивка OpenConnect без `ssvc.mode`) используется флаг
+ * `is_support_release`, а без него — прежний фолбэк.
+ */
+export function releaseFieldsAvailable(
+	mode: string | undefined,
+	isSupportRelease?: boolean
+): boolean {
+	if (isTailsMode(mode)) return false;
+	if (isLateHeadsMode(mode)) return true;
+	return isSupportRelease !== false;
+}
+
+/**
  * Убирает из полезной нагрузки поля чужой ветки.
  *
  * Мастер собирает частичное обновление из изменённых полей; если профиль

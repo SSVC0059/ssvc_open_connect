@@ -335,7 +335,7 @@
 			return 'Условие';
 		}
 		const ssvc = cond;
-		const fieldType = relayMetadata?.ssvcFields.find((f) => f.key === ssvc.key)?.valueType;
+		const fieldType = getSelectedSsvcFieldType({ condition: ssvc } as OpenConnectRelayRuleRow);
 		if (fieldType === 'float') {
 			return `${ssvcFieldLabel(ssvc.key)} = ${ssvc.floatEquals ?? 0}`;
 		}
@@ -351,6 +351,15 @@
 		}
 		const cond = row.condition;
 		const fromMetadata = relayMetadata?.ssvcFields.find((f) => f.key === cond.key)?.valueType;
+		// Фактически заполненное поле важнее метаданных: старые правила
+		// (tank_mmhg с floatEquals, intEquals у float-поля) не должны терять
+		// значение при смене типа поля на контроллере.
+		if (cond.floatEquals !== undefined && fromMetadata !== 'float') {
+			return 'float';
+		}
+		if (cond.intEquals !== undefined && fromMetadata !== 'int' && fromMetadata !== 'float') {
+			return 'int';
+		}
 		if (fromMetadata) {
 			return fromMetadata;
 		}

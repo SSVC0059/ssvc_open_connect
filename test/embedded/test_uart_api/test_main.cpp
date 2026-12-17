@@ -39,12 +39,27 @@ void test_api_heads_timer_max(void) {
     TEST_ASSERT_EQUAL(300, SsvcUartApiSpec::HEADS_TIMER_STEP);
 }
 
+void test_api_hearts_timer_seconds(void) {
+    TEST_ASSERT_EQUAL(30, SsvcUartApiSpec::HEARTS_TIMER_MAX_MINUTES);
+    TEST_ASSERT_EQUAL(60, SsvcUartApiSpec::HEARTS_TIMER_STEP_SECONDS);
+    TEST_ASSERT_EQUAL(1800, SsvcUartApiSpec::HEARTS_TIMER_MAX_SECONDS);
+    TEST_ASSERT_TRUE(SsvcUartApiSpec::isValidHeartsTimerSeconds(0));
+    TEST_ASSERT_TRUE(SsvcUartApiSpec::isValidHeartsTimerSeconds(600));
+    TEST_ASSERT_TRUE(SsvcUartApiSpec::isValidHeartsTimerSeconds(1800));
+    TEST_ASSERT_FALSE(SsvcUartApiSpec::isValidHeartsTimerSeconds(90));
+    TEST_ASSERT_FALSE(SsvcUartApiSpec::isValidHeartsTimerSeconds(1830));
+    TEST_ASSERT_EQUAL(10, SsvcUartApiSpec::heartsTimerMinutes(600));
+    TEST_ASSERT_EQUAL(30, SsvcUartApiSpec::heartsTimerMinutes(1800));
+}
+
 // === Тесты валидации speed (heads, hearts, late_heads, tails) ===
 
 void test_isValidSpeed_valid(void) {
     TEST_ASSERT_TRUE(SsvcUartApiSpec::isValidSpeed(30.0f, 180));
     TEST_ASSERT_TRUE(SsvcUartApiSpec::isValidSpeed(99.0f, 100));
-    TEST_ASSERT_TRUE(SsvcUartApiSpec::isValidSpeed(0.0f, 0));
+    TEST_ASSERT_TRUE(SsvcUartApiSpec::isValidSpeed(0.0f, 1));
+    TEST_ASSERT_FALSE(SsvcUartApiSpec::isValidSpeed(0.0f, 0));
+    TEST_ASSERT_TRUE(SsvcUartApiSpec::isValidSpeed(9.96f, 10));
 }
 
 void test_isValidSpeed_timeExceedsPeriod(void) {
@@ -101,6 +116,56 @@ void test_isValidHeadsTimer(void) {
     TEST_ASSERT_TRUE(SsvcUartApiSpec::isValidHeadsTimer(36000));
     TEST_ASSERT_TRUE(SsvcUartApiSpec::isValidHeadsTimer(900));
     TEST_ASSERT_FALSE(SsvcUartApiSpec::isValidHeadsTimer(301));
+}
+
+void test_normalizeHeadsTimer(void) {
+    TEST_ASSERT_EQUAL(0, SsvcUartApiSpec::normalizeHeadsTimer(0));
+    TEST_ASSERT_EQUAL(300, SsvcUartApiSpec::normalizeHeadsTimer(301));
+    TEST_ASSERT_EQUAL(1500, SsvcUartApiSpec::normalizeHeadsTimer(1530));
+    TEST_ASSERT_EQUAL(86400, SsvcUartApiSpec::normalizeHeadsTimer(86401));
+}
+
+void test_releaseOpeningLimits(void) {
+    TEST_ASSERT_TRUE(SsvcUartApiSpec::isValidReleaseOpening(9.9f, 10));
+    TEST_ASSERT_FALSE(SsvcUartApiSpec::isValidReleaseOpening(10.0f, 10));
+    TEST_ASSERT_FALSE(SsvcUartApiSpec::isValidReleaseOpening(9.96f, 10));
+    TEST_ASSERT_FALSE(SsvcUartApiSpec::isValidReleaseOpening(50.0f, 50));
+    TEST_ASSERT_TRUE(SsvcUartApiSpec::isValidReleaseOpening(99.9f, 120));
+    TEST_ASSERT_TRUE(SsvcUartApiSpec::isValidReleaseOpening(5.0f, 0));
+    TEST_ASSERT_FALSE(SsvcUartApiSpec::isValidReleaseOpening(100.0f, 0));
+    TEST_ASSERT_EQUAL_FLOAT(49.9f, SsvcUartApiSpec::maxReleaseOpening(50));
+    TEST_ASSERT_EQUAL_FLOAT(99.9f, SsvcUartApiSpec::maxReleaseOpening(0));
+}
+
+void test_parallelV3PointLimits(void) {
+    TEST_ASSERT_EQUAL(4, SsvcUartApiSpec::PARALLEL_V3_RANGES);
+    TEST_ASSERT_TRUE(SsvcUartApiSpec::isValidParallelV3Point(0.0f, 0.4f, 10));
+    TEST_ASSERT_FALSE(SsvcUartApiSpec::isValidParallelV3Point(84.0f, 10.0f, 10));
+    TEST_ASSERT_FALSE(SsvcUartApiSpec::isValidParallelV3Point(84.0f, 9.96f, 10));
+    TEST_ASSERT_FALSE(SsvcUartApiSpec::isValidParallelV3Point(100.0f, 0.5f, 10));
+    TEST_ASSERT_FALSE(SsvcUartApiSpec::isValidParallelV3Point(84.0f, 0.5f, 1000));
+    TEST_ASSERT_FALSE(SsvcUartApiSpec::isValidParallelV3Point(84.0f, 0.5f, 0));
+    TEST_ASSERT_TRUE(SsvcUartApiSpec::isValidParallelV3FirstPoint(0.4f, 10));
+    TEST_ASSERT_FALSE(SsvcUartApiSpec::isValidParallelV3FirstPoint(10.0f, 10));
+}
+
+void test_tailsBranchVersion(void) {
+    TEST_ASSERT_TRUE(SsvcUartApiSpec::isTailsBranchVersion("2.2"));
+    TEST_ASSERT_TRUE(SsvcUartApiSpec::isTailsBranchVersion("2.2.55"));
+    TEST_ASSERT_FALSE(SsvcUartApiSpec::isTailsBranchVersion("2.3.28"));
+    TEST_ASSERT_FALSE(SsvcUartApiSpec::isTailsBranchVersion("2.20.1"));
+    TEST_ASSERT_FALSE(SsvcUartApiSpec::isTailsBranchVersion(""));
+}
+
+void test_stepParameterLimits(void) {
+    TEST_ASSERT_TRUE(SsvcUartApiSpec::isValidStepTemp(110.0f));
+    TEST_ASSERT_FALSE(SsvcUartApiSpec::isValidStepTemp(110.1f));
+    TEST_ASSERT_TRUE(SsvcUartApiSpec::isValidStepHysteresis(0.06f));
+    TEST_ASSERT_FALSE(SsvcUartApiSpec::isValidStepHysteresis(0.05f));
+    TEST_ASSERT_TRUE(SsvcUartApiSpec::isValidStepTimer(86400));
+    TEST_ASSERT_FALSE(SsvcUartApiSpec::isValidStepTimer(86401));
+    TEST_ASSERT_TRUE(SsvcUartApiSpec::isValidTankMmhgInt(50));
+    TEST_ASSERT_FALSE(SsvcUartApiSpec::isValidTankMmhgInt(51));
 }
 
 // === Тесты парсинга формата [time,period] ===
@@ -238,6 +303,7 @@ void setup() {
     RUN_TEST(test_api_decrement_limits);
     RUN_TEST(test_api_tank_mmhg_limits);
     RUN_TEST(test_api_heads_timer_max);
+    RUN_TEST(test_api_hearts_timer_seconds);
     RUN_TEST(test_isValidSpeed_valid);
     RUN_TEST(test_isValidSpeed_timeExceedsPeriod);
     RUN_TEST(test_isValidSpeed_timeOverMax);
@@ -248,6 +314,11 @@ void setup() {
     RUN_TEST(test_isValidDecrement);
     RUN_TEST(test_isValidTankMmhg);
     RUN_TEST(test_isValidHeadsTimer);
+    RUN_TEST(test_normalizeHeadsTimer);
+    RUN_TEST(test_releaseOpeningLimits);
+    RUN_TEST(test_parallelV3PointLimits);
+    RUN_TEST(test_stepParameterLimits);
+    RUN_TEST(test_tailsBranchVersion);
     RUN_TEST(test_parseSpeedParam);
     RUN_TEST(test_parseSpeedParam_heads_example);
     RUN_TEST(test_get_settings_response_structure);

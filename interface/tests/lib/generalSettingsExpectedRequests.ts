@@ -57,10 +57,10 @@ export const GENERAL_SETTINGS_EXPECTED_REQUESTS = {
 	hearts_timer: {
 		label: 'Таймер фиксации температуры отбора тела',
 		field: 'hearts_timer',
-		valueDescription: 'число, сек',
-		expectedRequestBody: 15,
+		valueDescription: 'число, секунды (шаг 60 с; в SET уходит целыми минутами)',
+		expectedRequestBody: 600,
 		getValue: (s: SsvcSettings) => s.hearts_timer,
-		controlType: 'modal'
+		controlType: 'time_modal'
 	} satisfies GeneralSettingsFieldSpec,
 	tank_mmhg: {
 		label: 'Давление в кубе',

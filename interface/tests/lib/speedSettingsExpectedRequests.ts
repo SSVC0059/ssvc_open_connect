@@ -13,7 +13,7 @@ export type SpeedSettingsFieldSpec = {
 	valueDescription: string;
 	/**
 	 * Ожидаемое тело запроса для этого поля: значение, которое должно уходить в PUT /rest/settings.
-	 * Настраивается здесь — тесты проверяют именно его. Пример: для heads — [12.0, 10].
+	 * Настраивается здесь — тесты проверяют именно его. Пример: для heads — [9.0, 10].
 	 */
 	expectedRequestBody: [number, number];
 	getValue: (settings: SsvcSettings) => [number, number];
@@ -23,7 +23,7 @@ export type SpeedSettingsFieldSpec = {
  * Реестр ожидаемых запросов для вкладки «Параметры отбора» (SpeedSettings).
  * Каждое редактируемое поле отправляет PUT /rest/settings с телом { [field]: value }.
  *
- * Чтобы проверить, что тело запроса включает, например, heads: [12.0, 10] —
+ * Чтобы проверить, что тело запроса включает, например, heads: [9.0, 10] —
  * задайте expectedRequestBody для heads в этом реестре (ниже). Тесты сверяются с ним.
  */
 export const SPEED_SETTINGS_EXPECTED_REQUESTS = {
@@ -31,7 +31,7 @@ export const SPEED_SETTINGS_EXPECTED_REQUESTS = {
 		sectionTitle: 'Параметры отбора голов',
 		field: 'heads',
 		valueDescription: '[время открытия клапана, период] — два числа, сек',
-		expectedRequestBody: [12.0, 10] as [number, number],
+		expectedRequestBody: [9.0, 10] as [number, number],
 		getValue: (s: SsvcSettings) => s.heads
 	} satisfies SpeedSettingsFieldSpec,
 	late_heads: {

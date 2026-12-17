@@ -78,7 +78,7 @@ public:
     int getFormula() const;
 
     // Получает давление в кубе (мм рт. ст.).
-    float getTank_mmhg() const;
+    int getTank_mmhg() const;
 
     // Получает таймер для отбора голов.
     unsigned int getHeadsTimer() const;
@@ -255,9 +255,11 @@ private:
     float hyst = 0.0;
     unsigned char decrement = 0;
     int formula = 0; // формула: 0=выкл, 1=вкл, 2=авто 92+
-    float tank_mmhg = 0;
+    // UART API v1.10: tank_mmhg — целое число 0…50 мм рт. ст.
+    int tank_mmhg = 0;
     unsigned int heads_timer = 0;
-    unsigned char hearts_timer = 0;
+    // hearts_timer хранится в секундах (GET_SETTINGS), в SET уходит минутами.
+    unsigned int hearts_timer = 0;
     unsigned int start_delay = 0;
     float hearts_finish_temp = 0.0;
     float formula_start_temp = 0.0;
@@ -343,6 +345,9 @@ public:
         std::vector<std::string> _skippedCommands;
         // SET-пакеты, которые не удалось поставить в очередь команд.
         std::vector<std::string> _failedCommands;
+        // Снимок состояния на начало batch-режима: при ошибке валидации
+        // запроса настройки возвращаются к нему (сеттеры меняют singleton сразу).
+        std::unique_ptr<SsvcSettings> _batchBackup;
     public:
         bool hasChanges = false;
         explicit Builder() : settings(SsvcSettings::init())
@@ -379,7 +384,7 @@ public:
         Builder& formulaEnable(int val);
 
         // Устанавливает давление в кубе (мм рт. ст.) относительно атмосферного.
-        Builder& setTank_mmhg(float _tank_mmhg);
+        Builder& setTank_mmhg(int _tank_mmhg);
 
         // Устанавливает таймер для отбора голов.
         Builder& setHeadsTimer(unsigned int _headsTimer);
@@ -387,8 +392,9 @@ public:
         // Устанавливает таймер для отбора подголовников.
         Builder& setLateHeadsTimer(unsigned int _liteHeadsTimer);
 
-        // Устанавливает таймер для фиксации температуры отбора тела.
-        Builder& setHeartsTimer(unsigned char _heartsTimer);
+    // Устанавливает таймер для фиксации температуры отбора тела.
+    // Значение — секунды (как в GET_SETTINGS); в SET уходит целыми минутами.
+    Builder& setHeartsTimer(unsigned int _heartsTimerSeconds);
 
         // Устанавливает завершение отбора хвостов (температура).
         Builder& setTailsTemp(float _tailsTemp);
@@ -444,6 +450,21 @@ public:
             _isBatchMode = true;
             _pendingCommands.clear();
             _skippedCommands.clear();
+            {
+                const std::lock_guard<std::mutex> lock(*settings._snapshotMutex);
+                _batchBackup.reset(new SsvcSettings(settings));
+            }
+        }
+
+        /// Отменяет незавершённый batch и восстанавливает состояние настроек.
+        void cancelBatch() {
+            if (_batchBackup) {
+                const std::lock_guard<std::mutex> lock(*settings._snapshotMutex);
+                static_cast<SsvcSettings&>(settings) = *_batchBackup;
+                _batchBackup.reset();
+            }
+            _pendingCommands.clear();
+            _isBatchMode = false;
         }
 
         /// Поля, отброшенные при последней отправке SET из-за версии API устройства.
@@ -455,6 +476,9 @@ public:
         static void validateAndSetValues(float& timeTurnOn, int& period,
                                          float* targetTimeTurnOn,
                                          int* targetPeriod);
+
+        /// Текущий период этапа голов, с (нужен для проверки release_speed/heads_final).
+        int headsPeriod() const { return std::get<1>(settings.heads); }
 
         /// Отправляет накопленные SET на контроллер.
         /// @return false, если хотя бы один пакет не удалось поставить в очередь:

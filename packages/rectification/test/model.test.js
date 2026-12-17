@@ -1120,6 +1120,159 @@ test('Task 4/C1: heads_final=120 — error, пара не клампится м�
   assert.ok(issueByCode(result, 'HEADS_FINAL_RANGE').message.includes('99.9'));
 });
 
+test('tank_mmhg: только целое 0…50 — TANK_MMHG_RANGE', () => {
+  for (const bad of [-1, 50.5, 51, 10.2]) {
+    const profile = createDefaultProfile();
+    profile.ssvcSettings.tank_mmhg = bad;
+    assertInvalid(profile, 'TANK_MMHG_RANGE', 'ssvcSettings.tank_mmhg');
+  }
+  for (const okValue of [0, 10, 50]) {
+    const profile = createDefaultProfile();
+    profile.ssvcSettings.tank_mmhg = okValue;
+    const result = model.calculateProcess(profile);
+    assert.equal(result.analytics.feasible, true, JSON.stringify(result.analytics.issues));
+  }
+});
+
+test('parallel_v3: ровно 4 диапазона, лимиты и строгое открытие < период', () => {
+  const valid = createDefaultProfile();
+  valid.ssvcSettings.parallel_v3 = [
+    [0, 0.4, 10],
+    [81.1, 0.5, 50],
+    [86.2, 0.6, 50],
+    [96.3, 1.1, 100],
+  ];
+  assert.equal(
+    model.calculateProcess(valid).analytics.feasible,
+    true,
+    JSON.stringify(model.calculateProcess(valid).analytics.issues),
+  );
+
+  // Пустой массив — «параллельный отбор не настроен», это не ошибка.
+  const empty = createDefaultProfile();
+  empty.ssvcSettings.parallel_v3 = [];
+  assert.equal(model.calculateProcess(empty).analytics.feasible, true);
+
+  // Меньше или больше 4 диапазонов — ошибка размера.
+  const tooFew = createDefaultProfile();
+  tooFew.ssvcSettings.parallel_v3 = [
+    [0, 0.4, 10],
+    [81.1, 0.5, 50],
+  ];
+  assertInvalid(tooFew, 'PARALLEL_V3_RANGE', 'ssvcSettings.parallel_v3');
+
+  const tooMany = createDefaultProfile();
+  tooMany.ssvcSettings.parallel_v3 = [
+    [0, 0.4, 10],
+    [80, 0.5, 20],
+    [85, 0.5, 20],
+    [90, 0.5, 20],
+    [95, 0.5, 20],
+  ];
+  assertInvalid(tooMany, 'PARALLEL_V3_RANGE', 'ssvcSettings.parallel_v3');
+
+  // Температура первого диапазона игнорируется (это всегда 0 °C).
+  const ignoredFirstTemp = createDefaultProfile();
+  ignoredFirstTemp.ssvcSettings.parallel_v3 = [
+    [55, 0.4, 10],
+    [81.1, 0.5, 50],
+    [86.2, 0.6, 50],
+    [96.3, 1.1, 100],
+  ];
+  assert.equal(model.calculateProcess(ignoredFirstTemp).analytics.feasible, true);
+
+  const badOpen = createDefaultProfile();
+  badOpen.ssvcSettings.parallel_v3 = [
+    [0, 10, 10],
+    [81.1, 0.5, 50],
+    [86.2, 0.6, 50],
+    [96.3, 1.1, 100],
+  ];
+  assertInvalid(badOpen, 'PARALLEL_V3_RANGE', 'ssvcSettings.parallel_v3[0][1]');
+
+  const badTemp = createDefaultProfile();
+  badTemp.ssvcSettings.parallel_v3 = [
+    [0, 0.4, 10],
+    [100, 0.5, 50],
+    [86.2, 0.6, 50],
+    [96.3, 1.1, 100],
+  ];
+  assertInvalid(badTemp, 'PARALLEL_V3_RANGE', 'ssvcSettings.parallel_v3[1][0]');
+
+  const badPeriod = createDefaultProfile();
+  badPeriod.ssvcSettings.parallel_v3 = [
+    [0, 0.4, 10],
+    [81.1, 0.5, 1000],
+    [86.2, 0.6, 50],
+    [96.3, 1.1, 100],
+  ];
+  assertInvalid(badPeriod, 'PARALLEL_V3_RANGE', 'ssvcSettings.parallel_v3[1][2]');
+});
+
+test('release_speed: > 99.9 или >= периода голов — RELEASE_SPEED_RANGE', () => {
+  const over = createDefaultProfile();
+  over.ssvcSettings.extended_heads = 1;
+  over.ssvcSettings.release_timer = 600;
+  over.ssvcSettings.release_speed = 100;
+  assertInvalid(over, 'RELEASE_SPEED_RANGE', 'ssvcSettings.release_speed');
+
+  const notLessThanPeriod = createDefaultProfile();
+  notLessThanPeriod.ssvcSettings.heads = [0, 50];
+  notLessThanPeriod.ssvcSettings.extended_heads = 1;
+  notLessThanPeriod.ssvcSettings.release_timer = 600;
+  notLessThanPeriod.ssvcSettings.release_speed = 50;
+  assertInvalid(notLessThanPeriod, 'RELEASE_SPEED_RANGE', 'ssvcSettings.release_speed');
+
+  // 49.9 < 50 — допустимо.
+  const ok = createDefaultProfile();
+  ok.ssvcSettings.heads = [0, 50];
+  ok.ssvcSettings.extended_heads = 1;
+  ok.ssvcSettings.release_timer = 600;
+  ok.ssvcSettings.release_speed = 49.9;
+  const okResult = model.calculateProcess(ok);
+  assert.equal(okResult.analytics.feasible, true, JSON.stringify(okResult.analytics.issues));
+});
+
+test('release_speed: работает только при extended_heads=1', () => {
+  const off = createDefaultProfile();
+  off.ssvcSettings.heads = [0, 50];
+  off.ssvcSettings.extended_heads = 0;
+  off.ssvcSettings.release_speed = 60;
+  const result = model.calculateProcess(off);
+  assert.equal(result.analytics.feasible, true, JSON.stringify(result.analytics.issues));
+  assert.ok(issueCodes(result).includes('EXTENDED_HEADS_DISABLED'));
+  assert.ok(!issueCodes(result).includes('RELEASE_SPEED_RANGE'));
+});
+
+test('release_speed/heads_final: округление к 0.1 с не должно сравниваться с периодом', () => {
+  const speed = createDefaultProfile();
+  speed.ssvcSettings.extended_heads = 1;
+  speed.ssvcSettings.release_timer = 600;
+  speed.ssvcSettings.release_speed = 9.96;
+  assertInvalid(speed, 'RELEASE_SPEED_RANGE', 'ssvcSettings.release_speed');
+
+  const final = createDefaultProfile();
+  final.ssvcSettings.heads = [0, 10];
+  final.ssvcSettings.extended_heads = 1;
+  final.ssvcSettings.heads_final = 9.96;
+  assertInvalid(final, 'HEADS_FINAL_RANGE', 'ssvcSettings.heads_final');
+});
+
+test('heads_final: >= периода голов — HEADS_FINAL_RANGE', () => {
+  const profile = createDefaultProfile();
+  profile.ssvcSettings.heads = [0, 50];
+  profile.ssvcSettings.extended_heads = 1;
+  profile.ssvcSettings.heads_final = 50;
+  assertInvalid(profile, 'HEADS_FINAL_RANGE', 'ssvcSettings.heads_final');
+
+  const ok = createDefaultProfile();
+  ok.ssvcSettings.heads = [0, 50];
+  ok.ssvcSettings.extended_heads = 1;
+  ok.ssvcSettings.heads_final = 49.9;
+  const okResult = model.calculateProcess(ok);
+  assert.equal(okResult.analytics.feasible, true, JSON.stringify(okResult.analytics.issues));
+});
+
 test('Task 4/C1: требуемое открытие > min(period, 99.9) — OPEN_EXCEEDS_LIMIT без клампа', () => {
   const profile = createDefaultProfile();
   profile.ssvcSettings.valve_bw = [7000, 7000, 7000];

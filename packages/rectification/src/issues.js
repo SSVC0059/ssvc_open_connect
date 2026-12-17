@@ -14,8 +14,11 @@ import {
     FORMULA_START_TEMP_MAX,
     FORMULA_START_TEMP_MIN,
     OPEN_MAX,
+    PARALLEL_V3_RANGES,
+    PERIOD_MAX,
     STABILIZATION_MAX_MIN,
-    START_DELAY_MAX
+    START_DELAY_MAX,
+    TANK_MMHG_MAX
 } from './constants.js';
 import {
     asObject,
@@ -79,6 +82,12 @@ export const ISSUE_CODES = Object.freeze({
      * «мёртвые» секунды в таймер голов не добавляются.
      */
     RELEASE_INCOMPLETE: 'RELEASE_INCOMPLETE',
+    /**
+     * `release_speed` вне контракта: больше `OPEN_MAX` или не меньше периода
+     * голов. Документация SSVC возлагает контроль «меньше периода» на
+     * передающую сторону, поэтому это ошибка, а не предупреждение.
+     */
+    RELEASE_SPEED_RANGE: 'RELEASE_SPEED_RANGE',
     /** Декремент вне диапазона 0…100 % (контракт SSVC: 100 допустим, 101 — ошибка). */
     DECREMENT_RANGE: 'DECREMENT_RANGE',
     /** `formula_start_temp` вне контракта SSVC 84…100 °C при включённой формуле. */
@@ -103,6 +112,10 @@ export const ISSUE_CODES = Object.freeze({
     FORMULA_AUTO_MODE: 'FORMULA_AUTO_MODE',
     /** `heads_final` больше `min(периода голов, OPEN_MAX)` или не число. */
     HEADS_FINAL_RANGE: 'HEADS_FINAL_RANGE',
+    /** `tank_mmhg` вне контракта SSVC: целое 0…50 мм рт. ст. */
+    TANK_MMHG_RANGE: 'TANK_MMHG_RANGE',
+    /** `parallel_v3` вне контракта SSVC: размер, температура или пара открытие/период. */
+    PARALLEL_V3_RANGE: 'PARALLEL_V3_RANGE',
     /**
      * `ssvcSettings.extended_heads = 0`, но в профиле заданы release/heads_final:
      * «Сброс и снижение» выключено, поэтому модель их не считает (warning).
@@ -142,6 +155,16 @@ export const ISSUE_CODES = Object.freeze({
      */
     TAILS_TEMP_RANGE: 'TAILS_TEMP_RANGE'
 });
+
+/** Округление к шагу 0.1 с — так значение печатается в SET. */
+function roundTenth(value) {
+    return Math.round(value * 10) / 10;
+}
+
+/** Значение укладывается в сетку 0.1 с (спецификация SET: одна десятичная). */
+function isTenth(value) {
+    return Number.isFinite(value) && Math.abs(Math.round(value * 10) - value * 10) < 1e-6;
+}
 
 /**
  * Создаёт объект проблемы контракта.
@@ -313,6 +336,95 @@ export function validateProfileInput(profile, issues = []) {
         }
     }
 
+    // Давление в кубе: контракт SSVC — целое число 0…50 мм рт. ст.
+    const tankMmhg = settings.tank_mmhg;
+    if (tankMmhg !== undefined && tankMmhg !== null) {
+        if (
+            !Number.isFinite(tankMmhg) ||
+            !Number.isInteger(tankMmhg) ||
+            tankMmhg < 0 ||
+            tankMmhg > TANK_MMHG_MAX
+        ) {
+            push(
+                ISSUE_CODES.TANK_MMHG_RANGE,
+                'ssvcSettings.tank_mmhg',
+                `Давление в кубе должно быть целым числом 0…${TANK_MMHG_MAX} мм рт. ст.; получено ${formatValue(tankMmhg)}`
+            );
+        }
+    }
+
+    // parallel_v3: по контракту SSVC 2.2.* SET задаёт ровно 4 диапазона
+    // [температура, открытие, период]; температура и открытие ≤ 99.9, период
+    // 1…999, открытие строго меньше периода. Пустой массив в профиле —
+    // «параллельный отбор не настроен» (не ошибка).
+    const parallelV3 = settings.parallel_v3;
+    if (parallelV3 !== undefined && parallelV3 !== null) {
+        if (!Array.isArray(parallelV3)) {
+            push(
+                ISSUE_CODES.PARALLEL_V3_RANGE,
+                'ssvcSettings.parallel_v3',
+                'Параллельный отбор клапаном №3 должен быть массивом диапазонов'
+            );
+        }
+        else if (parallelV3.length !== 0 && parallelV3.length !== PARALLEL_V3_RANGES) {
+            push(
+                ISSUE_CODES.PARALLEL_V3_RANGE,
+                'ssvcSettings.parallel_v3',
+                `Параллельный отбор клапаном №3 должен состоять ровно из ${PARALLEL_V3_RANGES} диапазонов (или быть пустым)`
+            );
+        }
+        else {
+            parallelV3.forEach((point, index) => {
+                if (!Array.isArray(point) || point.length !== 3) {
+                    push(
+                        ISSUE_CODES.PARALLEL_V3_RANGE,
+                        `ssvcSettings.parallel_v3[${index}]`,
+                        `Диапазон ${index + 1} должен содержать [температура, открытие, период]`
+                    );
+                    return;
+                }
+                const [temperature, open, period] = point;
+                // Температура первого диапазона игнорируется (он всегда 0 °C):
+                // ни его значение, ни сетка не проверяются. Для остальных
+                // требуется число 0…99.9 с сеткой 0.1 °C.
+                if (
+                    index > 0 &&
+                    (!Number.isFinite(temperature) ||
+                        temperature < 0 ||
+                        temperature > OPEN_MAX ||
+                        !isTenth(temperature))
+                ) {
+                    push(
+                        ISSUE_CODES.PARALLEL_V3_RANGE,
+                        `ssvcSettings.parallel_v3[${index}][0]`,
+                        `Температура диапазона ${index + 1} должна быть числом 0…${OPEN_MAX} °C с шагом 0.1; получено ${formatValue(temperature)}`
+                    );
+                }
+                if (!Number.isFinite(open) || !isTenth(open) || open < 0 || open > OPEN_MAX) {
+                    push(
+                        ISSUE_CODES.PARALLEL_V3_RANGE,
+                        `ssvcSettings.parallel_v3[${index}][1]`,
+                        `Открытие диапазона ${index + 1} должно быть числом 0…${OPEN_MAX} с с шагом 0.1; получено ${formatValue(open)}`
+                    );
+                }
+                if (!Number.isInteger(period) || period < 1 || period > PERIOD_MAX) {
+                    push(
+                        ISSUE_CODES.PARALLEL_V3_RANGE,
+                        `ssvcSettings.parallel_v3[${index}][2]`,
+                        `Период диапазона ${index + 1} должен быть целым числом 1…${PERIOD_MAX} с; получено ${formatValue(period)}`
+                    );
+                }
+                else if (Number.isFinite(open) && roundTenth(open) >= period) {
+                    push(
+                        ISSUE_CODES.PARALLEL_V3_RANGE,
+                        `ssvcSettings.parallel_v3[${index}][1]`,
+                        `Открытие диапазона ${index + 1} должно быть меньше периода (${period} с); получено ${formatValue(open)}`
+                    );
+                }
+            });
+        }
+    }
+
     // Task 7/T4: formula_start_temp — контракт SSVC 84…100 °C. Проверяется
     // только при formula=1 и явно заданном (ненулевом) значении: 0/отсутствие —
     // «не задано», прошивка клампит 0 к 84 °C, поэтому модель ассюмирует 84 °C
@@ -356,7 +468,14 @@ export function validateProfileInput(profile, issues = []) {
         }
         else if (headsFinal > 0) {
             const headsPeriod = getStagePeriod(settings, 'heads');
-            if (headsFinal > OPEN_MAX) {
+            if (!isTenth(headsFinal)) {
+                push(
+                    ISSUE_CODES.HEADS_FINAL_RANGE,
+                    'ssvcSettings.heads_final',
+                    `Открытие голов при снижении (heads_final) должно быть кратно 0.1 с; получено ${formatValue(headsFinal)}`
+                );
+            }
+            else if (headsFinal > OPEN_MAX) {
                 push(
                     ISSUE_CODES.HEADS_FINAL_RANGE,
                     'ssvcSettings.heads_final',
@@ -364,7 +483,7 @@ export function validateProfileInput(profile, issues = []) {
                         `получено ${formatValue(headsFinal, 1)}`
                 );
             }
-            else if (isValidPeriod(headsPeriod) && headsFinal >= headsPeriod) {
+            else if (isValidPeriod(headsPeriod) && roundTenth(headsFinal) >= headsPeriod) {
                 // Документация SSVC: heads_final должен быть меньше периода
                 // голов — иначе «снижение» занимает весь период.
                 push(
@@ -408,6 +527,46 @@ export function validateProfileInput(profile, issues = []) {
                 `и время сброса не добавлено в таймер голов`,
             { severity: 'warning', field: 'ssvcSettings.release_speed' }
         ));
+    }
+
+    // release_speed — время открытия клапана сброса внутри периода голов.
+    // По контракту SSVC: не больше OPEN_MAX и строго меньше периода голов;
+    // отрицательное/нулевое означает «сброс выключен» (совместимость профилей).
+    // При extended_heads=0 поля сброса не участвуют в расчёте.
+    if (settings.extended_heads === 1 && releaseSpeed !== undefined && releaseSpeed !== null) {
+        if (!Number.isFinite(releaseSpeed)) {
+            push(
+                ISSUE_CODES.RELEASE_SPEED_RANGE,
+                'ssvcSettings.release_speed',
+                `Скорость сброса (release_speed) должна быть конечным числом, с; получено ${formatValue(releaseSpeed)}`
+            );
+        }
+        else if (releaseSpeed > 0) {
+            const headsPeriod = getStagePeriod(settings, 'heads');
+            if (!isTenth(releaseSpeed)) {
+                push(
+                    ISSUE_CODES.RELEASE_SPEED_RANGE,
+                    'ssvcSettings.release_speed',
+                    `Скорость сброса (release_speed) должна быть кратна 0.1 с; получено ${formatValue(releaseSpeed)}`
+                );
+            }
+            else if (releaseSpeed > OPEN_MAX) {
+                push(
+                    ISSUE_CODES.RELEASE_SPEED_RANGE,
+                    'ssvcSettings.release_speed',
+                    `Скорость сброса (release_speed) не может превышать ${OPEN_MAX} с; ` +
+                        `получено ${formatValue(releaseSpeed, 1)}`
+                );
+            }
+            else if (isValidPeriod(headsPeriod) && roundTenth(releaseSpeed) >= headsPeriod) {
+                push(
+                    ISSUE_CODES.RELEASE_SPEED_RANGE,
+                    'ssvcSettings.release_speed',
+                    `Скорость сброса (release_speed) должна быть меньше периода голов ` +
+                        `(${formatValue(headsPeriod)} с); получено ${formatValue(releaseSpeed, 1)}`
+                );
+            }
+        }
     }
 
     // Целевые скорости: отрицательное или нечисловое значение нельзя превращать

@@ -18,7 +18,15 @@
 	import { normalizeSettingsForWizard } from '$lib/components/StartWizard/wizardDefaults';
 	import { formulaStartTempForMode } from '$lib/actions/rectificationRules';
 	import { deepDiff } from '$lib/utils/deepDiff';
-	import { filterPayloadByFirmwareMode, lateHeadsStageAvailable, tailsStageAvailable } from '$lib/utils/firmwareMode';
+	import {
+		filterPayloadByFirmwareMode,
+		isLateHeadsMode,
+		isTailsMode,
+		lateHeadsStageAvailable,
+		releaseFieldsAvailable,
+		tailsStageAvailable
+	} from '$lib/utils/firmwareMode';
+	import { validateSsvcSettings } from '$lib/utils/apiLimits';
 	import { notifications } from '$lib/components/toasts/notifications';
 
 	interface Props {
@@ -74,7 +82,12 @@
 			try {
 				const info = await getInfo();
 				firmwareMode = info?.ssvc?.mode;
-				releaseSupported = info?.oc.is_support_release ?? true;
+				// Ветка 2.2.* (хвосты) не поддерживает release-поля; 2.3.* —
+				// поддерживает. При неизвестной ветке — флаг openConnect.
+				releaseSupported = releaseFieldsAvailable(
+					firmwareMode,
+					info?.oc.is_support_release
+				);
 			} catch {
 				releaseSupported = true;
 			}
@@ -131,9 +144,15 @@
 			title: 'Отбор',
 			component: Step6,
 			// Параллельный отбор — по полям своей ветки: `parallel` у 2.3.*,
-			// `parallel_v1`/`parallel_v3` у 2.2.*.
-			condition: (s) =>
-				Boolean(s?.parallel) || Boolean(s?.parallel_v1) || Boolean(s?.parallel_v3)
+			// `parallel_v1`/`parallel_v3` у 2.2.*. Ветка известна — поля чужой
+			// ветки не делают шаг видимым.
+			condition: (s) => {
+				if (isTailsMode(firmwareMode)) {
+					return Boolean(s?.parallel_v1) || Boolean(s?.parallel_v3);
+				}
+				if (isLateHeadsMode(firmwareMode)) return Boolean(s?.parallel);
+				return Boolean(s?.parallel) || Boolean(s?.parallel_v1) || Boolean(s?.parallel_v3);
+			}
 		},
 		{
 			id: 7,
@@ -230,6 +249,26 @@
 			}
 
 			if (Object.keys(payload).length > 0) {
+				// Клиентская проверка контракта API до отправки: поля с
+				// ограничениями (pair open≤period, иначе контроллер вернёт 400).
+				// Проверяем только изменённые поля, но с полным контекстом
+				// настроек: relation-правила зависят от других полей.
+				const checkSettings = (settings ?? {}) as Record<string, unknown>;
+				const merged = { ...checkSettings, ...payload };
+				const keysToCheck = new Set(Object.keys(payload));
+				// Отношение release_speed/heads_final < периода голов: изменение
+				// периода heads тоже может нарушить его, хотя эти поля не в payload.
+				// На ветке 2.2.* (хвосты) release-полей нет — не блокируем головы
+				// из-за устаревших значений чужой ветки в профиле.
+				if ('heads' in payload && !isTailsMode(firmwareMode)) {
+					keysToCheck.add('release_speed');
+					keysToCheck.add('heads_final');
+				}
+				const limitErrors = validateSsvcSettings(merged, keysToCheck);
+				if (limitErrors.length > 0) {
+					notifications.error(limitErrors[0].message, 7000);
+					return;
+				}
 				const saved = await saveSettings(payload);
 				if (!saved) {
 					// Контроллер мог не поставить SET в очередь: часть настроек

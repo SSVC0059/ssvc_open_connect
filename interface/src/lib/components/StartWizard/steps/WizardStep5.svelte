@@ -6,6 +6,7 @@
 	 * Клапан — строки «подпись — значение»: расчётная скорость справочная,
 	 * показываем текстом, а не полем только для чтения (layout-guide §4.4).
 	 */
+	import { VALVE_INDEX } from '@ssvc/rectification';
 	import type { SsvcSettings } from '$lib/types/ssvc';
 	import { getSamplingRate } from '$lib/components/StartWizard/wizardLogic';
 	import NumberInput from '$lib/components/NumberInput.svelte';
@@ -100,8 +101,13 @@
 
 			<!-- Скорость рассчитывается из открытия и периода — только показываем. -->
 			<SettingRow label="Скорость">
-				<span class="text-sm font-semibold tabular-nums">
-					{getSamplingRate(settings.hearts[0], settings.hearts[1], settings)
+				<span class="text-sm font-semibold tabular-nums" aria-label="Скорость отбора тела">
+					{getSamplingRate(
+						settings.hearts[0],
+						settings.hearts[1],
+						settings,
+						VALVE_INDEX.body
+					)
 						.toFixed(1)
 						.replace('.', ',')} мл/ч
 				</span>

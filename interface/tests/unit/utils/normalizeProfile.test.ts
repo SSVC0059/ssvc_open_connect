@@ -24,4 +24,42 @@ describe('normalizeProfile: нули не заменяются дефолтам�
 
 		expect(profile.ssvcSettings.formula_start_temp).toBe(92);
 	});
+
+	it('мигрирует старый hearts_timer из минут в секунды', () => {
+		const saved = { ssvcSettings: { hearts_timer: 15 } } as unknown as Partial<Profile>;
+		const profile = normalizeProfile(saved);
+		expect(profile.ssvcSettings.hearts_timer).toBe(900);
+	});
+
+	it('не трогает hearts_timer, уже заданный в секундах', () => {
+		const saved = { ssvcSettings: { hearts_timer: 600 } } as unknown as Partial<Profile>;
+		const profile = normalizeProfile(saved);
+		expect(profile.ssvcSettings.hearts_timer).toBe(600);
+	});
+
+	it('мигрирует старые правила реле: tank_mmhg floatEquals → intEquals, hearts_timer минуты → секунды', () => {
+		const saved = {
+			openConnectRelayRules: {
+				schemaVersion: 1,
+				rules: [
+					{
+						targetBit: 2,
+						condition: { type: 'ssvc_setting', key: 'tank_mmhg', floatEquals: 10.0 }
+					},
+					{
+						targetBit: 3,
+						condition: { type: 'ssvc_setting', key: 'hearts_timer', intEquals: 15 }
+					}
+				]
+			}
+		} as unknown as Partial<Profile>;
+		const profile = normalizeProfile(saved);
+		const rules = profile.openConnectRelayRules?.rules ?? [];
+		expect(rules[0].condition).toEqual({ type: 'ssvc_setting', key: 'tank_mmhg', intEquals: 10 });
+		expect(rules[1].condition).toEqual({
+			type: 'ssvc_setting',
+			key: 'hearts_timer',
+			intEquals: 900
+		});
+	});
 });

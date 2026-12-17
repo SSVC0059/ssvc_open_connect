@@ -6,6 +6,7 @@
 	 * три колонки с NumberInput не помещаются в модалку на телефоне, а
 	 * таблица при этом получала горизонтальный скролл.
 	 */
+	import { VALVE_INDEX } from '@ssvc/rectification';
 	import type { SsvcSettings } from '$lib/types/ssvc';
 	import { getSamplingRate } from '$lib/components/StartWizard/wizardLogic';
 	import NumberInput from '$lib/components/NumberInput.svelte';
@@ -13,7 +14,7 @@
 	import SettingRow from '$lib/components/SsvcSettings/SettingRow.svelte';
 	import SectionHeading from '$lib/components/ui/SectionHeading.svelte';
 	import { formatFlow } from '$lib/utils/formatters';
-	import { API_LIMITS, SPEED_OPEN, SPEED_PERIOD } from '$lib/utils/apiLimits';
+	import { API_LIMITS, SPEED_OPEN, SPEED_PERIOD, maxReleaseOpening } from '$lib/utils/apiLimits';
 
 	let {
 		settings = $bindable(),
@@ -92,8 +93,13 @@
 
 			<!-- Скорость рассчитывается из открытия и периода — только показываем. -->
 			<SettingRow label="Скорость">
-				<span class="text-sm font-semibold tabular-nums">
-					{getSamplingRate(settings.heads[0], settings.heads[1], settings)
+				<span class="text-sm font-semibold tabular-nums" aria-label="Скорость отбора голов">
+					{getSamplingRate(
+						settings.heads[0],
+						settings.heads[1],
+						settings,
+						VALVE_INDEX.heads
+					)
 						.toFixed(1)
 						.replace('.', ',')} мл/ч
 				</span>
@@ -111,10 +117,10 @@
 					<NumberInput
 						bind:value={settings.heads_final}
 						min={API_LIMITS.heads_final.min}
-						max={Math.min(API_LIMITS.heads_final.max, settings.heads[1])}
+						max={maxReleaseOpening(settings.heads[1])}
 						step={API_LIMITS.heads_final.step}
 						unit="сек"
-						title="API 1.10: не больше периода этапа голов"
+						title="API 1.10: строго меньше периода этапа голов"
 					/>
 				</div>
 			</SettingRow>
@@ -129,9 +135,10 @@
 					<NumberInput
 						step={API_LIMITS.release_speed.step}
 						min={API_LIMITS.release_speed.min}
-						max={API_LIMITS.release_speed.max}
+						max={maxReleaseOpening(settings.heads[1])}
 						bind:value={settings.release_speed}
 						unit="сек"
+						title="API 1.10: строго меньше периода этапа голов"
 					/>
 				</SettingRow>
 

@@ -25,7 +25,12 @@
 		predecLabel
 	} from '$lib/actions/rectificationRules';
 	import { formatDuration, formatRuNumber, formatTemp } from '$lib/utils/formatters';
-	import { isLateHeadsMode } from '$lib/utils/firmwareMode';
+	import { API_LIMITS, releaseOpeningWithinLimits } from '$lib/utils/apiLimits';
+	import {
+		isLateHeadsMode,
+		isTailsMode,
+		releaseFieldsAvailable
+	} from '$lib/utils/firmwareMode';
 
 	import type { OcApiFeature, SsvcSettings } from '$lib/types/ssvc';
 
@@ -57,13 +62,16 @@
 	/** 2.3.*: полей хвостов у контроллера нет, редактировать их бессмысленно. */
 	const lateHeadsMode = $derived(isLateHeadsMode(firmwareMode));
 
-	// Секция «Сброс и снижение»: явный признак ветки прошивки, а не значение
-	// release_timer (ноль — легитимное значение таймера и не должен скрывать
-	// секцию). Фолбэк на старое поведение — для прошивок без нового поля.
-	const releaseSectionVisible = $derived(
-		isSupportRelease === undefined ? Boolean(settings.release_timer) : true
-	);
-	const releaseSectionEnabled = $derived(isSupportRelease !== false);
+	// Секция «Сброс и снижение» есть только у ветки 2.3.* (подголовники).
+	// У 2.2.* (хвосты) её нет: поля не принимаются контроллером, поэтому
+	// секция не показывается даже неактивной. При неизвестной ветке —
+	// флаг openConnect, а без него прежний фолбэк по release_timer.
+	const releaseSectionVisible = $derived.by(() => {
+		if (isTailsMode(firmwareMode)) return false;
+		if (isLateHeadsMode(firmwareMode)) return true;
+		return isSupportRelease === undefined ? Boolean(settings.release_timer) : true;
+	});
+	const releaseSectionEnabled = $derived(releaseFieldsAvailable(firmwareMode, isSupportRelease));
 
 	//
 	// Отсутствие метаданных трактуется как «возможности нет»: включать режим 1.9
@@ -177,10 +185,10 @@
 							name: 'Гистерезис',
 							value: settings.hyst,
 							unit: '°C',
-							step: 0.01,
-							precision: 1,
-							min: 0,
-							max: 50
+							step: API_LIMITS.hyst.step,
+							precision: 2,
+							min: API_LIMITS.hyst.min,
+							max: API_LIMITS.hyst.max
 						}
 					]}
 				/>
@@ -216,8 +224,10 @@
 							name: 'Декремент при отборе тела',
 							value: settings.decrement,
 							unit: '%',
-							min: 0,
-							max: 100
+							step: API_LIMITS.decrement.step,
+							min: API_LIMITS.decrement.min,
+							max: API_LIMITS.decrement.max,
+							integer: true
 						}
 					]}
 				/>
@@ -226,29 +236,25 @@
 			<SettingRow label="Время отбора голов" field="heads_timer">
 				<EditTimeModal
 					disabled={readOnly}
-					max={36000}
+					max={API_LIMITS.heads_timer.max}
 					onSave={(v) => onSave('heads_timer', v)}
 					seconds={settings.heads_timer}
-					step={300}
+					step={API_LIMITS.heads_timer.step}
 				/>
 			</SettingRow>
 
+			<!--
+				GET_SETTINGS отдаёт hearts_timer в секундах, а SET принимает
+				минуты. Каноническое значение OpenConnect — секунды, шаг 60 с
+				гарантирует, что в SET уйдут целые минуты.
+			-->
 			<SettingRow label="Таймер фиксации температуры отбора тела" field="hearts_timer">
-				<EditNumbersModal
+				<EditTimeModal
 					disabled={readOnly}
-					formatValue={formatRuNumber}
-					onSave={(newValues) => {
-						onSave('hearts_timer', newValues[0].value);
-					}}
-					values={[
-						{
-							name: 'Таймер фиксации температуры отбора тела',
-							value: settings.hearts_timer,
-							unit: 'сек',
-							min: 0,
-							max: 30
-						}
-					]}
+					max={API_LIMITS.hearts_timer.max}
+					onSave={(v) => onSave('hearts_timer', v)}
+					seconds={settings.hearts_timer}
+					step={API_LIMITS.hearts_timer.step}
 				/>
 			</SettingRow>
 		</div>
@@ -329,8 +335,10 @@
 							name: 'Давление в кубе',
 							value: settings.tank_mmhg,
 							unit: 'мм рт. ст.',
-							min: 0,
-							max: 50
+							step: API_LIMITS.tank_mmhg.step,
+							min: API_LIMITS.tank_mmhg.min,
+							max: API_LIMITS.tank_mmhg.max,
+							integer: true
 						}
 					]}
 				/>
@@ -361,9 +369,9 @@
 								name: 'Температура ТД2 завершения отбора хвостов',
 								value: settings.tails_temp ?? 0,
 								unit: '°C',
-								min: 0,
-								max: 110.0,
-								step: 0.1
+								min: API_LIMITS.tails_temp.min,
+								max: API_LIMITS.tails_temp.max,
+								step: API_LIMITS.tails_temp.step
 							}
 						]}
 						formatValue={formatRuNumber}
@@ -382,9 +390,9 @@
 							name: 'Температура ТД2 (куба) завершения отбора тела',
 							value: settings.hearts_finish_temp,
 							unit: '°C',
-							min: 0,
-							max: 110.0,
-							step: 0.1
+							min: API_LIMITS.hearts_finish_temp.min,
+							max: API_LIMITS.hearts_finish_temp.max,
+							step: API_LIMITS.hearts_finish_temp.step
 						}
 					]}
 					formatValue={formatRuNumber}
@@ -459,9 +467,9 @@
 								// поэтому показываем эффективное значение, а не «0».
 								value: formulaStartTempForMode(settings.formula, settings.formula_start_temp),
 								unit: '°C',
-								min: 84.0,
-								max: 100.0,
-								step: 0.1
+								min: API_LIMITS.formula_start_temp.min,
+								max: API_LIMITS.formula_start_temp.max,
+								step: API_LIMITS.formula_start_temp.step
 							}
 						]}
 					/>
@@ -502,10 +510,12 @@
 						values={[
 							{
 								name: 'Время сброса.',
-								value: settings.release_timer,
+								value: Math.max(0, settings.release_timer),
 								unit: 'сек',
-								min: 0,
-								max: 1200
+								step: API_LIMITS.release_timer.step,
+								min: API_LIMITS.release_timer.min,
+								max: API_LIMITS.release_timer.max,
+								integer: true
 							}
 						]}
 					/>
@@ -524,12 +534,16 @@
 						onSave={(newValues) => {
 							onSave('release_speed', newValues[0].value);
 						}}
+						validate={(values) => releaseOpeningWithinLimits(values[0].value, settings.heads[1])}
+						validationMessage="Значение должно быть меньше периода этапа отбора голов ({settings.heads[1]} с)"
 						values={[
 							{
-								name: 'Скорость сброса (время открытого клапана). Значение должно быть меньше периода этапа отбора голов.',
-								value: settings.release_speed,
+								name: 'Скорость сброса (время открытого клапана)',
+								value: Math.max(0, settings.release_speed),
 								unit: 'сек',
-								step: 0.1
+								step: API_LIMITS.release_speed.step,
+								min: API_LIMITS.release_speed.min,
+								max: API_LIMITS.release_speed.max
 							}
 						]}
 					/>
@@ -548,14 +562,16 @@
 						onSave={(newValues) => {
 							onSave('heads_final', newValues[0].value);
 						}}
+						validate={(values) => releaseOpeningWithinLimits(values[0].value, settings.heads[1])}
+						validationMessage="Значение должно быть меньше периода этапа отбора голов ({settings.heads[1]} с)"
 						values={[
 							{
 								name: 'Скорость отбора к окончанию голов',
-								value: settings.heads_final,
+								value: Math.max(0, settings.heads_final),
 								unit: 'сек',
-								min: 0,
-								max: 99.9,
-								step: 0.1
+								min: API_LIMITS.heads_final.min,
+								max: API_LIMITS.heads_final.max,
+								step: API_LIMITS.heads_final.step
 							}
 						]}
 					/>

@@ -12,6 +12,7 @@ import {
 	filterPayloadByFirmwareMode,
 	lateHeadsStageAvailable,
 	normalizeFirmwareMode,
+	releaseFieldsAvailable,
 	tailsStageAvailable
 } from '$lib/utils/firmwareMode';
 import { createMockSsvcSettings } from '../../lib/createMockSsvcSettings';
@@ -45,6 +46,19 @@ describe('firmwareMode: этапы по ветке прошивки', () => {
 	it('пустое поле этап не включает', () => {
 		const settings = createMockSsvcSettings({ tails: undefined as never });
 		expect(tailsStageAvailable(settings, 'tails')).toBe(false);
+	});
+
+	it('release-поля есть только на ветке 2.3.*', () => {
+		expect(releaseFieldsAvailable('late_heads')).toBe(true);
+		expect(releaseFieldsAvailable('late_heads', false)).toBe(true);
+		expect(releaseFieldsAvailable('tails')).toBe(false);
+		expect(releaseFieldsAvailable('tails', true)).toBe(false);
+	});
+
+	it('ветка неизвестна — release-поля по флагу openConnect', () => {
+		expect(releaseFieldsAvailable(undefined, true)).toBe(true);
+		expect(releaseFieldsAvailable(undefined, undefined)).toBe(true);
+		expect(releaseFieldsAvailable(undefined, false)).toBe(false);
 	});
 });
 

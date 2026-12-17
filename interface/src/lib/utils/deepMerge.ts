@@ -1,4 +1,4 @@
-import type { OpenConnectRelayRules, Profile } from '$lib/types/ssvc';
+import type { OpenConnectRelayRuleRow, OpenConnectRelayRules, Profile } from '$lib/types/ssvc';
 import { createDefaultProfile } from '$lib/actions/DistillationCycleModel';
 import { sanitizeIncomingProfileData } from './profileSanitize';
 
@@ -41,7 +41,9 @@ export function normalizeProfile(savedData: Partial<Profile>): Profile {
 		hearts: mergeWithDefaults(incoming.hearts, base.hearts),
 		tails: mergeWithDefaults(incoming.tails, base.tails),
 
-		ssvcSettings: mergeWithDefaults(incoming.ssvcSettings, base.ssvcSettings),
+		ssvcSettings: normalizeSsvcSettingsForProfile(
+			mergeWithDefaults(incoming.ssvcSettings, base.ssvcSettings)
+		),
 
 		openConnectRelayRules: normalizeRelayRules(
 			incoming.openConnectRelayRules,
@@ -75,10 +77,48 @@ function normalizeRelayRules(
 	incoming: Partial<OpenConnectRelayRules> | undefined,
 	base: OpenConnectRelayRules
 ): OpenConnectRelayRules {
+	const rules = Array.isArray(incoming?.rules) ? incoming.rules : base.rules ?? [];
 	return {
 		schemaVersion: incoming?.schemaVersion ?? base.schemaVersion ?? 1,
-		rules: Array.isArray(incoming?.rules) ? incoming.rules : base.rules ?? []
+		rules: rules.map(migrateRelayRule)
 	};
+}
+
+/**
+ * Миграция старых правил реле:
+ * - `tank_mmhg` стал целым 0…50 (было float): целое `floatEquals` → `intEquals`;
+ * - `hearts_timer` теперь секунды: старые минуты 1…30 → секунды (*60).
+ */
+function migrateRelayRule(rule: OpenConnectRelayRuleRow): OpenConnectRelayRuleRow {
+	if (rule.condition?.type !== 'ssvc_setting') return rule;
+	const cond = { ...rule.condition };
+	if (cond.key === 'tank_mmhg' && cond.floatEquals !== undefined) {
+		if (Number.isInteger(cond.floatEquals)) {
+			cond.intEquals = cond.floatEquals;
+			delete cond.floatEquals;
+		}
+	}
+	if (cond.key === 'hearts_timer' && cond.intEquals !== undefined && cond.intEquals > 0 && cond.intEquals <= 30) {
+		cond.intEquals = cond.intEquals * 60;
+	}
+	return { ...rule, condition: cond };
+}
+
+/**
+ * Миграция старых профилей: `hearts_timer` раньше хранился в минутах (0…30),
+ * теперь в секундах (0…1800, шаг 60). Значения 1…30 трактуем как минуты.
+ */
+function normalizeSsvcSettingsForProfile(settings: any): any {
+	if (!settings || typeof settings !== 'object') return settings;
+	const out = { ...settings };
+	if (
+		typeof out.hearts_timer === 'number' &&
+		out.hearts_timer > 0 &&
+		out.hearts_timer <= 30
+	) {
+		out.hearts_timer *= 60;
+	}
+	return out;
 }
 
 function mergeWithDefaults(data: any, defaults: any) {
