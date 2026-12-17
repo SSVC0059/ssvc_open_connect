@@ -3781,7 +3781,7 @@
 <p>Хранят опции Open Connect, не относящиеся к профилю ректификации. Сейчас там
 одно поле — режим «Только чтение».</p>
 <p><strong>Эндпоинты:</strong> <code>GET /rest/oc/general-settings</code>, <code>PUT /rest/oc/general-settings</code></p>
-<p><strong>Аутентификация:</strong> требуется вход (<code>IS_AUTHENTICATED</code>).</p>
+<p><strong>Аутентификация:</strong> чтение — требуется вход (<code>IS_AUTHENTICATED</code>), запись — только администратор (<code>IS_ADMIN</code>).</p>
 <h3 id="_3">Пример запроса</h3>
 <div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-X<span class="w"> </span>GET<span class="w"> </span>http://DEVICE_IP/rest/oc/general-settings<span class="w">      </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer YOUR_AUTH_TOKEN"</span>
 
@@ -3815,6 +3815,9 @@ curl<span class="w"> </span>-X<span class="w"> </span>PUT<span class="w"> </span
 <li><strong><code>200 OK</code></strong>: текущие общие настройки (после <code>PUT</code> — уже сохранённые).</li>
 <li><strong><code>400 Bad Request</code></strong>: тело не JSON-объект или <code>readOnly</code> не boolean.</li>
 <li><strong><code>401 Unauthorized</code></strong>: ошибка аутентификации.</li>
+<li><strong><code>403 Forbidden</code></strong>: запись доступна только администратору (<code>IS_ADMIN</code>).</li>
+<li><strong><code>500 Internal Server Error</code></strong>: не удалось записать <code>/config/oc_general.json</code>
+    (<code>error: "persist_failed"</code>); значение в памяти откатывается к прежнему.</li>
 </ul>
 <hr>
 <h2 id="ssvc-bmp581">Калибровка барометра SSVC по BMP581</h2>
