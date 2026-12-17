@@ -2925,7 +2925,7 @@
   <a href="#_4" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Полный отчёт
+        Единый файл диагностики (отчёт и лог)
       
     </span>
   </a>
@@ -2934,6 +2934,17 @@
       
         <li class="md-nav__item">
   <a href="#_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Полный отчёт
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_6" class="md-nav__link">
     <span class="md-ellipsis">
       
         Ошибки
@@ -3340,7 +3351,7 @@
   <a href="#_4" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Полный отчёт
+        Единый файл диагностики (отчёт и лог)
       
     </span>
   </a>
@@ -3349,6 +3360,17 @@
       
         <li class="md-nav__item">
   <a href="#_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Полный отчёт
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_6" class="md-nav__link">
     <span class="md-ellipsis">
       
         Ошибки
@@ -3482,7 +3504,23 @@ VERBOSE отфильтровываются.</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">"cleared"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">}</span>
 </code></pre></div>
 <hr>
-<h2 id="_4">Полный отчёт</h2>
+<h2 id="_4">Единый файл диагностики (отчёт и лог)</h2>
+<p><strong>Эндпоинт:</strong> <code>GET /rest/debug/bundle</code>
+<strong>Аутентификация:</strong> администратор
+<strong>Ответ:</strong> <code>text/plain; charset=utf-8</code></p>
+<p>Содержимое файла:</p>
+<ol>
+<li>Полный JSON-отчёт (те же секции, что у <code>/rest/debug/report</code>, но без
+   дублирования <code>log.text</code>).</li>
+<li>Пустая строка и текстовый лог: заголовок <code># SSVC OpenConnect debug log</code>
+   со сводкой версии, UART и Wi-Fi, затем последние 32 КБ журнала.</li>
+</ol>
+<p>С <code>?download=1</code> отдаётся вложением <code>oc-diagnostics-*.txt</code>:</p>
+<div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-sS<span class="w"> </span>-OJ<span class="w"> </span><span class="s2">"http://DEVICE_IP/rest/debug/bundle?download=1"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">     </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer YOUR_AUTH_TOKEN"</span>
+</code></pre></div>
+<hr>
+<h2 id="_5">Полный отчёт</h2>
 <p><strong>Эндпоинт:</strong> <code>GET /rest/debug/report</code>
 <strong>Аутентификация:</strong> администратор
 <strong>Ответ:</strong> <code>application/json; charset=utf-8</code></p>
@@ -3503,7 +3541,7 @@ VERBOSE отфильтровываются.</p>
 <span class="w">     </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer YOUR_AUTH_TOKEN"</span>
 </code></pre></div>
 <hr>
-<h2 id="_5">Ошибки</h2>
+<h2 id="_6">Ошибки</h2>
 <table>
 <thead>
 <tr>
