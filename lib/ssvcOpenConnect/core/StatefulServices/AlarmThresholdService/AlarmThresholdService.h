@@ -122,7 +122,7 @@ public:
 
     const char* getProfileKey() const override { return "alarmThresholds"; }
     void onProfileSave(JsonObject& dest) override;
-    void onProfileApply(const JsonObject& src) override;
+    bool onProfileApply(const JsonObject& src) override;
 
 private:
     HttpEndpoint<AlarmThresholdsState> _httpEndpoint;

@@ -103,7 +103,7 @@ const char* TelegramSettingsService::getProfileKey() const {
     return "telegram";
 }
 
-void TelegramSettingsService::onProfileApply(const JsonObject& profile) {
+bool TelegramSettingsService::onProfileApply(const JsonObject& profile) {
     // Токен и Chat ID — это учётные данные устройства, а не рецепт процесса.
     // Профиль может быть создан до настройки Telegram (с пустой секцией) или
     // содержать устаревший токен. Если применить его как есть, сохранённые
@@ -114,6 +114,7 @@ void TelegramSettingsService::onProfileApply(const JsonObject& profile) {
     // для резервной копии, но применять их обратно нельзя.
     (void)profile;
     ESP_LOGD("TelegramSettings", "Profile apply: Telegram credentials are kept as-is");
+    return true;
 }
 
 void TelegramSettingsService::onProfileSave(JsonObject& profile) {

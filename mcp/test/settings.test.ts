@@ -207,6 +207,35 @@ test('503 partial:true → ok:true, partial:true, hint и никакого по�
   assert.equal(settingsCalls(testCtx.calls, 'GET').length, 1, 'перечитывание ровно одно');
 });
 
+test('409 read_only с partial:true → ok:true, partial:true без повтора PUT', async (t) => {
+  const testCtx = await makeTestContext([
+    signInRoute(),
+    getRoute(() => ({ ...SETTINGS, hyst: 0.6 })),
+    putRoute(() => ({
+      status: 409,
+      body: {
+        success: false,
+        error: 'read_only',
+        partial: true,
+        accepted: 1,
+        failed: ['decrement=2'],
+        message: 'Включён режим только чтения: часть настроек уже отправлена',
+      },
+    })),
+  ]);
+  t.after(() => testCtx.cleanup());
+
+  const result = await runTool(tool('oc_update_settings'), testCtx.ctx, {
+    settings: { hyst: 0.6, decrement: 2 },
+  });
+  assert.equal(result.isError, undefined, '409 partial — не ошибка инструмента');
+  const payload = payloadOf(result);
+  assert.equal(payload.ok, true);
+  assert.equal(payload.partial, true);
+  assert.equal(payload.accepted, 1);
+  assert.equal(settingsCalls(testCtx.calls, 'PUT').length, 1, 'PUT не повторяется при partial');
+});
+
 test('strict:true при ignored/skipped → validation_failed с перечнем', async (t) => {
   const testCtx = await makeTestContext([
     signInRoute(),

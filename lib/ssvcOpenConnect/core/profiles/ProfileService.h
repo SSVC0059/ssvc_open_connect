@@ -3,6 +3,7 @@
 
 #include "IProfileObserver.h"
 #include <vector>
+#include <mutex>
 #include <FS.h>
 #include <ArduinoJson.h>
 #include <set>
@@ -34,8 +35,17 @@ public:
     bool saveCurrentSettingsToProfile(const String& profileId) const;
     bool updateProfileContent(const String& profileId, const JsonObject& content) const;
 
-    /** Re-read active profile file and invoke all IProfileObserver::onProfileApply (e.g. after registering observers at boot). */
-    bool applyActiveProfileObservers() const;
+    /**
+     * Re-read active profile file and invoke IProfileObserver::onProfileApply.
+     *
+     * @param skipKey observer key to skip (nullptr — apply to all). Boot passes
+     *        "ssvcSettings" so the controller profile is applied only after
+     *        VERSION and GET_SETTINGS have completed.
+     */
+    bool applyActiveProfileObservers(const char* skipKey = nullptr) const;
+
+    /** Apply the active profile only to one observer key ("ssvcSettings", ...). */
+    bool applyActiveProfileObserver(const char* onlyKey) const;
 
 private:
     ProfileService();
@@ -49,6 +59,12 @@ private:
     const char* _profilesDir = "/profiles";
     const char* _metadataFilePath = "/profiles/profiles_metadata.json";
     std::vector<IProfileObserver*> _observers;
+    /**
+     * Операции профилей читают/пишут общие файлы и рассылают наблюдателям.
+     * Вызываются из HTTP-задач, задачи загрузки и фоновых задач — без
+     * сериализации они одновременно работают с одними и теми же документами.
+     */
+    mutable std::recursive_mutex _mutex;
 
     static String getCurrentTimestamp();
 
@@ -61,8 +77,10 @@ private:
     bool _writeProfileDocument(const String& profileId, const JsonDocument& doc) const; // Добавлено
 
     // Private helper methods for applying and setting active
-    bool _applyProfileInternal(const String& profileId) const;
+    bool _applyProfileInternal(const String& profileId, const char* skipKey = nullptr,
+                               const char* onlyKey = nullptr) const;
     bool _setActiveProfileInternal(const String& profileId) const;
+    bool _clearActiveProfileInternal() const;
 };
 
 #endif // ProfileService_h

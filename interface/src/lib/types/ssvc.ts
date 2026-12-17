@@ -47,6 +47,8 @@ export type OcApiFeature = {
 export type os_info = {
 	version: string;
 	is_support_api: boolean;
+	/** Текущий режим «Только чтение» (`/rest/oc/info` и `GET /rest/oc/general-settings`). */
+	read_only?: boolean;
 	/**
 	 * Признак ветки прошивки SSVC: «Сброс и снижение» (release_timer,
 	 * release_speed, heads_final) есть только у прошивки с подголовниками
@@ -251,6 +253,12 @@ export type SubsystemsState = {
 	i2c_bus: boolean;
 	atm_sensor: boolean;
 	settings: boolean;
+};
+
+/** Общие настройки Open Connect (`GET/PUT /rest/oc/general-settings`). */
+export type OcGeneralSettings = {
+	/** Запрещает отправку SET в SSVC из любого канала (UI, профили, MQTT, боты, ректификация). */
+	readOnly: boolean;
 };
 
 /** Ответ GET/PUT /rest/oc/hardware-config */

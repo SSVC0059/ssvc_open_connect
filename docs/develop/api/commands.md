@@ -54,8 +54,8 @@ JSON-объект. Имя команды — в поле **`commands`** (име�
 | `get_log` | получить журнал (`parameters` — номер процесса или пусто) | нет (сессия журнала) |
 | `emergency_stop` | `STOP` вне общего FIFO, с новым поколением safety | не всегда |
 
-Имена, параметры и allowlist — прежние; поведение кодов `400/409/501/503` не
-менялось.
+Имена, параметры и allowlist — прежние; коды `400/501/503` не менялись, а у
+`set` появился отказ `409` в режиме «Только чтение» (см. таблицу ниже).
 
 ### Пример запроса (curl)
 
@@ -114,6 +114,7 @@ UART-команды нет). `GET /rest/commands/0` вернёт `404`.
 | `400` | text/plain | `Invalid JSON format` | тело не JSON-объект |
 | `400` | text/plain | `Missing or invalid 'commands' field` | нет строкового `commands` |
 | `401` | — | пусто | нет токена/не тот пользователь |
+| `409` | application/json | `{"success":false,"error":"read_only","message":"Read-only mode is enabled"}` | режим «Только чтение»: команда `set` запрещена |
 | `409` | application/json | `{"status":"rejected","command":"start","blockReasons":[…]}` | предохранитель XKC-25 в режиме block |
 | `409` | text/plain | `Command unsupported by device API` | возможности нет на этой версии API |
 | `501` | text/plain | `Command not implemented` | имени нет в `COMMAND_MAP` |
@@ -122,8 +123,8 @@ UART-команды нет). `GET /rest/commands/0` вернёт `404`.
 | `503` | text/plain | `Command not accepted` | прочие отказы постановки |
 | `500` | text/plain | `Command execution failed` | исключение |
 
-При отказе `commandId` не выдаётся (тела ошибок не менялись), но запись с
-состоянием `rejected` и причиной остаётся в журнале для диагностики.
+При отказе `commandId` не выдаётся, но запись с состоянием `rejected` и
+причиной остаётся в журнале для диагностики.
 
 ---
 

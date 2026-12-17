@@ -7,6 +7,7 @@
 	import { batteryHistory } from '$lib/stores/battery';
 	import { socket } from '$lib/stores/socket';
 	import { resetInfoCache } from '$lib/api/ssvcApi';
+	import { refreshReadOnlyState } from '$lib/stores/readOnly';
 	import type { userProfile } from '$lib/stores/user';
 	import { page } from '$app/state';
 	import { Modals } from 'svelte-modals';
@@ -32,13 +33,48 @@
 
 	let { data, children }: Props = $props();
 
-	onMount(async () => {
+	/**
+	 * Режим «Только чтение» могли переключить в другой вкладке или через API:
+	 * опрашиваем его периодически и при возврате фокуса, чтобы телеметрия и
+	 * настройки SSVC не оставались в устаревшем состоянии.
+	 */
+	let readOnlyPoll: ReturnType<typeof setInterval> | null = null;
+	let destroyed = false;
+
+	/** Опрос режима имеет смысл только после входа: на экране логина токена нет. */
+	function canRefreshReadOnly(): boolean {
+		return !destroyed && !(page.data.features.security && $user.bearer_token === '');
+	}
+
+	function handleReadOnlyFocus() {
+		if (document.visibilityState === 'hidden' || !canRefreshReadOnly()) return;
+		void refreshReadOnlyState();
+	}
+
+	async function initLayout() {
 		if ($user.bearer_token !== '') {
 			await validateUser($user);
 		}
+		if (destroyed) return;
 		if (!(page.data.features.security && $user.bearer_token === '')) {
 			initSocket();
 		}
+		if (canRefreshReadOnly()) {
+			void refreshReadOnlyState();
+		}
+	}
+
+	onMount(() => {
+		// Таймер и слушатели вешаем синхронно: после await validateUser
+		// размонтированный layout мог уже выполнить onDestroy, и очистка
+		// проходила бы с пустыми ссылками.
+		readOnlyPoll = setInterval(() => {
+			if (document.visibilityState !== 'visible' || !canRefreshReadOnly()) return;
+			void refreshReadOnlyState();
+		}, 4000);
+		window.addEventListener('focus', handleReadOnlyFocus);
+		document.addEventListener('visibilitychange', handleReadOnlyFocus);
+		void initLayout();
 	});
 
 	const initSocket = () => {
@@ -52,7 +88,14 @@
 	};
 
 	onDestroy(() => {
+		destroyed = true;
 		removeEventListeners();
+		if (readOnlyPoll !== null) {
+			clearInterval(readOnlyPoll);
+			readOnlyPoll = null;
+		}
+		window.removeEventListener('focus', handleReadOnlyFocus);
+		document.removeEventListener('visibilitychange', handleReadOnlyFocus);
 	});
 
 	const addEventListeners = () => {
@@ -99,6 +142,7 @@
 		// сбрасываем кеш /rest/oc/info, чтобы индикатор версии API и гейты
 		// полей настроек перечитали актуальные данные.
 		resetInfoCache();
+		void refreshReadOnlyState();
 	};
 
 	const handleClose = () => {
@@ -312,6 +356,10 @@
 	:global(.edit-button:hover) {
 		color: var(--color-base-content);
 		background-color: color-mix(in oklab, var(--color-base-content) 8%, transparent);
+	}
+	:global(.edit-button:disabled) {
+		opacity: 0.35;
+		cursor: not-allowed;
 	}
 	:global(.edit-button:focus-visible) {
 		color: var(--color-base-content);

@@ -34,6 +34,9 @@ class OpenConnectHandler
         static void postRelayOverride(AsyncWebServerRequest* request, JsonVariant& json);
         static void getHardwareConfig(AsyncWebServerRequest* request);
         static void putHardwareConfig(AsyncWebServerRequest* request, JsonVariant& json);
+        /** Общие настройки Open Connect (режим «Только чтение»). */
+        static void getGeneralSettings(AsyncWebServerRequest* request);
+        static void putGeneralSettings(AsyncWebServerRequest* request, JsonVariant& json);
         /** Активные аппаратные сбои (I²C, отсутствующее устройство) — для интерфейса. */
         static void getHardwareFaults(AsyncWebServerRequest* request);
         /**

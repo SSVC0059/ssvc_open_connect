@@ -169,6 +169,8 @@ private:
    */
   float _lastSentTankMmhgAct = 0.0f;
   bool _lastSentTankMmhgActSet = false;
+  /** id последней команды `tank_mmhg_act` в журнале очереди (0 — не отслеживаем). */
+  uint32_t _lastTankMmhgActCommandId = 0;
 
   /** Снимок состояния давления: см. PressureState о том, почему не в `metric`. */
   PressureState _pressure;
@@ -180,6 +182,9 @@ private:
 
   /** Сбрасывает состояние давления при старте нового процесса. */
   void resetPressureState();
+
+  /** Снимает признак «отправлено» в телеметрии (команда не дошла до SSVC). */
+  void clearPressureSent();
 
   static void update(void* pvParameters);
   [[noreturn]] static void pressureSenderTask(void* pvParameters);

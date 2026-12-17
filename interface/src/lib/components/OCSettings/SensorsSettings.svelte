@@ -12,8 +12,9 @@
 		SensorDetails,
 		TemperatureResponse
 	} from '$lib/types/Sensors';
-	import { getZoneDescription } from '$lib/components/OCSettings/OSSettingsHelper';
 	import SensorCard from '$lib/components/OCSettings/SensorCard.svelte';
+	import SectionHeading from '$lib/components/ui/SectionHeading.svelte';
+	import SettingRow from '$lib/components/SsvcSettings/SettingRow.svelte';
 
 	const { sensorType = 'temperature' } = $props<{ sensorType: 'temperature' | 'pressure' }>();
 
@@ -92,48 +93,77 @@
 		reloadPressureOffset();
 	});
 
-	const zoneEntries = $derived(
-		temperatureResponse
-			? Object.entries(temperatureResponse).map(([zone, sensors]) => {
-					const expectedType = sensorType === 'temperature' ? 'thermal' : sensorType;
-					const filteredSensors = Object.entries(sensors).filter(
-						([, sensorData]) => sensorData.type === expectedType
-					);
-					return [zone, Object.fromEntries(filteredSensors)] as [
-						string,
-						Record<string, SensorDetails>
-					];
-				})
-			: ([] as [string, Record<string, SensorDetails>][])
-	);
-	const hasSensors = $derived(zoneEntries.some(([, sensors]) => Object.keys(sensors).length > 0));
-	const description =
-		sensorType === 'pressure' ? 'Настройки порогов и зон для датчиков давления.' : '';
+	/** Все датчики одного типа одним списком: зона показывается в самой карточке. */
+	const items = $derived.by(() => {
+		if (!temperatureResponse) return [];
+		const expectedType = sensorType === 'temperature' ? 'thermal' : sensorType;
+		const result: Array<{ zone: string; address: string; data: SensorDetails }> = [];
+		for (const [zone, sensors] of Object.entries(temperatureResponse)) {
+			for (const [address, data] of Object.entries(sensors)) {
+				if (data.type === expectedType) {
+					result.push({ zone, address, data });
+				}
+			}
+		}
+		return result;
+	});
 </script>
 
-<div class="flex min-w-0 flex-col gap-4">
-	{#if description}
-		<p class="text-base-content/60 text-sm">
-			{description}
-		</p>
+{#snippet sensorsBody()}
+	{#if isLoading}
+		<div class="flex items-center gap-2 py-3">
+			<span class="loading loading-spinner loading-sm text-primary" aria-hidden="true"></span>
+			<p class="text-base-content/60 text-sm">Загрузка датчиков…</p>
+		</div>
+	{:else if error}
+		<p class="text-error text-sm">Ошибка: {error}</p>
+	{:else if items.length > 0}
+		<!--
+			Одна сетка на все датчики: `auto-fit` схлопывает пустые колонки,
+			поэтому при одном-двух датчиках справа не остаётся пустого места,
+			а при большем количестве карточки заполняют ширину несколькими
+			колонками вместо вертикальной ленты с прокруткой.
+		-->
+		<div
+			class="grid items-start gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr))]"
+		>
+			{#each items as item (item.address)}
+				<SensorCard
+					sensor={{ address: item.address, data: item.data, zone: item.zone }}
+					{alarmThresholdsState}
+					onUpdate={reloadSensors}
+					sensorsType={sensorType}
+				/>
+			{/each}
+		</div>
+	{:else}
+		<p class="text-base-content/60 text-sm">Нет данных о датчиках.</p>
 	{/if}
+{/snippet}
 
-	<!--
-		Калибровка барометра SSVC по BMP581. Имеет смысл только для давления и
-		только когда оба прибора стоят в одной среде: тогда разница между ними —
-		это смещение самого барометра SSVC, а не разные условия.
-	-->
+<!--
+	Порядок подразделов один для всех устройств: сначала параметры и список
+	датчиков, затем сервисные действия (калибровка). Заголовок самого раздела
+	выводит `HardwareConfigTab`, поэтому здесь только подзаголовки.
+-->
+<div class="flex min-w-0 flex-col gap-5">
 	{#if sensorType === 'pressure'}
-		<section class="border-base-content/10 flex flex-col gap-2 rounded-xl border p-3">
-			<h3 class="text-sm font-semibold">Калибровка по BMP581</h3>
-			<p class="text-base-content/60 text-sm">
-				Поставьте BMP581 и контроллер SSVC в одну среду (воздух) и нажмите кнопку:
-				поправка считается как «BMP581 − SSVC» и применяется к давлению SSVC.
-			</p>
-			<p class="text-sm">
-				Текущая поправка: <span class="font-semibold tabular-nums">{formatOffset(pressureOffsetMmhg)}</span>
-			</p>
-			<div class="flex flex-wrap items-center gap-2">
+		<section class="border-base-content/10 flex min-w-0 flex-col gap-3 border-t pt-4">
+			<SectionHeading level={3}>Датчики давления</SectionHeading>
+			{@render sensorsBody()}
+		</section>
+
+		<section class="border-base-content/10 flex min-w-0 flex-col gap-3 border-t pt-4">
+			<SectionHeading
+				level={3}
+				hint="Поставьте BMP581 и контроллер SSVC в одну среду (воздух) и нажмите кнопку: поправка считается как «BMP581 − SSVC» и применяется к давлению SSVC."
+			>
+				Калибровка по BMP581
+			</SectionHeading>
+			<SettingRow label="Текущая поправка">
+				<span class="text-sm font-semibold tabular-nums">{formatOffset(pressureOffsetMmhg)}</span>
+			</SettingRow>
+			<div class="mt-3 flex flex-wrap items-center gap-2">
 				<button
 					type="button"
 					class="btn btn-sm btn-primary"
@@ -149,43 +179,15 @@
 				</button>
 			</div>
 			{#if calibrateMessage}
-				<p class="text-success text-sm" role="status">{calibrateMessage}</p>
+				<p class="text-success mt-2 text-sm" role="status">{calibrateMessage}</p>
 			{/if}
 			{#if calibrateError}
-				<p class="text-error text-sm" role="alert">{calibrateError}</p>
+				<p class="text-error mt-2 text-sm" role="alert">{calibrateError}</p>
 			{/if}
 		</section>
-	{/if}
-
-	{#if isLoading}
-		<div class="flex items-center gap-2 py-3">
-			<span class="loading loading-spinner loading-sm text-primary" aria-hidden="true"></span>
-			<p class="text-base-content/60 text-sm">Загрузка датчиков…</p>
-		</div>
-	{:else if error}
-		<p class="text-error text-sm">Ошибка: {error}</p>
-	{:else if hasSensors}
-		<div class="grid items-start gap-5 [grid-template-columns:repeat(auto-fit,minmax(17rem,1fr))]">
-			{#each zoneEntries as [zone, sensors]}
-				{#if Object.keys(sensors).length > 0}
-					{@const zoneLabel = zone === 'unknown' ? 'Неизвестная зона' : getZoneDescription(zone)}
-					<section class="min-w-0 space-y-2">
-						<h3 class="text-sm font-semibold">{zoneLabel}</h3>
-						<div class="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(17rem,1fr))]">
-							{#each Object.entries(sensors) as [address, temp] (address)}
-								<SensorCard
-									sensor={{ address, data: temp, zone }}
-									{alarmThresholdsState}
-									onUpdate={reloadSensors}
-									sensorsType={sensorType}
-								/>
-							{/each}
-						</div>
-					</section>
-				{/if}
-			{/each}
-		</div>
 	{:else}
-		<p class="text-base-content/60 text-sm">Нет данных о датчиках.</p>
+		<section class="flex min-w-0 flex-col gap-3">
+			{@render sensorsBody()}
+		</section>
 	{/if}
 </div>

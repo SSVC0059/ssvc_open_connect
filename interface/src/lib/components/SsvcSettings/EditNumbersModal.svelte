@@ -11,6 +11,7 @@
 		values: initialValues,
 		onSave,
 		showValue = true,
+		disabled = false,
 		formatValue = (value: number) => String(value),
 		children
 	} = $props<{
@@ -35,6 +36,8 @@
 			}>
 		) => void;
 		showValue?: boolean;
+		/** Режим только чтения: кнопка правки недоступна, окно не открывается. */
+		disabled?: boolean;
 		/**
 		 * Как показать значение в строке настройки. По умолчанию — как есть;
 		 * новые экраны передают русскую запись (`0,12` вместо `0.12`).
@@ -50,6 +53,14 @@
 		belowMin: boolean;
 		aboveMax: boolean;
 	};
+
+	// Режим «Только чтение» могли включить при открытом окне: закрываем его,
+	// чтобы «Сохранить» не отправило заведомо отклоняемую правку.
+	$effect(() => {
+		if (disabled) {
+			isEditing = false;
+		}
+	});
 
 	$effect(() => {
 		if (!isEditing) return;
@@ -77,6 +88,7 @@
 	}
 
 	function openModal() {
+		if (disabled) return;
 		isEditing = true;
 		draftValues = [...initialValues]; // Сбрасываем значения при открытии
 	}
@@ -199,11 +211,23 @@
 	{/if}
 
 	{#if children}
-		<button class="edit-button" onclick={openModal} aria-label="Изменить значение">
+		<button
+			class="edit-button"
+			onclick={openModal}
+			disabled={disabled}
+			title={disabled ? 'Режим только чтения' : undefined}
+			aria-label="Изменить значение"
+		>
 			{@render children()}
 		</button>
 	{:else}
-		<button class="edit-button" onclick={openModal} aria-label="Изменить значение">
+		<button
+			class="edit-button"
+			onclick={openModal}
+			disabled={disabled}
+			title={disabled ? 'Режим только чтения' : undefined}
+			aria-label="Изменить значение"
+		>
 			<Pencil class="size-4" />
 		</button>
 	{/if}

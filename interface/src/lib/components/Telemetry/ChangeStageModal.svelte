@@ -5,6 +5,8 @@
 	import type { SsvcOpenConnectMessage } from '$lib/types/ssvc';
 	import NumberInput from '$lib/components/NumberInput.svelte';
 	import TimeInput from '$lib/components/TimeInput.svelte';
+	import { readOnly } from '$lib/stores/readOnly';
+	import { notifications } from '$lib/components/toasts/notifications';
 
 	interface Props {
 		isOpen: boolean;
@@ -72,6 +74,11 @@
 
 	async function save() {
 		if (!telemetry) return;
+		if ($readOnly) {
+			notifications.warning('Режим «Только чтение»: оперативные настройки запрещены', 5000);
+			close();
+			return;
+		}
 
 		const tasks = [];
 
@@ -105,7 +112,11 @@
 		}
 
 		if (tasks.length > 0) {
-			await Promise.all(tasks);
+			const results = await Promise.all(tasks);
+			if (results.some((ok) => !ok)) {
+				notifications.error('Не удалось сохранить оперативные параметры', 5000);
+				return;
+			}
 		}
 		close();
 	}
@@ -169,7 +180,7 @@
 					{#if telemetry.decrement !== undefined}
 						<label class="flex items-center justify-between gap-3 py-1">
 							<span class="text-sm">Декремент</span>
-							<NumberInput bind:value={decrement} min={1} max={100} step={0.1} unit="°С" />
+							<NumberInput bind:value={decrement} min={1} max={100} step={0.1} unit="%" />
 						</label>
 					{/if}
 

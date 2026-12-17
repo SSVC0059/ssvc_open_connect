@@ -12,15 +12,25 @@
 	let {
 		points: initialPoints,
 		onSave,
+		disabled = false,
 		children
 	} = $props<{
 		points: Array<[number, number, number]>; // [temperature, valveTime, periodicity]
 		onSave: (points: ParallelPoint[]) => void;
+		/** Режим только чтения: кнопка правки недоступна, окно не открывается. */
+		disabled?: boolean;
 		children?: any;
 	}>();
 
 	let isEditing = $state(false);
 	let draftPoints = $state<Array<[number, number, number]>>([]);
+
+	// Режим «Только чтение» могли включить при открытом окне: закрываем его.
+	$effect(() => {
+		if (disabled) {
+			isEditing = false;
+		}
+	});
 
 	$effect(() => {
 		if (!isEditing) return;
@@ -34,6 +44,7 @@
 	});
 
 	function openModal() {
+		if (disabled) return;
 		isEditing = true;
 		// Сортируем точки по температуре при открытии
 		draftPoints = [...initialPoints].sort((a, b) => a[0] - b[0]);
@@ -151,6 +162,8 @@
 		<button
 			class="edit-button"
 			onclick={openModal}
+			disabled={disabled}
+			title={disabled ? 'Режим только чтения' : undefined}
 			aria-label="Изменить точки параллельного отбора"
 		>
 			{@render children()}
@@ -159,6 +172,8 @@
 		<button
 			class="edit-button"
 			onclick={openModal}
+			disabled={disabled}
+			title={disabled ? 'Режим только чтения' : undefined}
 			aria-label="Изменить точки параллельного отбора"
 		>
 			<Pencil class="size-4" />

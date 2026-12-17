@@ -184,12 +184,15 @@ export function httpError({ status, body, method, path }: HttpErrorInput): OcErr
   // Отказ очереди команд — отдельный код: он ретраится, но с задержкой.
   if (status === 503 && /queue/i.test(body)) code = 'queue_full';
   if (status === 409 && /blockReasons/i.test(body)) code = 'guard_blocked';
+  const readOnly = status === 409 && /read_only/.test(body);
+  if (readOnly) code = 'disabled_by_policy';
 
-  const hint =
-    HTTP_STATUS_HINTS[status] ??
-    (status >= 500
-      ? 'Контроллер вернул ошибку. Повторите запрос; если повторяется — проверьте журнал устройства.'
-      : 'Контроллер отклонил запрос. Проверьте параметры и состояние устройства.');
+  const hint = readOnly
+    ? 'Включён режим «Только чтение»: запись в SSVC запрещена. Отключите режим в Open Connect → Общие, если изменение действительно нужно.'
+    : (HTTP_STATUS_HINTS[status] ??
+      (status >= 500
+        ? 'Контроллер вернул ошибку. Повторите запрос; если повторяется — проверьте журнал устройства.'
+        : 'Контроллер отклонил запрос. Проверьте параметры и состояние устройства.'));
 
   return new OcError(code, `Контроллер ответил ${status} на ${method} ${path}`, {
     hint,

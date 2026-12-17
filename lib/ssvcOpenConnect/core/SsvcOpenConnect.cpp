@@ -24,6 +24,8 @@
 #include "components/subsystem/Xkc25Subsystem.h"
 #include "core/StatefulServices/OpenConnectHardwareSettingsService/OpenConnectHardwareConfig.h"
 #include "core/StatefulServices/OpenConnectHardwareSettingsService/OpenConnectHardwareSettingsService.h"
+#include "core/StatefulServices/OpenConnectGeneralSettingsService/OpenConnectGeneralSettingsService.h"
+#include "core/ReadOnlyMode/ReadOnlyMode.h"
 #include "core/RelayRuleEngine/RelayRuleEngine.h"
 #include "core/RelayPortCoordinator/RelayPortCoordinator.h"
 #include "core/UserRelayProfileBridge/UserRelayProfileBridge.h"
@@ -45,6 +47,61 @@ namespace {
 /// восстановлением UART (resetHelloSession): после перезапуска SSVC
 /// приветствие снова уместно.
 std::atomic<bool> helloSent{false};
+/// Активный профиль SSVC уже обработан в этой загрузке (применён или пропущен).
+std::atomic<bool> bootProfileHandled{false};
+/// Задача отложенного применения профиля сейчас выполняется.
+std::atomic<bool> bootProfileTaskRunning{false};
+
+void startBootProfileTask();
+
+/**
+ * Применение активного профиля SSVC после получения VERSION и первого
+ * GET_SETTINGS.
+ *
+ * Раньше профиль применялся до чтения версии API и настроек контроллера:
+ * сравнение шло с нулевым снимком, а очередь отбрасывала поля новее
+ * минимальной версии API (formula=2, predec) как «неизвестные». В результате
+ * после перезагрузки контроллер получал смесь профиля и старых значений.
+ * Теперь профиль применяет эта задача (стек 8 КБ): обработчики GET_SETTINGS
+ * и VERSION только обновляют снимок в CmdProcessor (4 КБ стека), а задача
+ * раз в 100 мс проверяет готовность данных и применяет профиль. Так разбор
+ * JSON профиля и отправка SET не выполняются на стеке CmdProcessor.
+ */
+void bootSsvcProfileApplyTask(void*) {
+    constexpr uint32_t kMaxWaitMs = 120000;
+    const uint32_t startMs = millis();
+    while (millis() - startMs < kMaxWaitMs) {
+        if (SsvcOpenConnect::maybeApplyBootSsvcProfile()) {
+            bootProfileTaskRunning.store(false);
+            vTaskDelete(nullptr);
+            return;
+        }
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+    if (!SsvcOpenConnect::maybeApplyBootSsvcProfile()) {
+        ESP_LOGW("SsvcOpenConnect",
+                 "bootProfileApply: VERSION/GET_SETTINGS не получены за %u с — профиль SSVC не применён; "
+                 "поздний ответ перезапустит применение",
+                 static_cast<unsigned>(kMaxWaitMs / 1000));
+    }
+    bootProfileTaskRunning.store(false);
+    vTaskDelete(nullptr);
+}
+
+void startBootProfileTask() {
+    if (bootProfileHandled.load()) {
+        return;
+    }
+    bool expected = false;
+    if (!bootProfileTaskRunning.compare_exchange_strong(expected, true)) {
+        return;
+    }
+    if (xTaskCreate(bootSsvcProfileApplyTask, "bootProfileApply", 8192, nullptr,
+                    tskIDLE_PRIORITY + 1, nullptr) != pdPASS) {
+        bootProfileTaskRunning.store(false);
+        ESP_LOGE("SsvcOpenConnect", "begin: не удалось создать задачу bootProfileApply");
+    }
+}
 } // namespace
 
 
@@ -89,6 +146,11 @@ void SsvcOpenConnect::begin(AsyncWebServer& server,
     _socket = socket;
     _securityManager = securityManager;
     _mqttClient = _esp32sveltekit->getMqttClient();
+
+    // Режим «Только чтение» должен быть прочитан до первого SET: очередь
+    // команд и применение активного профиля при старте проверяют этот флаг.
+    ESP_LOGD(TAG, "begin: OpenConnectGeneralSettingsService");
+    OpenConnectGeneralSettingsService::instance().begin(_esp32sveltekit->getFS());
 
     // Канал /ws/events для push-событий. Сокет уже запущен внутри
     // ESP32SvelteKit::begin() (там _socket.begin() идёт раньше сервисов),
@@ -173,7 +235,9 @@ void SsvcOpenConnect::begin(AsyncWebServer& server,
     AlarmMonitor::getInstance().initialize(_alarmThresholdService);
 
     RelayRuleEngine::getInstance().begin();
-    if (!_profileService->applyActiveProfileObservers()) {
+    // Настройки SSVC из профиля отложены до ответа VERSION/GET_SETTINGS:
+    // остальные наблюдатели (мессенджеры, пороги, реле) применяются сразу.
+    if (!_profileService->applyActiveProfileObservers("ssvcSettings")) {
         ESP_LOGW(TAG, "applyActiveProfileObservers: skipped or failed (no active profile)");
     }
 
@@ -225,6 +289,10 @@ void SsvcOpenConnect::begin(AsyncWebServer& server,
     const SsvcCommandsQueue* queue = &SsvcCommandsQueue::getQueue();
     queue->getSettings();
     queue->version();
+    // Активный профиль SSVC применяем после ответов на эти команды в
+    // отдельной задаче (8 КБ стека): обработчики BIT10/BIT11 только
+    // обновляют снимок настроек.
+    startBootProfileTask();
 
     ESP_LOGD(TAG, "begin: MqttBridge + MqttCommandHandler");
     MqttBridge::getInstance(_esp32sveltekit->getMqttSettingsService());
@@ -236,6 +304,55 @@ void SsvcOpenConnect::begin(AsyncWebServer& server,
     this->subsystemManager();
 
     ESP_LOGI(TAG, "begin: done");
+}
+
+void SsvcOpenConnect::notifySsvcDataReady() {
+    if (bootProfileHandled.load()) {
+        return;
+    }
+    SsvcSettings& settings = SsvcSettings::init();
+    if (settings.getSsvcApiVersionCode() == 0 || !settings.hasLoadedSettings()) {
+        return;
+    }
+    startBootProfileTask();
+}
+
+bool SsvcOpenConnect::maybeApplyBootSsvcProfile() {
+    SsvcSettings& settings = SsvcSettings::init();
+    if (settings.getSsvcApiVersionCode() == 0 || !settings.hasLoadedSettings()) {
+        return false;
+    }
+    if (bootProfileHandled.load()) {
+        return true;
+    }
+
+    // Режим «Только чтение» проверяем до отметки «обработано»: если профиль
+    // должен быть пропущен, это осознанное решение, повторять его не нужно.
+    if (ReadOnlyMode::isEnabled()) {
+        if (!bootProfileHandled.exchange(true)) {
+            ESP_LOGI(TAG, "bootProfileApply: режим только чтения — профиль SSVC не применён");
+        }
+        return true;
+    }
+
+    if (bootProfileHandled.exchange(true)) {
+        return true;
+    }
+
+    if (!ProfileService::getInstance()->applyActiveProfileObserver("ssvcSettings")) {
+        // Профиль не прочитан или наблюдатель отказал — снимаем отметку, чтобы
+        // фоновая задача повторила попытку до истечения окна ожидания.
+        bootProfileHandled.store(false);
+        ESP_LOGW(TAG, "bootProfileApply: не удалось применить активный профиль SSVC");
+        return false;
+    }
+
+    if (ReadOnlyMode::isEnabled()) {
+        ESP_LOGW(TAG, "bootProfileApply: режим только чтения включился во время применения — профиль SSVC не отправлен");
+    } else {
+        ESP_LOGI(TAG, "bootProfileApply: активный профиль SSVC применён после VERSION/GET_SETTINGS");
+    }
+    return true;
 }
 
 void SsvcOpenConnect::sendHello() {

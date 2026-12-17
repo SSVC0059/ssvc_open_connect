@@ -10,9 +10,7 @@
 	import WiFi from '~icons/tabler/wifi';
 	import Remote from '~icons/tabler/network';
 	import Control from '~icons/tabler/adjustments';
-	import DropletCog from '~icons/tabler/droplet-cog';
 	import DeviceTabletStar from '~icons/tabler/device-tablet-star';
-	import CapStraight from '~icons/tabler/cap-straight';
 	import Circuit from '~icons/tabler/circuit-resistor';
 	import ClockEdit from '~icons/tabler/clock-edit';
 	import Avatar from '~icons/tabler/user-circle';
@@ -27,14 +25,11 @@
 	import SsvcIcon from '~icons/mdi/snake';
 	import Esp from '~icons/mdi/car-esp';
 	import Bug from '~icons/tabler/bug';
-	import Temperature from '~icons/tabler/temperature';
 	import FileText from '~icons/tabler/file-text';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import { user } from '$lib/stores/user';
-	import { fetchSettings } from '$lib/api/ssvcApi';
-	import { hasParallelSettings } from '$lib/utils/parallelSupport';
 	import type { Component } from 'svelte';
 
 	let { closeMenu } = $props();
@@ -77,34 +72,6 @@
 
 	type MenuNode = { href?: string; submenu?: MenuNode[] };
 
-	/**
-	 * Поддержка параллельного отбора контроллером.
-	 *
-	 * `null` — ещё не знаем (настройки не прочитаны); пункт меню в это время
-	 * показывается, чтобы не мигать исчезновением на каждой загрузке. Отдельный
-	 * признак нужен потому, что вкладка «Параллельный отбор» скрыта на прошивке
-	 * без этих полей, и пункт меню вёл на несуществующий раздел.
-	 */
-	let parallelSupported = $state<boolean | null>(null);
-
-	onMount(() => {
-		let cancelled = false;
-		void (async () => {
-			try {
-				const settings = await fetchSettings();
-				if (!cancelled) {
-					parallelSupported = settings ? hasParallelSettings(settings) : false;
-				}
-			} catch {
-				// Нет связи с контроллером — не скрываем пункт по ошибке сети.
-				if (!cancelled) parallelSupported = null;
-			}
-		})();
-		return () => {
-			cancelled = true;
-		};
-	});
-
 	let menuItems = $state([
 		{
 			title: 'SSVC',
@@ -137,24 +104,10 @@
 							feature: true
 						},
 						{
-							title: 'Клапаны',
-							icon: DropletCog,
-							href: '/oc/ssvc?tab=valve-bandwidth',
-							feature: true
-						},
-						{
-							title: 'Параметры отбора',
+							title: 'Отбор',
 							icon: ClockEdit,
-							href: '/oc/ssvc?tab=speed',
+							href: '/oc/ssvc?tab=flow',
 							feature: true
-						},
-						{
-							title: 'Параллельный отбор',
-							icon: CapStraight,
-							href: '/oc/ssvc?tab=parallel',
-							get feature() {
-								return parallelSupported !== false;
-							}
 						}
 					]
 				},
@@ -165,6 +118,12 @@
 					feature: true,
 					submenu: [
 						{
+							title: 'Общие',
+							icon: Control,
+							href: '/oc/settings?tab=general',
+							feature: true
+						},
+						{
 							title: 'Профили',
 							icon: DeviceTabletStar,
 							href: '/oc/settings?tab=profiles',
@@ -174,12 +133,6 @@
 							title: 'Оборудование',
 							icon: Circuit,
 							href: '/oc/settings?tab=hardware',
-							feature: true
-						},
-						{
-							title: 'Датчики температуры',
-							icon: Temperature,
-							href: '/oc/settings?tab=thermal',
 							feature: true
 						},
 						{
