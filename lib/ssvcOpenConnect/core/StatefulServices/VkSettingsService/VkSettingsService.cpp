@@ -129,12 +129,28 @@ const char* VkSettingsService::getProfileKey() const {
     return "vk";
 }
 
+bool applyVkProfileSection(const JsonObject& profile, VkSettings& settings) {
+    // Профиль мог быть создан до настройки VK или содержать устаревшие значения:
+    // его секция vk при применении не должна затирать /config/vk.json.
+    (void)profile;
+    (void)settings;
+    ESP_LOGD("VkSettings", "Profile apply: VK settings are kept as-is");
+    return true;
+}
+
 bool VkSettingsService::onProfileApply(const JsonObject& profile) {
-    JsonDocument doc;
-    JsonObject obj = doc.to<JsonObject>();
-    obj.set(profile);
-    return update([&](VkSettings& settings) { return updateVkSettings(obj, settings); },
-                  "profile_apply") != StateUpdateResult::ERROR;
+    // Ключ доступа, peer_id и переключатели каналов VK — это настройки устройства,
+    // а не рецепт ректификации. Профиль мог быть создан до настройки VK или
+    // содержать устаревшие значения; если применить его секцию при загрузке,
+    // она затрёт /config/vk.json, и после перезагрузки настройки VK
+    // «сбросятся» к прежним. Поэтому при применении профиля секцию vk
+    // намеренно не трогаем.
+    //
+    // В файл профиля значения по-прежнему попадают (onProfileSave) — это нужно
+    // для резервной копии, но применять их обратно нельзя.
+    bool applied = false;
+    read([&](VkSettings& settings) { applied = applyVkProfileSection(profile, settings); });
+    return applied;
 }
 
 void VkSettingsService::onProfileSave(JsonObject& profile) {

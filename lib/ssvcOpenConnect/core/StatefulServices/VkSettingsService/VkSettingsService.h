@@ -28,6 +28,15 @@ StateUpdateResult updateVkSettings(JsonObject& root, VkSettings& settings);
 void readVkSettings(VkSettings& settings, JsonObject& root);
 void applyDefaultVersion(VkSettings& settings);
 
+/**
+ * Применяет секцию vk из профиля к настройкам устройства.
+ *
+ * Ключ доступа, peer_id и переключатели каналов — общие настройки устройства,
+ * а не рецепт ректификации, поэтому секция vk из профиля намеренно не меняет
+ * settings. Возвращает true: профиль принят без изменений.
+ */
+bool applyVkProfileSection(const JsonObject& profile, VkSettings& settings);
+
 class VkSettingsService : public StatefulService<VkSettings>, public IProfileObserver {
 public:
     static VkSettingsService* getInstance();
