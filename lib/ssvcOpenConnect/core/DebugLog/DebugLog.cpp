@@ -165,19 +165,25 @@ void DebugLog::flushPendingLocked()
     _pendingLen = 0;
 }
 
-std::string DebugLog::snapshotText(std::size_t maxBytes) const
+DebugLog::SnapshotStatus DebugLog::snapshotText(std::string& out, std::size_t maxBytes) const
 {
+    out.clear();
     if (!_ring.configured()) {
-        return std::string();
+        return SnapshotStatus::Unavailable;
     }
     if (_mutex == nullptr) {
-        return _ring.snapshotText(maxBytes, true);
+        out = _ring.snapshotText(maxBytes, true);
+        return SnapshotStatus::Ok;
     }
     if (xSemaphoreTake(_mutex, pdMS_TO_TICKS(100)) != pdTRUE) {
-        return std::string("# лог занят\n");
+        return SnapshotStatus::Busy;
     }
 
-    std::string out = _ring.snapshotText(maxBytes, true);
+    // Незавершённую строку готовим заранее: её длину нужно передать в кольцо,
+    // чтобы итоговый буфер был зарезервирован сразу и append не перевыделял
+    // память на пике (иначе snapshotText мог бы потребовать до ~2x maxBytes).
+    char redacted[DebugLogRing::kMaxLine];
+    std::size_t redactedLen = 0;
     if (_pendingLen > 0) {
         char line[DebugLogRing::kMaxLine];
         const std::size_t length =
@@ -189,17 +195,22 @@ std::string DebugLog::snapshotText(std::size_t maxBytes) const
         char clean[DebugLogRing::kMaxLine];
         const std::size_t cleanLen =
             DebugLogRing::stripAnsi(line, length, clean, sizeof(clean));
-        char redacted[DebugLogRing::kMaxLine];
         DebugLogRing::redactLine(clean, cleanLen, redacted, sizeof(redacted));
-        const std::size_t redactedLen = std::strlen(redacted);
-        if (maxBytes == 0 || out.size() + redactedLen + 1 <= maxBytes) {
-            out.append(redacted);
-            out.push_back('\n');
+        redactedLen = std::strlen(redacted);
+    }
+
+    const std::size_t extraReserve = redactedLen > 0 ? redactedLen + 1 : 0;
+    out = _ring.snapshotText(maxBytes, true, extraReserve);
+    if (redactedLen > 0 && (maxBytes == 0 || out.size() + redactedLen + 1 <= maxBytes)) {
+        if (out.capacity() < out.size() + redactedLen + 1) {
+            out.reserve(out.size() + redactedLen + 1);
         }
+        out.append(redacted, redactedLen);
+        out.push_back('\n');
     }
 
     xSemaphoreGive(_mutex);
-    return out;
+    return SnapshotStatus::Ok;
 }
 
 void DebugLog::fillJson(JsonObject& out) const

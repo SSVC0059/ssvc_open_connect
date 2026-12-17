@@ -132,8 +132,12 @@ public:
      * ~80 КБ внутренней RAM, а при нехватке памяти устройство перезагрузится.
      * Поэтому сначала считается, сколько последних строк помещается в лимит,
      * и только они попадают в результат.
+     *
+     * extraReserve — запас под строки, которые вызывающий допишет после снимка
+     * (незавершённая строка в DebugLog). Резервируется сразу, чтобы append не
+     * перевыделял буфер и пик памяти оставался в пределах maxBytes.
      */
-    std::string snapshotText(std::size_t maxBytes, bool redact) const
+    std::string snapshotText(std::size_t maxBytes, bool redact, std::size_t extraReserve = 0) const
     {
         std::string out;
         if (!configured() || _count == 0) {
@@ -162,7 +166,11 @@ public:
             return out;
         }
 
-        out.reserve(total);
+        std::size_t reserveSize = total;
+        if (extraReserve > 0 && (maxBytes == 0 || total + extraReserve <= maxBytes)) {
+            reserveSize = total + extraReserve;
+        }
+        out.reserve(reserveSize);
         for (std::size_t i = start; i < _count; ++i) {
             appendLine(out, at(i), redact);
         }

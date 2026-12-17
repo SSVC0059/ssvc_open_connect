@@ -146,7 +146,17 @@ void DebugHandler::sendLog(AsyncWebServerRequest* request, bool download)
         return;
     }
 
-    const std::string text = DebugLog::instance().snapshotText(kLogTailBytes);
+    std::string text;
+    const DebugLog::SnapshotStatus snapshotStatus =
+        DebugLog::instance().snapshotText(text, kLogTailBytes);
+    if (snapshotStatus != DebugLog::SnapshotStatus::Ok) {
+        if (snapshotStatus == DebugLog::SnapshotStatus::Busy) {
+            request->send(503, "application/json", R"({"error":"log_busy"})");
+        } else {
+            request->send(503, "application/json", R"({"error":"log_unavailable"})");
+        }
+        return;
+    }
     const std::size_t needed = header.size() + text.size() + 1;
     // String копирует содержимое в response, поэтому нужен запас примерно 2x.
     if (ESP.getFreeHeap() < needed * 2 + kHeapReserve) {
@@ -183,7 +193,12 @@ void DebugHandler::sendReport(AsyncWebServerRequest* request, bool download)
     JsonSpiRamAllocator allocator;
     JsonDocument doc(&allocator);
     // 16 КБ хватает, чтобы увидеть последние события; полный лог отдаёт /debug/log.
-    DiagnosticsReport::buildJson(doc, true, 16 * 1024);
+    bool logBusy = false;
+    DiagnosticsReport::buildJson(doc, true, 16 * 1024, &logBusy);
+    if (logBusy) {
+        request->send(503, "application/json", R"({"error":"log_busy"})");
+        return;
+    }
 
     // Точный размер считаем до сериализации: так heap-проверка соответствует
     // реальной нагрузке, а не фиксированному порогу.
@@ -223,10 +238,6 @@ void DebugHandler::sendBundle(AsyncWebServerRequest* request, bool download)
     constexpr std::size_t kLogTailBytes = 32768;
     constexpr std::size_t kHeapReserve = 16 * 1024;
 
-    if (!DebugLog::instance().ready()) {
-        request->send(503, "application/json", R"({"error":"log_unavailable"})");
-        return;
-    }
     // Минимум, при котором вообще имеет смысл строить отчёт и хвост лога.
     if (ESP.getFreeHeap() < 64 * 1024) {
         request->send(503, "application/json", R"({"error":"low_heap"})");
@@ -260,11 +271,27 @@ void DebugHandler::sendBundle(AsyncWebServerRequest* request, bool download)
 
     state->logHeader = "\n\n";
     state->logHeader += DiagnosticsReport::buildLogHeader();
-    if (ESP.getFreeHeap() < kLogTailBytes + kHeapReserve) {
-        request->send(503, "application/json", R"({"error":"low_heap"})");
-        return;
+
+    bool logAvailable = true;
+    if (!DebugLog::instance().ready()) {
+        logAvailable = false;
+        state->logText = "# log unavailable: RAM log is not initialized\n";
+    } else {
+        if (ESP.getFreeHeap() < kLogTailBytes + kHeapReserve) {
+            request->send(503, "application/json", R"({"error":"low_heap"})");
+            return;
+        }
+        const DebugLog::SnapshotStatus snapshotStatus =
+            DebugLog::instance().snapshotText(state->logText, kLogTailBytes);
+        if (snapshotStatus == DebugLog::SnapshotStatus::Busy) {
+            request->send(503, "application/json", R"({"error":"log_busy"})");
+            return;
+        }
+        if (snapshotStatus == DebugLog::SnapshotStatus::Unavailable) {
+            logAvailable = false;
+            state->logText = "# log unavailable: RAM log is not initialized\n";
+        }
     }
-    state->logText = DebugLog::instance().snapshotText(kLogTailBytes);
     if (ESP.getFreeHeap() < kHeapReserve) {
         request->send(503, "application/json", R"({"error":"low_heap"})");
         return;
@@ -290,6 +317,7 @@ void DebugHandler::sendBundle(AsyncWebServerRequest* request, bool download)
         });
     response->addHeader("Cache-Control", "no-store");
     response->addHeader("X-Content-Type-Options", "nosniff");
+    response->addHeader("X-Debug-Log-Status", logAvailable ? "ok" : "unavailable");
     if (download) {
         const String filename = String("oc-diagnostics-") + BUILD_TARGET + "-" + APP_VERSION + "-" +
                                 String(millis() / 1000) + "s.txt";
