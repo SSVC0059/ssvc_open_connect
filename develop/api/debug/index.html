@@ -3515,6 +3515,12 @@ VERBOSE отфильтровываются.</p>
 <li>Пустая строка и текстовый лог: заголовок <code># SSVC OpenConnect debug log</code>
    со сводкой версии, UART и Wi-Fi, затем последние 32 КБ журнала.</li>
 </ol>
+<p>Если RAM-журнал не инициализирован, отчёт всё равно отдаётся, а вместо лога
+в файл пишется строка <code># log unavailable: RAM log is not initialized</code>. Такое
+состояние дополнительно сообщается заголовком <code>X-Debug-Log-Status: unavailable</code>
+(при доступном журнале — <code>ok</code>), чтобы интерфейс предупредил пользователя.
+Занятый журнал (не удалось взять мьютекс за 100 мс) — это ошибка: <code>503</code> с
+<code>{"error":"log_busy"}</code>, неполный файл не отдаётся.</p>
 <p>С <code>?download=1</code> отдаётся вложением <code>oc-diagnostics-*.txt</code>:</p>
 <div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-sS<span class="w"> </span>-OJ<span class="w"> </span><span class="s2">"http://DEVICE_IP/rest/debug/bundle?download=1"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">     </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer YOUR_AUTH_TOKEN"</span>
@@ -3534,8 +3540,11 @@ VERBOSE отфильтровываются.</p>
   отключений, сканирования и выборки RSSI;</li>
 <li><code>commands.journal</code> — последние команды очереди;</li>
 <li><code>system.tasks</code> — задачи FreeRTOS, если они доступны в данной сборке;</li>
-<li><code>log.text</code> — последние 16 КБ лога.</li>
+<li><code>log.text</code> — последние 16 КБ лога (<code>log.text_unavailable: true</code> вместо него,
+  если RAM-журнал не инициализирован).</li>
 </ul>
+<p>Если журнал занят и снимок снять не удалось, эндпоинт отвечает
+<code>503 {"error":"log_busy"}</code>, а не отдаёт отчёт с текстом-заглушкой.</p>
 <p>С <code>?download=1</code> отдаётся вложением <code>oc-report-*.json</code>.</p>
 <div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-sS<span class="w"> </span>-OJ<span class="w"> </span><span class="s2">"http://DEVICE_IP/rest/debug/report?download=1"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">     </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer YOUR_AUTH_TOKEN"</span>
@@ -3560,6 +3569,11 @@ VERBOSE отфильтровываются.</p>
 <td><code>503</code></td>
 <td><code>{"error":"log_unavailable"}</code></td>
 <td>Кольцо не выделено (нет памяти)</td>
+</tr>
+<tr>
+<td><code>503</code></td>
+<td><code>{"error":"log_busy"}</code></td>
+<td>Не удалось снять снимок журнала: мьютекс занят дольше 100 мс</td>
 </tr>
 <tr>
 <td><code>503</code></td>
