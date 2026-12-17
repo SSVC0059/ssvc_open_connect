@@ -3595,10 +3595,10 @@
 </tbody>
 </table>
 <h3 id="ocssvc">Вкладки <code>/oc/ssvc</code></h3>
-<p>С 2026-11-26 все четыре вкладки переведены на ту же разметку, что «Профили» и
-«Оборудование»: без <code>.settings-container</code> и <code>.settings-item</code>. <code>Settings.svelte</code>
-держит список <code>FLAT_TABS</code> — переведённые вкладки рендерятся без карточки-обёртки
-(новым вкладкам достаточно добавить id в этот набор).</p>
+<p>С 2026-11-26 вкладки приведены к той же разметке, что «Профили» и
+«Оборудование»: без <code>.settings-container</code> и <code>.settings-item</code>. Вкладок две —
+«Общие» (список разделов слева, поля справа) и «Отбор» (клапаны, параметры
+этапов и параллельный отбор); общий каркас даёт <code>TabbedPage</code>.</p>
 <table>
 <thead>
 <tr>
@@ -3610,6 +3610,10 @@
 <tr>
 <td style="text-align: left;">Каркас «Общих»: список разделов слева, поля справа</td>
 <td style="text-align: left;"><code>$lib/components/SsvcSettings/GeneralSettings.svelte</code></td>
+</tr>
+<tr>
+<td style="text-align: left;">Вкладка «Отбор»: клапаны, параметры этапов и параллельный отбор</td>
+<td style="text-align: left;"><code>$lib/components/SsvcSettings/FlowSettings.svelte</code></td>
 </tr>
 <tr>
 <td style="text-align: left;">«Клапаны»: шапка с одной кнопкой «Изменить» на тройку <code>valve_bw</code></td>
@@ -3670,6 +3674,49 @@
   ведёт на скрытый раздел. До ответа контроллера меню пункт показывает, при
   ошибке сети — тоже (не прячем по сетевому сбою).</li>
 <li><strong>Сохранение не меняется:</strong> те же <code>onSave(field, value)</code> → <code>PUT /rest/settings</code>.</li>
+<li><strong>Вкладки объединены:</strong> «Клапаны», «Параметры отбора» и «Параллельный
+  отбор» живут в одной вкладке «Отбор» (<code>FlowSettings.svelte</code>). В Open Connect
+  датчики находятся в «Оборудовании» (<code>HardwareConfigTab.svelte</code>, группы
+  «Датчики» и «Устройства»), отдельной вкладки «Датчики» нет. Старые id
+  сохранены как алиасы в <code>TabbedPage</code> (<code>tabAliases</code>):
+  <code>valve-bandwidth</code>/<code>speed</code>/<code>parallel</code> → <code>flow</code>,
+  <code>thermal</code>/<code>atm_sensor</code>/<code>sensors</code> → <code>hardware</code>.</li>
+<li><strong>Режим «Только чтение»:</strong> вкладка Open Connect → «Общие»
+  (<code>OpenConnectGeneralSettings.svelte</code>) переключает <code>readOnly</code>; глобальный стор
+  <code>$lib/stores/readOnly.ts</code> читает состояние из <code>/rest/oc/general-settings</code>.
+  Компоненты настроек получают проп <code>readOnly</code> и блокируют правки, а
+  <code>Control.svelte</code> скрывает кнопку «Настройки этапа». Описание режима —
+  в <code>ReadOnlyInfoModal.svelte</code> по кнопке «?».</li>
+<li><strong>Разделы оборудования:</strong> <code>HardwareConfigTab.svelte</code> — master-detail
+  <code>lg:grid-cols-[15rem_minmax(0,1fr)]</code> с группами «Датчики» и «Устройства».
+  Узкий режим выбирается по <code>COMPACT_MQ</code> из <code>$lib/breakpoints</code>, а не по
+  отдельному числу в <code>matchMedia</code>: JS и CSS <code>lg:</code> должны переключаться вместе.</li>
+<li><strong>Общая шапка выбранного раздела</strong> на всех ширинах: название, бейдж
+    статуса и сводка (<code>border-b pb-3</code>), как в «Профилях» и «Общих настройках
+    SSVC». Кнопки «К списку / Назад / Далее» показываются только в узком
+    режиме, где список и редактор делят экран. Дочерние компоненты не рисуют
+    собственных заголовков секций — только подзаголовки через
+    <code>SectionHeading level={3}</code>.</li>
+<li><strong>Один вертикальный поток</strong> у всех дочерних секций: <code>flex min-w-0
+    flex-col gap-5</code>, без <code>xl:</code>/<code>sm:</code> двухколоночных компоновок и без
+    ограничений <code>max-w-*</code> внутри редактора. Пустое место справа от короткой
+    формы — это не «компактность», а потеря ширины, поэтому секции тянутся на
+    всю правую колонку.</li>
+<li><strong>Порядок подразделов одинаков:</strong> параметры устройства → список/датчики →
+    калибровка и общие опции.</li>
+<li><strong>Карточки — только для повторяемых сущностей</strong> (датчики, XKC-25, чипы
+    реле). Все три сетки одинаковы: <code>grid items-start gap-3
+    [grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr))]</code> —
+    <code>auto-fit</code> схлопывает пустые колонки, а <code>items-start</code> не растягивает
+    карточки по высоте соседних.</li>
+<li><strong>Внутри карточек всё на <code>SettingRow</code>:</strong> подпись слева, контрол справа,
+    <code>min-w-0</code> на обёртках. Ширины контролов единые: <code>w-48 max-w-full</code> у
+    селектов и <code>w-28 max-w-full text-right</code> у полей I²C-адресов (на узком
+    экране <code>max-w-full</code> не даёт полю вылезти за карточку). Кнопки удаления —
+    <code>btn btn-outline btn-error btn-sm</code>, как в XKC-25.</li>
+<li><strong>Редактор порогов в <code>SensorCard</code></strong> использует <code>auto-fit</code>-сетку
+    <code>minmax(min(100%,7rem),1fr)</code> вместо <code>sm:grid-cols-3</code>: три поля не зависят
+    от ширины вьюпорта и переносятся по ширине самой карточки.</li>
 </ul>
 <h3 id="octelemetry">Титульная страница <code>/oc/telemetry</code></h3>
 <p>С 2026-11-26 телеметрия переложена на ту же плоскую разметку: стеклянные
@@ -4016,7 +4063,7 @@ SCSS компонента удалены, остались только утил
 <tbody>
 <tr>
 <td style="text-align: left;">Список зон и датчиков</td>
-<td style="text-align: left;"><code>$lib/components/OCSettings/SensorsSettings.svelte</code> — сетка <code>repeat(auto-fit, minmax(17rem, 1fr))</code></td>
+<td style="text-align: left;"><code>$lib/components/OCSettings/SensorsSettings.svelte</code> — сетка <code>repeat(auto-fit, minmax(min(100%, 20rem), 1fr))</code> с <code>items-start</code></td>
 </tr>
 <tr>
 <td style="text-align: left;">Карточка датчика, пороги, зона</td>

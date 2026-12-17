@@ -3364,6 +3364,11 @@
 <li><strong><code>200 OK</code></strong>: Настройки успешно обновлены.</li>
 <li><strong><code>400 Bad Request</code></strong>: Ошибка в формате запроса (например, некорректный JSON) или неверные значения для настроек.</li>
 <li><strong><code>401 Unauthorized</code></strong>: Ошибка аутентификации.</li>
+<li><strong><code>409 Conflict</code></strong>: Включён режим «Только чтение» (<code>error: "read_only"</code>).
+    Если режим включился посреди многоблочной записи, ответ содержит
+    <code>partial: true</code>, <code>accepted</code>, <code>failedChunks</code> и <code>failed</code> — часть SET уже
+    ушла в контроллер, поэтому перечитайте настройки и не повторяйте тело
+    целиком. См. <code>GET/PUT /rest/oc/general-settings</code> в <a href="../openconnect/">API OpenConnect</a>.</li>
 <li><strong><code>500 Internal Server Error</code></strong>: Внутренняя ошибка сервера при попытке сохранить настройки.</li>
 </ul>
 <hr></div>

@@ -3666,8 +3666,8 @@
 </tr>
 </tbody>
 </table>
-<p>Имена, параметры и allowlist — прежние; поведение кодов <code>400/409/501/503</code> не
-менялось.</p>
+<p>Имена, параметры и allowlist — прежние; коды <code>400/501/503</code> не менялись, а у
+<code>set</code> появился отказ <code>409</code> в режиме «Только чтение» (см. таблицу ниже).</p>
 <h3 id="curl">Пример запроса (curl)</h3>
 <div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://DEVICE_IP/rest/commands<span class="w"> </span><span class="se">\</span>
 <span class="w">     </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer YOUR_AUTH_TOKEN"</span><span class="w"> </span><span class="se">\</span>
@@ -3767,6 +3767,12 @@ UART-команды нет). <code>GET /rest/commands/0</code> вернёт <cod
 <tr>
 <td><code>409</code></td>
 <td>application/json</td>
+<td><code>{"success":false,"error":"read_only","message":"Read-only mode is enabled"}</code></td>
+<td>режим «Только чтение»: команда <code>set</code> запрещена</td>
+</tr>
+<tr>
+<td><code>409</code></td>
+<td>application/json</td>
 <td><code>{"status":"rejected","command":"start","blockReasons":[…]}</code></td>
 <td>предохранитель XKC-25 в режиме block</td>
 </tr>
@@ -3808,8 +3814,8 @@ UART-команды нет). <code>GET /rest/commands/0</code> вернёт <cod
 </tr>
 </tbody>
 </table>
-<p>При отказе <code>commandId</code> не выдаётся (тела ошибок не менялись), но запись с
-состоянием <code>rejected</code> и причиной остаётся в журнале для диагностики.</p>
+<p>При отказе <code>commandId</code> не выдаётся, но запись с состоянием <code>rejected</code> и
+причиной остаётся в журнале для диагностики.</p>
 <hr>
 <h2 id="_4">Судьба команды</h2>
 <p><strong>Эндпоинт:</strong> <code>GET /rest/commands/{id}</code></p>
