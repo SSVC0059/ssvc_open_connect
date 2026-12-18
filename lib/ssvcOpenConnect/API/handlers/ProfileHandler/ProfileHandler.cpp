@@ -1,6 +1,8 @@
 #include "ProfileHandler.h"
 #include "core/ReadOnlyMode/ReadOnlyMode.h"
 #include <ArduinoJson.h>
+#include "core/SsvcSettings/SsvcJsonUtils.h"
+#include "core/SsvcUartApiSpec/SsvcUartApiSpec.h"
 #include <string>
 #include "esp_log.h" // Добавить для логирования
 
@@ -263,7 +265,22 @@ void ProfileHandler::handleSaveSettingsToProfile(AsyncWebServerRequest* request,
 
     ESP_LOGI(TAG_PROFILE_HANDLER, "handleSaveSettingsToProfile called for profileId: %s", profileId.c_str());
 
-    if (ProfileService::getInstance()->saveCurrentSettingsToProfile(profileId)) {
+    JsonDocument overridesDoc;
+    JsonObject rootOverrides = overridesDoc.to<JsonObject>();
+    if (!json["stabilizationSec"].isNull()) {
+        int sec = 0;
+        const bool isNumeric =
+            json["stabilizationSec"].is<int>() || json["stabilizationSec"].is<float>();
+        if (!isNumeric || !jsonToInt(json["stabilizationSec"], sec) ||
+            !SsvcUartApiSpec::isValidStartDelay(sec)) {
+            request->send(400, "application/json",
+                          R"({"success":false,"error":"Invalid stabilizationSec: integer 0…18000 expected"})");
+            return;
+        }
+        rootOverrides["stabilizationSec"] = sec;
+        rootOverrides["stabilizationMin"] = static_cast<float>(sec) / 60.0f;
+    }
+    if (ProfileService::getInstance()->saveCurrentSettingsToProfile(profileId, rootOverrides)) {
         request->send(200, "application/json", R"({"success": true, "message": "Current settings saved to profile."})");
     } else {
         request->send(404, "application/json", R"({"success": false, "message": "Profile not found or failed to save current settings."})");

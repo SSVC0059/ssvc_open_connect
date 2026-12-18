@@ -15,6 +15,7 @@
 	import { getProfileContent } from '$lib/api/Profiles';
 	import {
 		formatDuration,
+		formatMinutesSeconds,
 		formatFlow,
 		formatPercent,
 		formatRatio,
@@ -166,7 +167,9 @@
 				</div>
 				<div class="min-w-0">
 					<dt class="text-base-content/60 text-xs">{fieldLabel('stabilizationMin')}</dt>
-					<dd class="mt-0.5 text-sm font-semibold">{profile.stabilizationMin} мин</dd>
+					<dd class="mt-0.5 text-sm font-semibold">
+						{formatMinutesSeconds(profile.stabilizationSec ?? profile.stabilizationMin * 60)}
+					</dd>
 				</div>
 			</dl>
 		</section>
@@ -216,7 +219,7 @@
 					<div class="min-w-0">
 						<dt class="text-base-content/60 text-xs">{RESULT_LABELS.stabilization}</dt>
 						<dd class="mt-0.5 text-sm font-semibold">
-							{formatDuration(profile.analytics.stabilizationSec ?? 0)}
+							{formatMinutesSeconds(profile.analytics.stabilizationSec ?? 0)}
 						</dd>
 					</div>
 				</dl>

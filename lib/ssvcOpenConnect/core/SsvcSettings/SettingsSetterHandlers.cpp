@@ -123,7 +123,7 @@ std::map<String, std::unique_ptr<ParamHandler>> createHandlers() {
             return SsvcUartApiSpec::isValidTemp(v);
           })));
 
-  // start_delay
+  // start_delay: UART API — целое число секунд 0…18000.
   handlers.emplace(
       "start_delay",
       std::unique_ptr<UnsignedIntHandler>(new UnsignedIntHandler(
@@ -131,7 +131,7 @@ std::map<String, std::unique_ptr<ParamHandler>> createHandlers() {
             b.setStartDelay(v);
           },
           [](const unsigned int v) {
-            return v <= SsvcUartApiSpec::START_DELAY_MAX;
+            return SsvcUartApiSpec::isValidStartDelay(static_cast<int>(v));
           })));
 
   // hearts_finish_temp

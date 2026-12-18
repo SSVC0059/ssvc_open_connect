@@ -71,7 +71,8 @@ import {
     TAILS_STRENGTH_DEFAULT,
     TAILS_TEMP_MAX,
     TIMER_MAX,
-    TIMER_STEP
+    TIMER_STEP,
+    resolveStabilizationSeconds
 } from './constants.js';
 import {
     buildFormulaAnalytics,
@@ -351,6 +352,11 @@ export class DistillationCycleModel {
 
         const draft = {
             ...profileRoot,
+            // Канонические секунды стабилизации и синхронные минуты для старых
+            // потребителей: `stabilizationSec` — точный источник, минуты —
+            // совместимое представление (может быть дробным, например 20.5).
+            stabilizationSec: plan.analytics.stabilizationSec,
+            stabilizationMin: plan.analytics.stabilizationSec / 60,
             hearts: {
                 ...asObject(profileRoot.hearts),
                 percent: plan.heartsPercent
@@ -724,11 +730,9 @@ function buildPlan(source) {
     // остались от старой версии; при 1 — считаются как раньше.
     const extendedHeads = settings.extended_heads === 1;
     const netPowerWatts = profile.powerKw * 1000;
-    const stabSec = profile.stabilizationMin * 60;
-    // D3/Task 9: стабилизация — отдельный этап, а не часть отбора голов.
-    // Контракт входа (`stabilizationMin` 0…300 мин) гарантирует
-    // `stabilizationSec ≤ 18000` = `START_DELAY_MAX`, поэтому кламп не нужен:
-    // `start_delay` — ровно длительность стабилизации (см. `settingsOverrides`).
+    // Канонические секунды: `stabilizationSec` (новые профили), иначе старые
+    // минуты `stabilizationMin`. D3/Task 9: стабилизация — отдельный этап.
+    const stabSec = resolveStabilizationSeconds(profile);
     const stabilizationSec = Math.round(stabSec);
     // C4: сумма процентов включённых фракций не может превышать 100 % АС — иначе
     // план отбирает больше спирта, чем есть. Раньше это выяснялось только по

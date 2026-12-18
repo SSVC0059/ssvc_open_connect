@@ -24,7 +24,7 @@
 		formulaStartTempForMode,
 		predecLabel
 	} from '$lib/actions/rectificationRules';
-	import { formatDuration, formatRuNumber, formatTemp } from '$lib/utils/formatters';
+	import { formatDuration, formatMinutesSeconds, formatRuNumber, formatTemp } from '$lib/utils/formatters';
 	import { API_LIMITS, releaseOpeningWithinLimits } from '$lib/utils/apiLimits';
 	import {
 		isLateHeadsMode,
@@ -313,9 +313,13 @@
 				</span>
 			</SettingRow>
 
-			<SettingRow label="Отложенный пуск" hint="Задаётся стабилизацией в профиле">
-				<span class="text-sm font-semibold tabular-nums">
-					{formatDuration(settings.start_delay)}
+			<SettingRow
+				label="Отложенный пуск"
+				field="start_delay"
+				hint="Задаётся стабилизацией в профиле; формат мин:сек, в API — секунды"
+			>
+				<span class="text-sm font-semibold tabular-nums" data-testid="start-delay-value">
+					{formatMinutesSeconds(settings.start_delay)}
 				</span>
 			</SettingRow>
 

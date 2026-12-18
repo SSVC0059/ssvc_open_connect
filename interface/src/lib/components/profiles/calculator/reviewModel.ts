@@ -9,9 +9,6 @@ import type { CalcIssue, RectificationAnalytics, RectificationProfile } from '@s
 
 import { STAGE_LABELS } from './calculatorLabels';
 
-/** Шаг, на который ведёт клик по сегменту таймлайна. */
-export const REVIEW_TIMELINE_STEP = 3;
-
 /** Стадия отбора — ключ фракций и КПН. */
 export type ReviewStageKey = 'heads' | 'late_heads' | 'hearts' | 'tails';
 

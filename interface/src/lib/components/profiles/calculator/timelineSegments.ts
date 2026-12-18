@@ -54,7 +54,7 @@ export function timelineSegments(analytics: RectificationAnalytics): TimelineSeg
 		{
 			key: 'stabilization',
 			label: RESULT_LABELS.stabilization,
-			field: 'stabilizationMin',
+			field: 'stabilizationSec',
 			seconds: stabilization
 		},
 		{

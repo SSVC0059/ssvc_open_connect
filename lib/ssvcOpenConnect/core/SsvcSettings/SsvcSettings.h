@@ -260,6 +260,7 @@ private:
     unsigned int heads_timer = 0;
     // hearts_timer хранится в секундах (GET_SETTINGS), в SET уходит минутами.
     unsigned int hearts_timer = 0;
+    // Задержка старта: канонически секунды (UART API), на экране — мин:сек.
     unsigned int start_delay = 0;
     float hearts_finish_temp = 0.0;
     float formula_start_temp = 0.0;

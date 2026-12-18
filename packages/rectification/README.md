@@ -77,9 +77,11 @@ cd ../mcp && npm test && npm run build
 
 ## Стабилизация, `heads_timer` и `start_delay`
 
-`stabilizationMin` — 0…300 мин (`STABILIZATION_RANGE`). Верхняя граница совпадает
-с лимитом `start_delay` (18000 с), поэтому `start_delay = stabilizationSec`
-**всегда** влезает в контракт устройства и кламп не нужен (D3-A/Task 9).
+`stabilizationSec` — 0…18000 с (`STABILIZATION_RANGE`), точный источник секунд
+для `start_delay`; если поля нет (старые профили), модель берёт
+`Math.round(stabilizationMin * 60)`. `stabilizationMin` (0…300 мин) хранится
+синхронно для совместимости. Верхняя граница совпадает с лимитом `start_delay`
+(18000 с), поэтому кламп не нужен (D3-A/Task 9).
 
 - `ssvcSettings.heads_timer` — чистый отбор голов, **без** стабилизации
   (целое, кратно 300 с, ≤86400 с).

@@ -33,34 +33,34 @@ private:
 };
 
 const FieldDesc kSsvcFieldDescriptors[] = {
-    {"formula", "Формула скорости", FieldType::INT},
-    {"auto_mode", "Автоматический режим", FieldType::BOOL},
-    {"sound", "Звуковое оповещение", FieldType::BOOL},
-    {"pressure", "Контроль давления", FieldType::BOOL},
-    {"relay_inverted", "Инверсия реле", FieldType::BOOL},
-    {"relay_autostart", "Автозапуск реле", FieldType::BOOL},
-    {"autoresume", "Автовозобновление", FieldType::BOOL},
-    {"hearts_pause", "Пауза тела", FieldType::BOOL},
-    {"signal_tp1_control", "Контроль сигнала TP1", FieldType::BOOL},
-    {"signal_inverted", "Инверсия сигнала", FieldType::BOOL},
-    {"tp1_control_start", "Старт контроля TP1", FieldType::BOOL},
-    {"stab_limit_finish", "Завершение по лимиту стабилизации", FieldType::BOOL},
-    {"decrement", "Декремент", FieldType::INT},
-    {"heads_timer", "Таймер голов", FieldType::INT},
-    {"late_heads_timer", "Таймер подголовников", FieldType::INT},
-    {"hearts_timer", "Таймер тела", FieldType::INT},
-    {"start_delay", "Задержка старта", FieldType::INT},
-    {"stab_limit_time", "Лимит стабилизации", FieldType::INT},
-    {"release_timer", "Таймер сброса", FieldType::INT},
-    {"tank_mmhg", "Давление в кубе (мм рт.ст.)", FieldType::INT},
-    {"hyst", "Гистерезис", FieldType::FLOAT},
-    {"hearts_finish_temp", "Температура конца тела", FieldType::FLOAT},
-    {"formula_start_temp", "Температура старта формулы", FieldType::FLOAT},
-    {"tails_temp", "Температура хвостов", FieldType::FLOAT},
-    {"release_speed", "Скорость сброса", FieldType::FLOAT},
-    {"hearts_temp_shift", "Сдвиг температуры тела", FieldType::FLOAT},
-    {"tp2_shift", "Сдвиг TP2", FieldType::FLOAT},
-    {"tp1_control_temp", "Температура контроля TP1", FieldType::FLOAT},
+    {"formula", "Формула скорости", FieldType::INT, nullptr},
+    {"auto_mode", "Автоматический режим", FieldType::BOOL, nullptr},
+    {"sound", "Звуковое оповещение", FieldType::BOOL, nullptr},
+    {"pressure", "Контроль давления", FieldType::BOOL, nullptr},
+    {"relay_inverted", "Инверсия реле", FieldType::BOOL, nullptr},
+    {"relay_autostart", "Автозапуск реле", FieldType::BOOL, nullptr},
+    {"autoresume", "Автовозобновление", FieldType::BOOL, nullptr},
+    {"hearts_pause", "Пауза тела", FieldType::BOOL, nullptr},
+    {"signal_tp1_control", "Контроль сигнала TP1", FieldType::BOOL, nullptr},
+    {"signal_inverted", "Инверсия сигнала", FieldType::BOOL, nullptr},
+    {"tp1_control_start", "Старт контроля TP1", FieldType::BOOL, nullptr},
+    {"stab_limit_finish", "Завершение по лимиту стабилизации", FieldType::BOOL, nullptr},
+    {"decrement", "Декремент", FieldType::INT, nullptr},
+    {"heads_timer", "Таймер голов", FieldType::INT, "mm:ss"},
+    {"late_heads_timer", "Таймер подголовников", FieldType::INT, "mm:ss"},
+    {"hearts_timer", "Таймер тела", FieldType::INT, "mm:ss"},
+    {"start_delay", "Задержка старта", FieldType::INT, "mm:ss"},
+    {"stab_limit_time", "Лимит стабилизации", FieldType::INT, nullptr},
+    {"release_timer", "Таймер сброса", FieldType::INT, nullptr},
+    {"tank_mmhg", "Давление в кубе (мм рт.ст.)", FieldType::INT, nullptr},
+    {"hyst", "Гистерезис", FieldType::FLOAT, nullptr},
+    {"hearts_finish_temp", "Температура конца тела", FieldType::FLOAT, nullptr},
+    {"formula_start_temp", "Температура старта формулы", FieldType::FLOAT, nullptr},
+    {"tails_temp", "Температура хвостов", FieldType::FLOAT, nullptr},
+    {"release_speed", "Скорость сброса", FieldType::FLOAT, nullptr},
+    {"hearts_temp_shift", "Сдвиг температуры тела", FieldType::FLOAT, nullptr},
+    {"tp2_shift", "Сдвиг TP2", FieldType::FLOAT, nullptr},
+    {"tp1_control_temp", "Температура контроля TP1", FieldType::FLOAT, nullptr},
 };
 } // namespace
 
@@ -371,6 +371,9 @@ void RelayRuleEngine::appendSsvcFieldsJson(JsonArray& arr) const {
       case SsvcFieldValueType::FLOAT:
         o["valueType"] = "float";
         break;
+    }
+    if (d.display != nullptr) {
+      o["display"] = d.display;
     }
   }
 }

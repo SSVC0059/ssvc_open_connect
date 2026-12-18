@@ -17,6 +17,7 @@ import {
     PARALLEL_V3_RANGES,
     PERIOD_MAX,
     STABILIZATION_MAX_MIN,
+    STABILIZATION_MAX_SEC,
     START_DELAY_MAX,
     TANK_MMHG_MAX
 } from './constants.js';
@@ -266,7 +267,21 @@ export function validateProfileInput(profile, issues = []) {
         );
     }
 
-    if (
+    const hasStabilizationSec =
+        source.stabilizationSec !== undefined && source.stabilizationSec !== null;
+    if (hasStabilizationSec) {
+        if (
+            !Number.isInteger(source.stabilizationSec) ||
+            source.stabilizationSec < 0 ||
+            source.stabilizationSec > STABILIZATION_MAX_SEC
+        ) {
+            push(
+                ISSUE_CODES.STABILIZATION_RANGE,
+                'stabilizationSec',
+                `Стабилизация должна быть целым числом 0…${STABILIZATION_MAX_SEC} с; получено ${formatValue(source.stabilizationSec)}`
+            );
+        }
+    } else if (
         !Number.isFinite(source.stabilizationMin) ||
         source.stabilizationMin < 0 ||
         source.stabilizationMin > STABILIZATION_MAX_MIN

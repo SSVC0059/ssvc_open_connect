@@ -35,9 +35,9 @@ describe('Мастер: отсрочка в шаге «Головы»', () => {
 		const row = rowByField('start_delay');
 		expect(row).toBeTruthy();
 		expect(row!.textContent).toContain('Время отсрочки');
-		// Время вводится часами и минутами: 1200 с = 00:20.
-		expect(within(row!).getByLabelText('Часы')).toHaveValue('00');
+		// Время вводится минутами и секундами: 1200 с = 20:00.
 		expect(within(row!).getByLabelText('Минуты')).toHaveValue('20');
+		expect(within(row!).getByLabelText('Секунды')).toHaveValue('00');
 	});
 
 	it('в шаге «Тело» отсрочки больше нет', () => {

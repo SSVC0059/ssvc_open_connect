@@ -11,6 +11,7 @@
 	import { getSamplingRate } from '$lib/components/StartWizard/wizardLogic';
 	import NumberInput from '$lib/components/NumberInput.svelte';
 	import TimeInput from '$lib/components/TimeInput.svelte';
+	import MinuteSecondInput from '$lib/components/MinuteSecondInput.svelte';
 	import SettingRow from '$lib/components/SsvcSettings/SettingRow.svelte';
 	import SectionHeading from '$lib/components/ui/SectionHeading.svelte';
 	import { formatFlow } from '$lib/utils/formatters';
@@ -42,10 +43,10 @@
 		<SettingRow
 			label="Время отсрочки (стабилизация)"
 			field="start_delay"
-			hint="Отложенный пуск: контроллер ждёт это время перед отбором голов"
+			hint="Формат мин:сек (до 300:00); в API уходит целое число секунд 0…18000"
 		>
 			<div id="start_delay">
-				<TimeInput
+				<MinuteSecondInput
 					bind:value={settings.start_delay}
 					step={API_LIMITS.start_delay.step}
 					min={API_LIMITS.start_delay.min}

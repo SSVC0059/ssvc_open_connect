@@ -194,10 +194,19 @@ export interface RectificationProfile {
   /**
    * Планируемая стабилизация, мин: 0…300 (`STABILIZATION_MAX_MIN`).
    *
-   * Верхняя граница совпадает с лимитом `start_delay` (18000 с), поэтому
-   * `start_delay = stabilizationSec` всегда влезает в контракт устройства.
+   * Оставлено для совместимости со старыми профилями и потребителями.
+   * Для новых профилей канонический источник секунд — `stabilizationSec`;
+   * `stabilizationMin` хранится синхронно (`stabilizationSec / 60`).
    */
   stabilizationMin: number;
+  /**
+   * Стабилизация, с: 0…18000 (`STABILIZATION_MAX_SEC`).
+   *
+   * На устройстве это `ssvcSettings.start_delay` (целое число секунд).
+   * Если поле отсутствует (старый профиль), модель берёт
+   * `Math.round(stabilizationMin * 60)`.
+   */
+  stabilizationSec?: number;
   heads: FractionSettings;
   late_heads: FractionSettings;
   hearts: FractionSettings;
@@ -517,6 +526,8 @@ export const TANK_MMHG_MAX: number;
 export const PARALLEL_V3_RANGES: number;
 /** Максимальная стабилизация, мин. */
 export const STABILIZATION_MAX_MIN: number;
+export const STABILIZATION_MAX_SEC: number;
+export function resolveStabilizationSeconds(profile: Record<string, unknown>): number;
 /** Гистерезис формулы по умолчанию, °C (0.06). */
 export const HYST_DEFAULT: number;
 /** Минимальная начальная температура формулы, °C (84). */

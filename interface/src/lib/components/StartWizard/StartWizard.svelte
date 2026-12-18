@@ -212,7 +212,13 @@
 			const id = active?.id;
 			if (id == null) return;
 
-			const persisted = await saveCurrentSettingsToProfile(String(id));
+			// `start_delay` в мастере редактируется напрямую, в формате мин:сек.
+			// Передаём секунды в корень профиля (`stabilizationSec`), иначе при
+			// следующем открытии модель пересчитает их из старых минут и потеряет
+			// секундную точность.
+			const persisted = await saveCurrentSettingsToProfile(String(id), {
+				stabilizationSec: settings?.start_delay
+			});
 			if (!persisted) {
 				notifications.warning(
 					'Настройки применены, но не сохранены в активный профиль: после перезагрузки вернётся прежнее значение',

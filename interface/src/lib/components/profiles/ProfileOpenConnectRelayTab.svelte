@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { fetchRelayRuleMetadata } from '$lib/api/ssvcApi';
+	import { formatMinutesSeconds } from '$lib/utils/formatters';
+	import MinuteSecondInput from '$lib/components/MinuteSecondInput.svelte';
 	import { onMount } from 'svelte';
 	import ArrowNarrowUp from '~icons/tabler/arrow-narrow-up';
 	import ArrowNarrowDown from '~icons/tabler/arrow-narrow-down';
@@ -146,6 +148,30 @@
 
 	function ssvcFieldLabel(key: string): string {
 		return relayMetadata?.ssvcFields.find((f) => f.key === key)?.label ?? key;
+	}
+
+	function ssvcFieldDisplay(key: string): string | undefined {
+		return relayMetadata?.ssvcFields.find((f) => f.key === key)?.display;
+	}
+
+	function formatSsvcInt(key: string, value: number | undefined): string {
+		const raw = value ?? 0;
+		if (ssvcFieldDisplay(key) === 'mm:ss') {
+			return formatMinutesSeconds(raw);
+		}
+		return String(raw);
+	}
+
+	function ssvcFieldMax(key: string): number {
+		if (key === 'start_delay') return 18000;
+		if (key === 'hearts_timer') return 1800;
+		return 86400;
+	}
+
+	function ssvcFieldMinutesDigits(key: string): number {
+		// start_delay ≤ 300:00, hearts_timer ≤ 30:00 — хватает трёх цифр;
+		// heads_timer/late_heads_timer ≤ 1440:00 требуют четырёх.
+		return key === 'start_delay' || key === 'hearts_timer' ? 3 : 4;
 	}
 
 	function faultCodeLabel(value: number): string {
@@ -340,7 +366,7 @@
 			return `${ssvcFieldLabel(ssvc.key)} = ${ssvc.floatEquals ?? 0}`;
 		}
 		if (fieldType === 'int') {
-			return `${ssvcFieldLabel(ssvc.key)} = ${ssvc.intEquals ?? 0}`;
+			return `${ssvcFieldLabel(ssvc.key)} = ${formatSsvcInt(ssvc.key, ssvc.intEquals)}`;
 		}
 		return `${ssvcFieldLabel(ssvc.key)} = ${ssvc.boolEquals ? 'Да' : 'Нет'}`;
 	}
@@ -726,11 +752,21 @@
 							{:else if selectedSsvcFieldType === 'int'}
 								<div class="field-row">
 									<span class="field-label">Значение</span>
-									<input
-										class="input input-bordered input-sm w-full"
-										type="number"
-										bind:value={row.condition.intEquals}
-									/>
+									{#if row.condition.type === 'ssvc_setting' && ssvcFieldDisplay(row.condition.key) === 'mm:ss' && row.condition.intEquals !== undefined}
+										<MinuteSecondInput
+											bind:value={row.condition.intEquals}
+											min={0}
+											max={ssvcFieldMax(row.condition.key)}
+											minutesDigits={ssvcFieldMinutesDigits(row.condition.key)}
+											buttonStep={60}
+										/>
+									{:else}
+										<input
+											class="input input-bordered input-sm w-full"
+											type="number"
+											bind:value={row.condition.intEquals}
+										/>
+									{/if}
 								</div>
 							{:else}
 								<div class="field-row">

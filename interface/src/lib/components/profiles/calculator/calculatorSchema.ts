@@ -47,7 +47,8 @@ const SOURCE_FIELDS = [
 	{ path: 'volumeL', step: 1, kind: 'volume' },
 	{ path: 'strengthVol', step: 1, kind: 'percent' },
 	{ path: 'powerKw', step: 1, kind: 'number' },
-	{ path: 'stabilizationMin', step: 1, kind: 'duration' }
+	{ path: 'stabilizationMin', step: 1, kind: 'duration' },
+	{ path: 'stabilizationSec', step: 1, kind: 'duration' }
 ] as const satisfies readonly CalculatorFieldSchema[];
 
 const EQUIPMENT_FIELDS = [

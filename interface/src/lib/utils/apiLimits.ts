@@ -102,7 +102,7 @@ export const API_LIMITS = {
 	 * значение OpenConnect — секунды: 30 мин = 1800 с, шаг 60 с (целые минуты).
 	 */
 	hearts_timer: { min: 0, max: 1800, step: 60, integer: true } as FieldLimit,
-	/** Отложенный пуск (стабилизация), с: 0…18000. */
+	/** Отложенный пуск (стабилизация), с: 0…18000 (в UI — мин:сек до 300:00). */
 	start_delay: { min: 0, max: 18000, step: 1, integer: true } as FieldLimit,
 	/** Температура завершения тела на ТД2, °C: 0…110. */
 	hearts_finish_temp: { min: 0, max: 110, step: 0.1 } as FieldLimit,
@@ -328,12 +328,20 @@ export function validateSsvcSettings(
 		API_LIMITS.hearts_timer.max,
 		API_LIMITS.hearts_timer.step
 	);
-	integerInRange(
-		'start_delay',
-		'Отложенный пуск',
-		API_LIMITS.start_delay.min,
-		API_LIMITS.start_delay.max
-	);
+	const startDelay = settings['start_delay'];
+	if (
+		startDelay !== undefined &&
+		startDelay !== null &&
+		(!isFiniteNumber(startDelay) ||
+			!Number.isInteger(startDelay) ||
+			startDelay < API_LIMITS.start_delay.min ||
+			startDelay > API_LIMITS.start_delay.max)
+	) {
+		add(
+			'start_delay',
+			`Отложенный пуск должен быть целым числом ${API_LIMITS.start_delay.min}…${API_LIMITS.start_delay.max} с (до 300:00)`
+		);
+	}
 	numberInRange(
 		'hearts_finish_temp',
 		'Температура завершения тела',

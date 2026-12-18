@@ -52,6 +52,20 @@ void test_api_hearts_timer_seconds(void) {
     TEST_ASSERT_EQUAL(30, SsvcUartApiSpec::heartsTimerMinutes(1800));
 }
 
+void test_api_start_delay_limits(void) {
+    TEST_ASSERT_EQUAL(0, SsvcUartApiSpec::START_DELAY_MIN);
+    TEST_ASSERT_EQUAL(18000, SsvcUartApiSpec::START_DELAY_MAX);
+    TEST_ASSERT_EQUAL(300, SsvcUartApiSpec::START_DELAY_MAX_MINUTES);
+    TEST_ASSERT_TRUE(SsvcUartApiSpec::isValidStartDelay(0));
+    TEST_ASSERT_TRUE(SsvcUartApiSpec::isValidStartDelay(1230));
+    TEST_ASSERT_TRUE(SsvcUartApiSpec::isValidStartDelay(18000));
+    TEST_ASSERT_FALSE(SsvcUartApiSpec::isValidStartDelay(-1));
+    TEST_ASSERT_FALSE(SsvcUartApiSpec::isValidStartDelay(18001));
+    TEST_ASSERT_EQUAL(0, SsvcUartApiSpec::normalizeStartDelay(-5));
+    TEST_ASSERT_EQUAL(1230, SsvcUartApiSpec::normalizeStartDelay(1230));
+    TEST_ASSERT_EQUAL(18000, SsvcUartApiSpec::normalizeStartDelay(18001));
+}
+
 // === Тесты валидации speed (heads, hearts, late_heads, tails) ===
 
 void test_isValidSpeed_valid(void) {
@@ -304,6 +318,7 @@ void setup() {
     RUN_TEST(test_api_tank_mmhg_limits);
     RUN_TEST(test_api_heads_timer_max);
     RUN_TEST(test_api_hearts_timer_seconds);
+    RUN_TEST(test_api_start_delay_limits);
     RUN_TEST(test_isValidSpeed_valid);
     RUN_TEST(test_isValidSpeed_timeExceedsPeriod);
     RUN_TEST(test_isValidSpeed_timeOverMax);

@@ -26,7 +26,7 @@ hide:
 <div class="calc-field"><label for="calc-volume">Объём заливки, л</label><input id="calc-volume" class="calc-input" data-path="volumeL" type="number" step="0.5" inputmode="decimal"></div>
 <div class="calc-field"><label for="calc-strength">Крепость сырца, % об.</label><input id="calc-strength" class="calc-input" data-path="strengthVol" type="number" step="0.1" inputmode="decimal"></div>
 <div class="calc-field"><label for="calc-power">Мощность нагрева, кВт</label><input id="calc-power" class="calc-input" data-path="powerKw" type="number" step="0.1" inputmode="decimal"></div>
-<div class="calc-field"><label for="calc-stabilization">Стабилизация, мин</label><input id="calc-stabilization" class="calc-input" data-path="stabilizationMin" type="number" step="1" inputmode="numeric"></div>
+<div class="calc-field"><label for="calc-stabilization">Стабилизация, мин:с</label><div class="calc-minsec"><input id="calc-stabilization" class="calc-input" data-path="stabilizationMin" type="number" step="1" min="0" max="300" inputmode="numeric" aria-label="Минуты"><span aria-hidden="true">:</span><input id="calc-stabilization-sec" class="calc-input" type="number" step="1" min="0" max="59" inputmode="numeric" aria-label="Секунды"></div></div>
 </div>
 <p class="calc-issue-slot" data-issue-for="volumeL" aria-live="polite"></p>
 <p class="calc-issue-slot" data-issue-for="strengthVol" aria-live="polite"></p>
@@ -64,7 +64,7 @@ hide:
 <legend>Давление и старт</legend>
 <div class="calc-fields">
 <div class="calc-field"><label for="calc-tank-mmhg">Разрежение в кубе, мм рт. ст.</label><input id="calc-tank-mmhg" class="calc-input" data-path="ssvcSettings.tank_mmhg" type="number" step="1" min="0" max="50" inputmode="numeric"></div>
-<div class="calc-field"><label for="calc-start-delay">Задержка старта, с</label><output id="calc-start-delay" class="calc-input calc-output" data-result="ssvcSettings.start_delay" aria-live="off"></output></div>
+<div class="calc-field"><label for="calc-start-delay">Задержка старта, мин:с</label><output id="calc-start-delay" class="calc-input calc-output" data-result="ssvcSettings.start_delay" aria-live="off"></output></div>
 </div>
 <p class="calc-issue-slot" data-issue-for="ssvcSettings.tank_mmhg" aria-live="polite"></p>
 <p class="calc-hint">Задержка старта вычисляется из стабилизации на шаге 1 и не вводится. Разрежение — уставка для SSVC, на расчёт плана не влияет.</p>

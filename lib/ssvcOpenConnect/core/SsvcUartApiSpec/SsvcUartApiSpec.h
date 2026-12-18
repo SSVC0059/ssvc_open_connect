@@ -49,8 +49,11 @@ constexpr unsigned int HEARTS_TIMER_STEP_SECONDS = 60;
 constexpr unsigned int HEARTS_TIMER_MAX_SECONDS =
     HEARTS_TIMER_MAX_MINUTES * HEARTS_TIMER_STEP_SECONDS;
 
-// start_delay
+// start_delay (UART API: целое число секунд; в UI контроллера — мин:сек)
+constexpr unsigned int START_DELAY_MIN = 0;
 constexpr unsigned int START_DELAY_MAX = 18000;
+constexpr unsigned int START_DELAY_STEP = 1;
+constexpr unsigned int START_DELAY_MAX_MINUTES = START_DELAY_MAX / 60;
 
 // hearts_finish_temp, tails_temp, formula_start_temp
 constexpr float TEMP_MAX = 110.0f;
@@ -193,6 +196,23 @@ inline bool isValidValveBw(int v) {
 /** Проверка release_timer/start_delay: целое в документированном диапазоне. */
 inline bool isValidTimerValue(int v, const unsigned int maxValue) {
     return v >= 0 && static_cast<unsigned int>(v) <= maxValue;
+}
+
+/** Проверка start_delay: целое 0…18000 с. */
+inline bool isValidStartDelay(int v) {
+    return v >= static_cast<int>(START_DELAY_MIN) &&
+           static_cast<unsigned int>(v) <= START_DELAY_MAX;
+}
+
+/** Кламп start_delay к контракту API: целое 0…18000 с. */
+inline unsigned int normalizeStartDelay(int v) {
+    if (v <= static_cast<int>(START_DELAY_MIN)) {
+        return START_DELAY_MIN;
+    }
+    if (static_cast<unsigned int>(v) > START_DELAY_MAX) {
+        return START_DELAY_MAX;
+    }
+    return static_cast<unsigned int>(v);
 }
 
 /** Проверка s_temp: 0..110 */

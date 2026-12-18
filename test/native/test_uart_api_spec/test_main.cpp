@@ -109,6 +109,23 @@ TEST_CASE("SsvcUartApiSpec - HeadsTimer normalization") {
     CHECK(SsvcUartApiSpec::normalizeHeadsTimer(86401) == 86400);
 }
 
+TEST_CASE("SsvcUartApiSpec - StartDelay limits") {
+    // UART API: start_delay — целое число секунд 0…18000 (в интерфейсе может
+    // показываться как 00:00…300:00).
+    CHECK(SsvcUartApiSpec::START_DELAY_MIN == 0);
+    CHECK(SsvcUartApiSpec::START_DELAY_MAX == 18000);
+    CHECK(SsvcUartApiSpec::START_DELAY_STEP == 1);
+    CHECK(SsvcUartApiSpec::START_DELAY_MAX_MINUTES == 300);
+    CHECK(SsvcUartApiSpec::isValidStartDelay(0));
+    CHECK(SsvcUartApiSpec::isValidStartDelay(60));
+    CHECK(SsvcUartApiSpec::isValidStartDelay(18000));
+    CHECK_FALSE(SsvcUartApiSpec::isValidStartDelay(-1));
+    CHECK_FALSE(SsvcUartApiSpec::isValidStartDelay(18001));
+    CHECK(SsvcUartApiSpec::normalizeStartDelay(-5) == 0);
+    CHECK(SsvcUartApiSpec::normalizeStartDelay(1230) == 1230);
+    CHECK(SsvcUartApiSpec::normalizeStartDelay(18001) == 18000);
+}
+
 TEST_CASE("SsvcUartApiSpec - TankMmhg integer limits") {
     // SET tank_mmhg — целое число 0…50 (не float).
     CHECK(SsvcUartApiSpec::isValidTankMmhgInt(0));

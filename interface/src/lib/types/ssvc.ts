@@ -529,6 +529,8 @@ export type SsvcFieldDescriptor = {
 	key: string;
 	label: string;
 	valueType: 'bool' | 'int' | 'float';
+	/** Формат отображения целого поля (например, `mm:ss` для `start_delay`). */
+	display?: string;
 };
 
 export type RelayRuleMetadata = {
@@ -590,7 +592,10 @@ export type Profile = {
 	/** Спиртуозность сырца по показаниям ареометра (%) */
 	strengthVol: number;
 
+	/** Стабилизация, мин: 0…300. Совместимое представление для старых потребителей. */
 	stabilizationMin: number;
+	/** Стабилизация, с: 0…18000. Канонический источник секунд для `start_delay`. */
+	stabilizationSec?: number;
 
 	heads: FractionSettings;
 	late_heads: FractionSettings;

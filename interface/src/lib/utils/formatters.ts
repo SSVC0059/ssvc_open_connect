@@ -31,6 +31,31 @@ function formatNumberRu(value: number, minDigits: number, maxDigits: number): st
 }
 
 /**
+ * Длительность в формате `мм:сс` (минуты:секунды).
+ *
+ * Используется для полей, которые на контроллере и в API измеряются секундами
+ * (`start_delay`, стабилизация), но пользователю удобнее видеть минуты и
+ * секунды. В отличие от `formatDuration`, часы не выделяются: максимум
+ * `start_delay` — 18000 с, то есть `300:00`.
+ */
+export function formatMinutesSeconds(seconds: number): string {
+	if (!Number.isFinite(seconds) || seconds < 0) {
+		return DASH;
+	}
+	const total = Math.round(seconds);
+	const minutes = Math.floor(total / 60);
+	const rest = total % 60;
+	return `${String(minutes).padStart(2, '0')}:${String(rest).padStart(2, '0')}`;
+}
+
+/** Собирает секунды из минут и секунд для полей формата `мм:сс`. */
+export function parseMinutesSeconds(minutes: number, seconds: number): number {
+	const m = Number.isFinite(minutes) ? Math.max(0, Math.trunc(minutes)) : 0;
+	const s = Number.isFinite(seconds) ? Math.max(0, Math.trunc(seconds)) : 0;
+	return m * 60 + s;
+}
+
+/**
  * Длительность в формате `ч:мм:сс`.
  *
  * Ноль — это реальная длительность выключенного этапа, поэтому `0:00:00`.

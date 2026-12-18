@@ -11,6 +11,8 @@ import { describe, expect, it } from 'vitest';
 import {
 	convertSeconds,
 	formatDuration,
+	formatMinutesSeconds,
+	parseMinutesSeconds,
 	formatFlow,
 	formatPercent,
 	formatTemp,
@@ -117,5 +119,31 @@ describe('formatPercent', () => {
 describe('convertSeconds', () => {
 	it('остаётся совместимым для существующих потребителей', () => {
 		expect(convertSeconds(3661)).toBe('1 hour 1 minute 1 second');
+	});
+});
+
+describe('formatMinutesSeconds / parseMinutesSeconds', () => {
+	it.each([
+		[0, '00:00'],
+		[59, '00:59'],
+		[60, '01:00'],
+		[1200, '20:00'],
+		[1230, '20:30'],
+		[18000, '300:00']
+	])('formatMinutesSeconds(%i) → %s', (seconds, expected) => {
+		expect(formatMinutesSeconds(seconds)).toBe(expected);
+	});
+
+	it.each([[-1, '—'], [Number.NaN, '—'], [Number.POSITIVE_INFINITY, '—']])(
+		'formatMinutesSeconds(%s) → %s',
+		(seconds, expected) => {
+			expect(formatMinutesSeconds(seconds)).toBe(expected);
+		}
+	);
+
+	it('parseMinutesSeconds собирает минуты и секунды', () => {
+		expect(parseMinutesSeconds(20, 30)).toBe(1230);
+		expect(parseMinutesSeconds(0, 5)).toBe(5);
+		expect(parseMinutesSeconds(-1, -2)).toBe(0);
 	});
 });

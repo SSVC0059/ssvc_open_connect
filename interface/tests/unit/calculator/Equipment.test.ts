@@ -214,10 +214,11 @@ describe('CalculatorStepEquipment: текущие настройки SSVC в р�
 		expect(draft.ssvcSettings.heads).toEqual([1.2, 90]);
 		expect(draft.ssvcSettings.late_heads).toEqual([0.8, 45]);
 		expect(draft.ssvcSettings.tank_mmhg).toBe(3);
+		expect(draft.stabilizationSec).toBe(600);
 		expect(draft.stabilizationMin).toBe(10);
 	});
 
-	it('сброс задержки старта переводит секунды SSVC в минуты с сотыми', async () => {
+	it('сброс задержки старта сохраняет точные секунды и синхронные минуты', async () => {
 		const user = userEvent.setup();
 		const settings = currentSettings();
 		settings.start_delay = 650;
@@ -229,7 +230,8 @@ describe('CalculatorStepEquipment: текущие настройки SSVC в р�
 		const reset = screen.getByTestId('ssvc-current-start_delay').querySelector('button');
 		expect(reset).toBeTruthy();
 		await user.click(reset!);
-		expect(draft.stabilizationMin).toBe(10.83);
+		expect(draft.stabilizationSec).toBe(650);
+		expect(draft.stabilizationMin).toBeCloseTo(650 / 60, 10);
 	});
 
 	it('во время загрузки показывает ожидание', () => {
@@ -274,5 +276,16 @@ describe('CalculatorStepEquipment: текущие настройки SSVC в р�
 
 		// Поля совпадают с SSVC — сброс периода не предлагается.
 		expect(screen.getByTestId('ssvc-current-period-heads').querySelector('button')).toBeNull();
+	});
+});
+
+describe('CalculatorStepEquipment: задержка старта', () => {
+	it('задержка старта показывается в формате мин:сек', () => {
+		const profile = createDefaultProfile();
+		profile.stabilizationMin = 20;
+		profile.stabilizationSec = 1230;
+		renderEquipment(profile);
+
+		expect(screen.getByTestId('start-delay-value')).toHaveTextContent('20:30');
 	});
 });
