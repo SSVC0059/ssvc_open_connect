@@ -59,6 +59,7 @@ async function setNumber(
 	const input = screen.getByLabelText(label) as HTMLInputElement;
 	await user.clear(input);
 	await user.type(input, value);
+	await user.tab();
 }
 
 describe('ProfileEditor: блокирующая валидация шага 1', () => {
@@ -134,7 +135,7 @@ describe('ProfileEditor: блокирующая валидация шага 1', 
 			expect(screen.getByRole('button', { name: ACTION_LABELS.next })).toBeDisabled()
 		);
 		expect(screen.getByLabelText(/Мощность нагрева/)).toHaveValue(0);
-		expect(screen.getByLabelText(/Стабилизация/)).toHaveValue(35);
+		expect(screen.getByLabelText(/Стабилизация/)).toHaveValue('35');
 
 		await setNumber(user, /Мощность нагрева/, '3');
 
@@ -142,6 +143,6 @@ describe('ProfileEditor: блокирующая валидация шага 1', 
 			expect(screen.getByRole('button', { name: ACTION_LABELS.next })).toBeEnabled()
 		);
 		expect(screen.getByLabelText(/Объём заливки/)).toHaveValue(18);
-		expect(screen.getByLabelText(/Стабилизация/)).toHaveValue(35);
+		expect(screen.getByLabelText(/Стабилизация/)).toHaveValue('35');
 	});
 });

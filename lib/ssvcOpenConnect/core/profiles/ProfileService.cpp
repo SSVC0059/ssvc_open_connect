@@ -1,6 +1,8 @@
 #include "ProfileService.h"
 #include "commons/JsonSpiRamAllocator.h"
 #include "core/ReadOnlyMode/ReadOnlyMode.h"
+#include "core/SsvcSettings/SsvcSettings.h"
+#include "core/SsvcUartApiSpec/SsvcUartApiSpec.h"
 #include <ctime>
 #include <ArduinoJson.h>
 #include <set>
@@ -761,7 +763,8 @@ void ProfileService::getProfileListAsJson(String& dest) const {
     serializeJson(doc, dest);
 }
 
-bool ProfileService::saveCurrentSettingsToProfile(const String& profileId) const {
+bool ProfileService::saveCurrentSettingsToProfile(
+    const String& profileId, const JsonObject& rootOverrides) const {
     const std::lock_guard<std::recursive_mutex> lock(_mutex);
     // 1. Убедимся, что профиль существует
     if (!_profileFileExists(profileId)) {
@@ -795,10 +798,51 @@ bool ProfileService::saveCurrentSettingsToProfile(const String& profileId) const
         return false;
     }
 
-    // 3. Вызовем существующий метод, который перезапишет файл профиля текущими настройками
-    // Он также обновит 'createdAt', что логично для операции "сохранить".
+    // 3. Читаем текущий файл профиля: рецепт (содержимое не-SSVC секций)
+    // должен сохраниться, а секции наблюдателей будут обновлены ниже.
+    JsonSpiRamAllocator jsonAllocRoot;
+    JsonDocument profileDoc(&jsonAllocRoot);
+    const String filePath = String(_profilesDir) + "/" + profileId + ".json";
+    File profileFile = _fs->open(filePath, "r");
+    if (!profileFile) {
+        ESP_LOGE(TAG, "Cannot read profile file '%s.json' for save", profileId.c_str());
+        return false;
+    }
+    const DeserializationError deserError = deserializeJson(profileDoc, profileFile);
+    profileFile.close();
+    if (deserError) {
+        ESP_LOGE(TAG, "Failed to deserialize profile '%s.json': %s", profileId.c_str(), deserError.c_str());
+        return false;
+    }
+
+    JsonObject root = profileDoc.as<JsonObject>();
+    for (const auto& observer : _observers) {
+        root.remove(observer->getProfileKey());
+    }
+    const bool hasStabilizationOverride =
+        !rootOverrides.isNull() &&
+        (rootOverrides["stabilizationSec"].is<int>() ||
+         rootOverrides["stabilizationSec"].is<float>());
+    if (!rootOverrides.isNull()) {
+        for (JsonPair kv : rootOverrides) {
+            root[kv.key()] = kv.value();
+        }
+    }
+    // Без явного override синхронизируем корневые секунды стабилизации с
+    // текущим start_delay контроллера: иначе после «Актуализировать» или
+    // сохранения настроек SSVC в профиле осталось бы старое значение из
+    // прошлого сохранения, и модель снова взяла бы его вместо нового.
+    if (!hasStabilizationOverride) {
+        const unsigned int currentStartDelay = SsvcSettings::init().getStartDelay();
+        if (SsvcUartApiSpec::isValidStartDelay(static_cast<int>(currentStartDelay))) {
+            root["stabilizationSec"] = currentStartDelay;
+            root["stabilizationMin"] =
+                static_cast<float>(currentStartDelay) / 60.0f;
+        }
+    }
+
     ESP_LOGI(TAG, "Saving current settings to profile ID '%s' (Name: %s)", profileId.c_str(), currentName.c_str());
-    return _createOrUpdateProfile(profileId, currentName, JsonObject());
+    return _createOrUpdateProfile(profileId, currentName, root);
 }
 
 bool ProfileService::updateProfileContent(const String& profileId, const JsonObject& content) const {

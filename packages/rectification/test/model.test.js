@@ -3064,3 +3064,51 @@ test('Task 9/D3: stabilizationMin=600 — STABILIZATION_RANGE, feasible=false, s
   );
   assert.ok(!/Infinity|NaN/.test(JSON.stringify(result)));
 });
+
+test('Task 9/D3: stabilizationSec — точные секунды, приоритет над stabilizationMin', () => {
+  const profile = createDefaultProfile();
+  profile.stabilizationMin = 20;
+  profile.stabilizationSec = 1230; // 20:30
+  const result = model.calculateProcess(profile);
+
+  assert.equal(result.analytics.feasible, true, JSON.stringify(result.analytics.issues));
+  assert.equal(result.analytics.stabilizationSec, 1230);
+  assert.equal(result.ssvcSettings.start_delay, 1230);
+  assert.equal(result.stabilizationSec, 1230);
+  assert.equal(result.stabilizationMin, 20.5);
+});
+
+test('Task 9/D3: старый профиль без stabilizationSec — fallback из stabilizationMin', () => {
+  const profile = createDefaultProfile();
+  delete profile.stabilizationSec;
+  profile.stabilizationMin = 7;
+  const result = model.calculateProcess(profile);
+
+  assert.equal(result.analytics.stabilizationSec, 420);
+  assert.equal(result.ssvcSettings.start_delay, 420);
+  assert.equal(result.stabilizationSec, 420);
+});
+
+test('Task 9/D3: stabilizationSec вне 0…18000 — STABILIZATION_RANGE', () => {
+  const profile = createDefaultProfile();
+  profile.stabilizationMin = 20;
+  profile.stabilizationSec = 18001;
+  const result = model.calculateProcess(profile);
+
+  assert.equal(result.analytics.feasible, false);
+  const range = result.analytics.issues.find((issue) => issue.code === 'STABILIZATION_RANGE');
+  assert.ok(range, JSON.stringify(result.analytics.issues));
+  assert.equal(range.field, 'stabilizationSec');
+});
+
+test('Task 9/D3: дробный stabilizationSec — STABILIZATION_RANGE', () => {
+  const profile = createDefaultProfile();
+  profile.stabilizationSec = 1230.5;
+  const result = model.calculateProcess(profile);
+
+  assert.equal(result.analytics.feasible, false);
+  const range = result.analytics.issues.find(
+    (issue) => issue.code === 'STABILIZATION_RANGE' && issue.field === 'stabilizationSec',
+  );
+  assert.ok(range, JSON.stringify(result.analytics.issues));
+});

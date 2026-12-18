@@ -27,6 +27,8 @@ public:
     const char* key;
     const char* label;
     SsvcFieldValueType valueType;
+    /** Необязательный формат отображения (например, "mm:ss" для длительностей). */
+    const char* display;
   };
 
   static RelayRuleEngine& getInstance();

@@ -125,6 +125,14 @@ const formatTime = (s) => {
 	return new Date(s * 1000).toISOString().substring(11, 19);
 };
 
+const formatMinutesSeconds = (s) => {
+	if (!Number.isFinite(s) || s < 0) return '00:00';
+	const total = Math.round(s);
+	const m = Math.floor(total / 60);
+	const sec = total % 60;
+	return `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+};
+
 function buildFreshDefaults() {
 	const p = deepClone(createDefaultProfile());
 	return p;
@@ -182,11 +190,16 @@ function renderIssues(profile) {
 
 	document.querySelectorAll('[data-issue-for]').forEach((slot) => {
 		const field = slot.dataset.issueFor;
-		const matched = issues.filter(
-			(issue) =>
-				issue.field === field ||
-				(issue.field && (issue.field.startsWith(`${field}.`) || issue.field.startsWith(`${field}[`)))
-		);
+		const matched = issues.filter((issue) => {
+			const issueField =
+				issue.field === 'stabilizationSec' ? 'stabilizationMin' : issue.field;
+			return (
+				issueField === field ||
+				(issueField &&
+					(issueField.startsWith(`${field}.`) ||
+						issueField.startsWith(`${field}[`)))
+			);
+		});
 		slot.textContent = matched.map((issue) => issue.message).join(' ');
 	});
 
@@ -238,18 +251,13 @@ function initCalculator() {
 			if (path.endsWith('avgFactor')) return `${Math.round(value * 100)} %`;
 			return `${value.toFixed(1)} °C`;
 		}
-		if (path === 'ssvcSettings.start_delay') {
-			return formatTime(value);
+		if (path === 'ssvcSettings.start_delay' || path === 'analytics.stabilizationSec') {
+			return formatMinutesSeconds(value);
 		}
 		if (/^ssvcSettings\.(heads|late_heads|hearts|tails)\.0$/.test(path)) {
 			return `${Number(value).toFixed(2)} с`;
 		}
-		if (
-			path.includes('timer') ||
-			path.includes('Time') ||
-			path.includes('process') ||
-			path.includes('stabilizationSec')
-		) {
+		if (path.includes('timer') || path.includes('Time') || path.includes('process')) {
 			return formatTime(value);
 		}
 		if (path.includes('Ratio') || path.includes('Temp') || path.includes('kpn')) {
@@ -300,6 +308,26 @@ function initCalculator() {
 			}
 			setValueByPath(currentParams, el.dataset.path, val);
 		});
+
+		// Стабилизация вводится как минуты + секунды (как на контроллере).
+		// В модель передаём точные секунды через `stabilizationSec`, а
+		// `stabilizationMin` синхронизируем для совместимости и ошибок модели.
+		const stabMinEl = r.querySelector('[data-path="stabilizationMin"]');
+		const stabSecEl = r.querySelector('#calc-stabilization-sec');
+		if (stabMinEl && stabSecEl) {
+			const minRaw = parseFloat(stabMinEl.value);
+			const secRaw = parseFloat(stabSecEl.value);
+			const minutes = Number.isFinite(minRaw) ? Math.max(0, Math.trunc(minRaw)) : 0;
+			const seconds = Number.isFinite(secRaw) ? Math.max(0, Math.trunc(secRaw)) : 0;
+			const total = Math.min(18000, minutes * 60 + seconds);
+			// Документный калькулятор работает на дефолтах без `stabilizationSec`,
+			// поэтому точные секунды передаём через `stabilizationMin`; модель
+			// округлит их до целых секунд и посчитает `start_delay`.
+			delete currentParams.stabilizationSec;
+			currentParams.stabilizationMin = total / 60;
+			stabMinEl.value = String(Math.floor(total / 60));
+			stabSecEl.value = String(total % 60).padStart(2, '0');
+		}
 
 		try {
 			// В «Авто 92+» начало формулы фиксировано на 92 °C. Переопределяем
@@ -478,6 +506,16 @@ function initCalculator() {
 		}
 	});
 
+	// Минуты/секунды стабилизации: `stabilizationMin` может быть дробным после
+	// расчёта; показываем целые минуты и остаток секунд отдельным полем.
+	const stabMinInit = root.querySelector('[data-path="stabilizationMin"]');
+	const stabSecInit = root.querySelector('#calc-stabilization-sec');
+	if (stabMinInit && stabSecInit) {
+		const total = Math.round((Number(stabMinInit.value) || 0) * 60);
+		stabMinInit.value = String(Math.floor(total / 60));
+		stabSecInit.value = String(total % 60).padStart(2, '0');
+	}
+
 	updateUI();
 
 	// Всегда начинаем с первого шага: и при первом заходе, и после «Сбросить всё».
@@ -496,12 +534,12 @@ function bindDelegatedInputOnce() {
 
 	document.addEventListener('input', (e) => {
 		const t = e.target;
-		if (!t?.dataset?.path) return;
+		if (!t?.dataset?.path && t?.id !== 'calc-stabilization-sec') return;
 		const root = getCalcRoot();
 		if (!root?.contains(t)) return;
 
 		// Только «живой» ввод: синтетические события (inline-хендлеры в index.md) не должны очищать парное поле.
-		if (e.isTrusted) {
+		if (e.isTrusted && t.dataset.path) {
 			if (t.dataset.path === 'heads.targetFlowMlh') {
 				const c = root.querySelector('[data-path="heads.targetCycles"]');
 				if (c) c.value = '';

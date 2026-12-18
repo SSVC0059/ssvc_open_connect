@@ -24,9 +24,8 @@
 	import ResultTimeline from './ResultTimeline.svelte';
 	import { focusCalculatorField } from './calculatorFocus';
 	import { ACTION_LABELS, REVIEW_LABELS } from './calculatorLabels';
-	import { issueNavigationTarget } from './calculatorSchema';
+	import { issueNavigationTarget, stepForField } from './calculatorSchema';
 	import {
-		REVIEW_TIMELINE_STEP,
 		reviewFractionRows,
 		reviewKpnRows,
 		type ReviewCalculatorState
@@ -70,9 +69,12 @@
 		await goToField(target.step, target.field);
 	}
 
-	/** Клик по сегменту таймлайна: шаг «Фракции» и поле стадии. */
+	/**
+	 * Клик по сегменту таймлайна: шаг определяется полем сегмента
+	 * (стабилизация живёт на шаге 1, стадии — на шаге 3).
+	 */
 	async function navigateToSegment(segment: TimelineSegment): Promise<void> {
-		await goToField(REVIEW_TIMELINE_STEP, segment.field);
+		await goToField(stepForField(segment.field), segment.field);
 	}
 </script>
 

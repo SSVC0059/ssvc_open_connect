@@ -618,6 +618,34 @@ test('oc_calculate_plan: settings — готовые пары, recipe — дол
   );
 });
 
+test('oc_calculate_plan: stabilization_sec — целые секунды, приоритет над stabilization_min', async (t) => {
+  const testCtx = await makeTestContext([]);
+  t.after(() => testCtx.cleanup());
+
+  const schema = z.object(calcTools()[0].inputSchema);
+
+  assert.equal(
+    schema.safeParse({ volume_l: 18, strength_pct: 40, stabilization_sec: 1230 }).success,
+    true,
+  );
+  assert.equal(
+    schema.safeParse({ volume_l: 18, strength_pct: 40, stabilization_sec: 1230.5 }).success,
+    false,
+    'дробные секунды — ошибка контракта',
+  );
+
+  const payload = payloadOf(
+    await runTool(calcTools()[0], testCtx.ctx, {
+      volume_l: 18,
+      strength_pct: 40,
+      stabilization_min: 20,
+      stabilization_sec: 1230,
+    }),
+  );
+  assert.equal(payload.settings.start_delay, 1230);
+  assert.equal(payload.plan.timers_sec.heads, payload.settings.heads_timer + 1230);
+});
+
 test('oc_calculate_plan: stabilization_min 0…300 — 600 отвергается, 300 → start_delay=18000', async (t) => {
   const testCtx = await makeTestContext([]);
   t.after(() => testCtx.cleanup());

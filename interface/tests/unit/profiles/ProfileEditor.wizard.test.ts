@@ -113,17 +113,18 @@ describe('ProfileEditor: мастер (Task 11)', () => {
 		const user = await renderWizard();
 
 		const volume = screen.getByLabelText(/Объём заливки/) as HTMLInputElement;
-		const stabilization = screen.getByLabelText(/Стабилизация/) as HTMLInputElement;
+		const stabilizationMinutes = screen.getByLabelText(/Стабилизация/) as HTMLInputElement;
 		await user.clear(volume);
 		await user.type(volume, '25');
-		await user.clear(stabilization);
-		await user.type(stabilization, '45');
+		await user.clear(stabilizationMinutes);
+		await user.type(stabilizationMinutes, '45');
+		await user.tab();
 
 		await user.click(screen.getByRole('button', { name: ACTION_LABELS.next }));
 		await user.click(screen.getByRole('button', { name: ACTION_LABELS.back }));
 
 		expect(screen.getByLabelText(/Объём заливки/)).toHaveValue(25);
-		expect(screen.getByLabelText(/Стабилизация/)).toHaveValue(45);
+		expect(screen.getByLabelText(/Стабилизация/)).toHaveValue('45');
 	});
 
 	it('в режиме «Только чтение» предупреждает, но расчёт и сохранение доступны', async () => {

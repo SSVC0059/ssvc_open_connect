@@ -87,6 +87,9 @@ export const TIMER_STEP = 300;
 /** Максимальная задержка старта (`start_delay`), с. */
 export const START_DELAY_MAX = 18000;
 
+/** Максимальная стабилизация в секундах (совпадает с лимитом `start_delay`). */
+export const STABILIZATION_MAX_SEC = START_DELAY_MAX;
+
 /** Максимальная пропускная способность клапана, мл/ч. */
 export const VALVE_BW_MAX = 20000;
 
@@ -98,6 +101,25 @@ export const PARALLEL_V3_RANGES = 4;
 
 /** Максимальная стабилизация, мин (равна `START_DELAY_MAX`). */
 export const STABILIZATION_MAX_MIN = START_DELAY_MAX / 60;
+
+/**
+ * Канонические секунды стабилизации из профиля.
+ *
+ * Новые профили хранят `stabilizationSec`; старые — только `stabilizationMin`.
+ * Приоритет у секунд, иначе пересчёт из минут.
+ */
+export function resolveStabilizationSeconds(profile) {
+    const source = profile !== null && typeof profile === 'object' ? profile : {};
+    const sec = source.stabilizationSec;
+    if (typeof sec === 'number' && Number.isFinite(sec)) {
+        return Math.round(sec);
+    }
+    const min = source.stabilizationMin;
+    if (typeof min === 'number' && Number.isFinite(min)) {
+        return Math.round(min * 60);
+    }
+    return 0;
+}
 
 // ============================================================================
 // Формула декремента тела (Task 7 / T4) и авто-скорость тела (D5 / T5)

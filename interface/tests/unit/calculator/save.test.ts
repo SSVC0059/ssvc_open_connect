@@ -69,6 +69,18 @@ describe('buildWizardPayload: состав профиля', () => {
 		expect(payload.ssvcSettings.heads_timer).toBeLessThan(calculated.analytics.timers.heads);
 	});
 
+
+	it('stabilizationSec сохраняет секунды и sync-минуты, start_delay в секундах', () => {
+		const draft = makeDraft({ stabilizationMin: 20, stabilizationSec: 1230 });
+		const calculated = model.calculateProcess(draft);
+		const payload = buildWizardPayload(calculated, META);
+
+		expect(calculated.analytics.stabilizationSec).toBe(1230);
+		expect(payload.stabilizationSec).toBe(1230);
+		expect(payload.stabilizationMin).toBe(20.5);
+		expect(payload.ssvcSettings.start_delay).toBe(1230);
+	});
+
 	it('сохраняет id/name/createdAt и правила реле исходного профиля', () => {
 		const relayRules: OpenConnectRelayRules = {
 			schemaVersion: 3,

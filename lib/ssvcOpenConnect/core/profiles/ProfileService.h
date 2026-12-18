@@ -38,7 +38,8 @@ public:
     bool setActiveAndApplyProfile(const String& profileId) const; // Combined method
     bool getProfileContent(const String& profileId, String& dest) const;
     void getProfileListAsJson(String& dest) const;
-    bool saveCurrentSettingsToProfile(const String& profileId) const;
+    bool saveCurrentSettingsToProfile(const String& profileId,
+                                      const JsonObject& rootOverrides = JsonObject()) const;
     bool updateProfileContent(const String& profileId, const JsonObject& content) const;
 
     /** true, если профиль помечен как не применённый к SSVC. */

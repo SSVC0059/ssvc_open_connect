@@ -51,6 +51,16 @@ export function normalizeProfile(savedData: Partial<Profile>): Profile {
 		)
 	};
 
+	// В новых профилях секунды — канонический источник, минуты — совместимое
+	// представление. Старый профиль без `stabilizationSec` не трогаем: модель и
+	// мастер выведут секунды из `stabilizationMin`.
+	if (
+		typeof merged.stabilizationSec === 'number' &&
+		Number.isFinite(merged.stabilizationSec)
+	) {
+		merged.stabilizationMin = merged.stabilizationSec / 60;
+	}
+
 	// Обработка отключенных фракций для математической модели
 	if (!merged.late_heads?.enabled) {
 		if (merged.late_heads) {

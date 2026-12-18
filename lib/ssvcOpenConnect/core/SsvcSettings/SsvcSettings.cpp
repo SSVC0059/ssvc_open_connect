@@ -608,17 +608,19 @@ SsvcSettings::Builder &SsvcSettings::Builder::setTailsTemp(const float _tailsTem
 }
 
 // Start_delay
-//- Описание: Отложенный пуск (время в секундах).
+//- Описание: Отложенный пуск (время в секундах). В интерфейсе контроллера
+//  может отображаться как минуты:секунды, но по UART API — целые секунды.
 //- Синтаксис:
 //"start_delay=<время>"
-//- "<время>" — целое число (например, 6000).
+//- "<время>" — целое число секунд (например, 6000).
 //- Ограничения:
-//- Значение должно быть положительным не более 18000.
+//- Значение в диапазоне 0…18000 с.
 //- Пример:
 //"start_delay=18000"
 SsvcSettings::Builder &SsvcSettings::Builder::setStartDelay(const unsigned int _start_delay) {
   const unsigned int prevStartDelay = settings.start_delay;
-  settings.start_delay = std::min(std::max(_start_delay, static_cast<unsigned int>(0)), static_cast<unsigned int>(18000));
+  settings.start_delay = SsvcUartApiSpec::normalizeStartDelay(
+      static_cast<int>(std::min(_start_delay, SsvcUartApiSpec::START_DELAY_MAX)));
   if (settings.start_delay != prevStartDelay) {
     char buffer[50];
     std::snprintf(buffer, sizeof(buffer), "start_delay=%d", settings.start_delay);
@@ -1229,11 +1231,12 @@ void SsvcSettings::updateStateFromJson(const JsonObject& src) {
 
     if (!settings["start_delay"].isNull()) {
       int val = 0;
-      if (jsonToInt(settings["start_delay"], val) && val >= 0) {
+      if (jsonToInt(settings["start_delay"], val) &&
+          SsvcUartApiSpec::isValidStartDelay(val)) {
         start_delay = static_cast<unsigned int>(val);
       }
     }
-    ESP_LOGV("SsvcSettings", "Обновлен start_delay: %d", start_delay);
+    ESP_LOGV("SsvcSettings", "Обновлен start_delay: %u", start_delay);
 
     if (!settings["hearts_finish_temp"].isNull()) {
       hearts_finish_temp = settings["hearts_finish_temp"].as<float>();
@@ -1667,10 +1670,10 @@ bool SsvcSettings::applySettingsToController(const JsonVariant json) {
 
     if (settings["start_delay"].is<int>() || settings["start_delay"].is<float>()) {
       int val = 0;
-      if (jsonToInt(settings["start_delay"], val) && val >= 0 &&
-          val != static_cast<int>(startDelaySnapshot) &&
-          SsvcUartApiSpec::isValidTimerValue(val, SsvcUartApiSpec::START_DELAY_MAX)) {
-        builder.setStartDelay(val);
+      if (jsonToInt(settings["start_delay"], val) &&
+          SsvcUartApiSpec::isValidStartDelay(val) &&
+          val != static_cast<int>(startDelaySnapshot)) {
+        builder.setStartDelay(static_cast<unsigned int>(val));
       }
     }
 

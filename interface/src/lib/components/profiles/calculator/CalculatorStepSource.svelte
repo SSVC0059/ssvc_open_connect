@@ -15,6 +15,7 @@
 
 	import { formatDuration, formatTemp, formatVolume } from '$lib/utils/formatters';
 	import FormSection from '$lib/components/ui/FormSection.svelte';
+	import MinuteSecondInput from '$lib/components/MinuteSecondInput.svelte';
 
 	import NumberField from './NumberField.svelte';
 	import type { EditableProfile } from './calculatorDraft';
@@ -76,15 +77,30 @@
 			error={errorFor('powerKw')}
 			bind:value={draft.powerKw}
 		/>
-		<NumberField
-			label={fieldLabel('stabilizationMin')}
-			dataField="stabilizationMin"
-			unit={fieldUnit('stabilizationMin')}
-			hint={fieldHint('stabilizationMin')}
-			step={1}
-			error={errorFor('stabilizationMin')}
-			bind:value={draft.stabilizationMin}
-		/>
+		<div class="grid min-w-0 gap-1.5" data-field="stabilizationSec">
+			<label class="text-sm leading-none font-medium" for="calc-stabilization-min">
+				{fieldLabel('stabilizationMin')}
+			</label>
+			<div id="calc-stabilization">
+				<MinuteSecondInput
+					bind:value={draft.stabilizationSec}
+					min={0}
+					max={18000}
+					buttonStep={60}
+					minutesId="calc-stabilization-min"
+				/>
+			</div>
+			{#if fieldHint('stabilizationMin')}
+				<p class="text-base-content/60 text-xs leading-snug">
+					{fieldHint('stabilizationMin')}
+				</p>
+			{/if}
+			{#if errorFor('stabilizationSec') ?? errorFor('stabilizationMin')}
+				<p class="text-error text-xs leading-snug font-medium" role="alert">
+					{errorFor('stabilizationSec') ?? errorFor('stabilizationMin')}
+				</p>
+			{/if}
+		</div>
 	</FormSection>
 
 	<FormSection

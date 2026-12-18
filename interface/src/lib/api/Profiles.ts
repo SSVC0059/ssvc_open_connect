@@ -52,8 +52,15 @@ export async function getProfileContent(id: string ): Promise<Profile | null> {
 	return normalizeProfile(response.data as Partial<Profile>);
 }
 
-export async function saveCurrentSettingsToProfile(id: string): Promise<boolean> {
-	const response = await apiFetch(`/rest/profiles/save`, 'POST', { id });
+export async function saveCurrentSettingsToProfile(
+	id: string,
+	options: { stabilizationSec?: number } = {}
+): Promise<boolean> {
+	const body: Record<string, unknown> = { id };
+	if (typeof options.stabilizationSec === 'number' && Number.isFinite(options.stabilizationSec)) {
+		body.stabilizationSec = Math.round(options.stabilizationSec);
+	}
+	const response = await apiFetch(`/rest/profiles/save`, 'POST', body);
 	return response.success;
 }
 

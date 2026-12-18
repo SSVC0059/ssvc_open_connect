@@ -24,7 +24,13 @@
 
 	import FormSection from '$lib/components/ui/FormSection.svelte';
 	import { SPEED_PERIOD } from '$lib/utils/apiLimits';
-	import { formatFlow, formatPercent, formatRuFixed, formatRuNumber } from '$lib/utils/formatters';
+	import {
+		formatFlow,
+		formatMinutesSeconds,
+		formatPercent,
+		formatRuFixed,
+		formatRuNumber
+	} from '$lib/utils/formatters';
 
 	import NumberField from './NumberField.svelte';
 	import type { EditableProfile } from './calculatorDraft';
@@ -191,9 +197,10 @@
 
 	function resetStartDelay(): void {
 		if (currentDelay !== null) {
-			// Минуты храним с сотыми: модель округляет `stabilizationMin * 60`,
-			// поэтому 2 знаков достаточно, чтобы вернуть точное число секунд.
-			draft.stabilizationMin = Math.round((currentDelay / 60) * 100) / 100;
+			// Канонические секунды — в `stabilizationSec`, минуты синхронно для
+			// старых потребителей и модели (fallback).
+			draft.stabilizationSec = currentDelay;
+			draft.stabilizationMin = currentDelay / 60;
 		}
 	}
 
@@ -450,18 +457,27 @@
 			{/if}
 		</div>
 		<div class="flex min-w-0 flex-col gap-1">
-			<NumberField
-				label={fieldLabel('ssvcSettings.start_delay')}
-				dataField="ssvcSettings.start_delay"
-				unit={fieldUnit('ssvcSettings.start_delay')}
-				hint={fieldHint('ssvcSettings.start_delay')}
-				value={startDelay}
-				readonly
-			/>
+			<div class="grid min-w-0 gap-1.5" data-field="ssvcSettings.start_delay">
+				<span class="text-sm leading-none font-medium">
+					{fieldLabel('ssvcSettings.start_delay')}
+				</span>
+				<output
+					class="input bg-base-200 w-full cursor-not-allowed"
+					aria-label={fieldLabel('ssvcSettings.start_delay')}
+					data-testid="start-delay-value"
+				>
+					{formatMinutesSeconds(startDelay)}
+				</output>
+				{#if fieldHint('ssvcSettings.start_delay')}
+					<p class="text-base-content/60 text-xs leading-snug">
+						{fieldHint('ssvcSettings.start_delay')}
+					</p>
+				{/if}
+			</div>
 			{#if showCurrentSsvc && currentDelay !== null}
 				{@render currentSsvcLine(
 					'start_delay',
-					`SSVC: ${formatRuNumber(currentDelay)} с`,
+					`SSVC: ${formatMinutesSeconds(currentDelay)}`,
 					differences.startDelay,
 					resetStartDelay,
 					`Сбросить «${fieldLabel('ssvcSettings.start_delay')}» на текущее значение SSVC`

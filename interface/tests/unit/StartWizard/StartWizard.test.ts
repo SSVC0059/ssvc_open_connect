@@ -322,7 +322,9 @@ describe('StartWizard', () => {
 		// Иначе при загрузке профиль применится заново и вернёт прежние
 		// значения — так «слетало» время отбора подголовников.
 		await waitFor(() => {
-			expect(saveCurrentSettingsToProfile).toHaveBeenCalledWith('0');
+			expect(saveCurrentSettingsToProfile).toHaveBeenCalledWith('0', {
+				stabilizationSec: 0
+			});
 		});
 	});
 

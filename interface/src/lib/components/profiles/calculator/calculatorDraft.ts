@@ -7,6 +7,7 @@
  * стороне UI, не добавляя второй валидации или значений по умолчанию.
  */
 
+import { resolveStabilizationSeconds } from '@ssvc/rectification';
 import type { RectificationProfile, RectificationSsvcSettings } from '@ssvc/rectification';
 
 /** Настройки SSVC с явно объявленным давлением в кубе (мм рт. ст.). */
@@ -17,6 +18,8 @@ export type EditableSsvcSettings = RectificationSsvcSettings & {
 /** Черновик профиля, поля которого можно безопасно биндить к `<input>`. */
 export type EditableProfile = RectificationProfile & {
 	ssvcSettings: EditableSsvcSettings;
+	/** Всегда заполняется `withEditableDefaults`: секунды — канонический источник. */
+	stabilizationSec: number;
 };
 
 /**
@@ -37,6 +40,12 @@ export function withEditableDefaults(profile: RectificationProfile): EditablePro
 	};
 	delete draft.virtual_bw_late;
 	delete draft.virtual_bw_tails;
+	// Секунды стабилизации — канонический источник точности для `start_delay`.
+	// Старые профили хранят только минуты: вычисляем секунды один раз здесь,
+	// чтобы шаг 1 редактировал их в формате мин:сек, а не терял точность.
+	const stabilizationSec = resolveStabilizationSeconds(draft);
+	draft.stabilizationSec = stabilizationSec;
+	draft.stabilizationMin = stabilizationSec / 60;
 	return draft as EditableProfile;
 }
 

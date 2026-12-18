@@ -431,9 +431,16 @@ curl -X POST http://DEVICE_IP/rest/profiles/set-active \
 ### Тело запроса
 ```json
 {
-  "id": "идентификатор_профиля"
+  "id": "идентификатор_профиля",
+  "stabilizationSec": 1230
 }
 ```
+
+*   `id` (string, required) — идентификатор профиля.
+*   `stabilizationSec` (number, необязательно) — точные секунды стабилизации
+    (`start_delay`, 0…18000). Передаётся, когда `start_delay` изменён в мастере
+    запуска: профиль хранит `stabilizationSec` и синхронный `stabilizationMin`,
+    чтобы не потерять секундную точность при следующем открытии калькулятора.
 
 ### Пример запроса (curl)
 
@@ -441,7 +448,7 @@ curl -X POST http://DEVICE_IP/rest/profiles/set-active \
 curl -X POST http://DEVICE_IP/rest/profiles/save \
      -H "Authorization: Bearer YOUR_AUTH_TOKEN" \
      -H "Content-Type: application/json" \
-     -d '{"id": "2"}'
+     -d '{"id": "2", "stabilizationSec": 1230}'
 ```
 
 ### Ответы

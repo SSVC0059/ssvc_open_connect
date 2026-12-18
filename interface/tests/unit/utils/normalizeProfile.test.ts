@@ -37,6 +37,14 @@ describe('normalizeProfile: нули не заменяются дефолтам�
 		expect(profile.ssvcSettings.hearts_timer).toBe(600);
 	});
 
+
+	it('синхронизирует stabilizationMin из stabilizationSec для новых профилей', () => {
+		const saved = { stabilizationMin: 20, stabilizationSec: 1230 } as unknown as Partial<Profile>;
+		const profile = normalizeProfile(saved);
+		expect(profile.stabilizationMin).toBe(20.5);
+		expect(profile.stabilizationSec).toBe(1230);
+	});
+
 	it('мигрирует старые правила реле: tank_mmhg floatEquals → intEquals, hearts_timer минуты → секунды', () => {
 		const saved = {
 			openConnectRelayRules: {

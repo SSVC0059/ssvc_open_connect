@@ -33,6 +33,9 @@ function buildProfile(args: Record<string, any>): any {
   profile.volumeL = args.volume_l;
   profile.strengthVol = args.strength_pct;
   profile.stabilizationMin = args.stabilization_min ?? profile.stabilizationMin;
+  if (args.stabilization_sec !== undefined) {
+    profile.stabilizationSec = args.stabilization_sec;
+  }
 
   profile.heads.enabled = args.heads_enabled ?? profile.heads.enabled;
   profile.heads.percent = args.heads_percent ?? profile.heads.percent;
@@ -194,6 +197,13 @@ export const ocCalculatePlan = defineTool({
         'Стабилизация, мин: 0…300 (как в модели). Верхняя граница = start_delay ≤ 18000 с, ' +
           'поэтому кламп не нужен; больше 300 — ошибка STABILIZATION_RANGE модели',
       ),
+    stabilization_sec: z
+      .number()
+      .int()
+      .min(0)
+      .max(18000)
+      .optional()
+      .describe('Стабилизация, с: 0…18000 (точный формат API start_delay; приоритетнее stabilization_min)'),
     heads_percent: percent.optional().describe('Головы, % от АС'),
     late_heads_percent: percent.optional().describe('Подголовники, % от АС'),
     hearts_percent: percent.optional().describe('Тело, % от АС (если не задана температура)'),

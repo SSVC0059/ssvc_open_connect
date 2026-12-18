@@ -162,6 +162,19 @@ describe('CalculatorStepReview: «Перейти»', () => {
 		// Проблема без поля относится к шагу «Проверка» (4): переход есть, поля нет.
 		expect(goTo).toHaveBeenCalledWith(4);
 	});
+
+	it('клик по сегменту стабилизации ведёт на шаг 1, по сегменту голов — на шаг 3', async () => {
+		const user = userEvent.setup();
+		const { state, goTo } = makeState();
+
+		render(CalculatorStepReview, { props: { calculator: state } });
+		await user.click(screen.getByTestId('timeline-segment-stabilization'));
+
+		expect(goTo).toHaveBeenLastCalledWith(1);
+
+		await user.click(screen.getByTestId('timeline-segment-heads'));
+		expect(goTo).toHaveBeenLastCalledWith(3);
+	});
 });
 
 describe('CalculatorStepReview: карточки', () => {
