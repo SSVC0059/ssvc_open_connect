@@ -84,6 +84,7 @@ MCP-клиент  ──HTTP(/mcp)──▶  MCP-сервер  ──HTTP(:80)�
 
 - [Установка и обновление](install.md)
 - [Подключение клиентов](connect.md)
+- [MCP SuperAssistant и DeepSeek](superassistant-deepseek.md)
 - [Настройка](configuration.md)
 - [Инструменты](tools.md)
 - [Диагностика](troubleshooting.md)
