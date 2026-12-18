@@ -103,6 +103,7 @@ nav:
       - "Обзор": mcp/index.md
       - "Установка и обновление": mcp/install.md
       - "Подключение клиентов": mcp/connect.md
+      - "MCP SuperAssistant + DeepSeek": mcp/superassistant-deepseek.md
       - "Настройка": mcp/configuration.md
       - "Инструменты": mcp/tools.md
       - "Диагностика": mcp/troubleshooting.md
