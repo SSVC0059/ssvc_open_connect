@@ -29,7 +29,8 @@ vi.mock('$lib/api/ssvcApi', () => ({
 			return () => {};
 		}
 	},
-	fetchRelayRuleMetadata: vi.fn()
+	fetchRelayRuleMetadata: vi.fn(),
+	fetchSettings: vi.fn().mockResolvedValue(undefined)
 }));
 
 function makeProfileInfo(): Profile {

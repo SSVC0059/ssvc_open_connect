@@ -13,9 +13,11 @@ import userEvent from '@testing-library/user-event';
 import { createDefaultProfile } from '@ssvc/rectification';
 
 import ProfileEditor from '$lib/components/profiles/ProfileEditor.svelte';
+import { fetchSettings } from '$lib/api/ssvcApi';
 import { ACTION_LABELS } from '$lib/components/profiles/calculator/calculatorLabels';
 import { readOnly } from '$lib/stores/readOnly';
 import type { Profile } from '$lib/types/ssvc';
+import { createMockSsvcSettings } from '../../lib/createMockSsvcSettings';
 
 vi.mock('$app/state', () => ({
 	page: { url: new URL('http://localhost/'), data: {} }
@@ -29,7 +31,8 @@ vi.mock('$lib/api/ssvcApi', () => ({
 			return () => {};
 		}
 	},
-	fetchRelayRuleMetadata: vi.fn()
+	fetchRelayRuleMetadata: vi.fn(),
+	fetchSettings: vi.fn()
 }));
 
 function makeProfileInfo(): Profile {
@@ -52,7 +55,9 @@ async function renderWizard() {
 
 describe('ProfileEditor: мастер (Task 11)', () => {
 	beforeEach(() => {
+		vi.clearAllMocks();
 		readOnly.set(false);
+		vi.mocked(fetchSettings).mockResolvedValue(createMockSsvcSettings());
 	});
 
 	it('по умолчанию (без параметра) показывает 4 шага, первый активен и сводку', async () => {
@@ -130,5 +135,24 @@ describe('ProfileEditor: мастер (Task 11)', () => {
 		);
 		expect(screen.getByRole('button', { name: ACTION_LABELS.next })).toBeEnabled();
 		expect(screen.getByTestId('calculator-save')).toBeEnabled();
+	});
+
+	it('в режиме «Только чтение» на шаге «Оборудование» показывает текущие настройки SSVC', async () => {
+		readOnly.set(true);
+		vi.mocked(fetchSettings).mockResolvedValue(
+			createMockSsvcSettings({
+				valve_bw: [6500, 11500, 6800],
+				heads: [1.2, 90]
+			})
+		);
+		const user = await renderWizard();
+
+		await user.click(screen.getByRole('button', { name: ACTION_LABELS.next }));
+
+		await waitFor(() => {
+			expect(screen.getByTestId('ssvc-current-summary')).toBeInTheDocument();
+		});
+		expect(screen.getByTestId('ssvc-current-valve_bw-0')).toHaveTextContent('6 500 мл/ч');
+		expect(screen.getByTestId('ssvc-current-period-heads')).toHaveTextContent('1,2 / 90 с');
 	});
 });
