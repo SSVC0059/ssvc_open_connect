@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { createDefaultProfile, DistillationCycleModel } from '$lib/actions/DistillationCycleModel';
 	import { getProfileContent } from '$lib/api/Profiles';
+	import { fetchSettings } from '$lib/api/ssvcApi';
 	import { normalizeFormulaStartTemp } from '$lib/actions/rectificationRules';
-	import type { Profile } from '$lib/types/ssvc';
+	import type { Profile, SsvcSettings } from '$lib/types/ssvc';
 	import type { RectificationProfile } from '@ssvc/rectification';
 	import { page } from '$app/state';
 	import { readOnly } from '$lib/stores/readOnly';
@@ -63,6 +64,43 @@
 	const showRelayTab = $derived(
 		!!(page.data as { features?: Record<string, unknown> }).features?.openConnectUserRelays
 	);
+
+	/**
+	 * Текущие настройки SSVC нужны только в режиме «Только чтение»: мастер
+	 * считает профиль по модели, и без фактических значений контроллера
+	 * не видно, что они отличаются от расчётных.
+	 */
+	let currentSsvcSettings = $state<SsvcSettings | null>(null);
+	let currentSsvcLoading = $state(false);
+	let currentSsvcRequestId = 0;
+
+	async function loadCurrentSsvc(): Promise<void> {
+		const requestId = ++currentSsvcRequestId;
+		currentSsvcLoading = true;
+		try {
+			const settings = await fetchSettings();
+			if (requestId !== currentSsvcRequestId) return;
+			currentSsvcSettings = settings ?? null;
+		} catch (err) {
+			if (requestId !== currentSsvcRequestId) return;
+			currentSsvcSettings = null;
+			console.error('Не удалось загрузить текущие настройки SSVC', err);
+		} finally {
+			if (requestId === currentSsvcRequestId) {
+				currentSsvcLoading = false;
+			}
+		}
+	}
+
+	$effect(() => {
+		if ($readOnly) {
+			void loadCurrentSsvc();
+		} else {
+			currentSsvcRequestId += 1;
+			currentSsvcSettings = null;
+			currentSsvcLoading = false;
+		}
+	});
 
 	async function loadProfile(id: string) {
 		isLoading = true;
@@ -147,6 +185,9 @@
 				onDraftChange={handleWizardDraft}
 				onSave={handleWizardSave}
 				{onCancel}
+				showCurrentSsvc={$readOnly}
+				currentSsvcSettings={$readOnly ? currentSsvcSettings : null}
+				currentSsvcLoading={$readOnly && currentSsvcLoading}
 			/>
 		{:else}
 			<ProfileOpenConnectRelayTab sourceProfile={sourceProfile} />

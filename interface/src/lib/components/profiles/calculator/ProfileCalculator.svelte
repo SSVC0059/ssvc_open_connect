@@ -11,6 +11,7 @@
 	 */
 
 	import type { RectificationProfile, CalcIssue } from '@ssvc/rectification';
+	import type { SsvcSettings } from '$lib/types/ssvc';
 	import { tick } from 'svelte';
 
 	import CalculatorProgress from './CalculatorProgress.svelte';
@@ -41,9 +42,23 @@
 		onSave?: (draft: RectificationProfile) => void;
 		/** Отмена редактирования: кнопка живёт в общей нижней панели. */
 		onCancel?: () => void;
+		/** Режим «Только чтение»: показывать текущие настройки SSVC на шаге «Оборудование». */
+		showCurrentSsvc?: boolean;
+		/** Текущие настройки SSVC из `/rest/settings`. */
+		currentSsvcSettings?: SsvcSettings | null;
+		/** Идёт загрузка текущих настроек SSVC. */
+		currentSsvcLoading?: boolean;
 	}
 
-	let { initialProfile, onDraftChange, onSave, onCancel }: Props = $props();
+	let {
+		initialProfile,
+		onDraftChange,
+		onSave,
+		onCancel,
+		showCurrentSsvc = false,
+		currentSsvcSettings = null,
+		currentSsvcLoading = false
+	}: Props = $props();
 
 	const calculator = createCalculatorState({ initialProfile });
 
@@ -165,6 +180,9 @@
 						ssvcSettings={calculator.calculated.ssvcSettings}
 						feasible={calculator.feasible}
 						{startDelay}
+						{showCurrentSsvc}
+						{currentSsvcSettings}
+						{currentSsvcLoading}
 						onShowIssues={(issues, title) => (issuesDialog = { issues, title })}
 					/>
 				{:else if calculator.step === 3}

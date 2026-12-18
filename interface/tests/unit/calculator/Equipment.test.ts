@@ -24,10 +24,16 @@ import {
 } from '$lib/components/profiles/calculator/calculatorLabels';
 import { asEditableProfile } from '$lib/components/profiles/calculator/calculatorDraft';
 import { createCalculatorState } from '$lib/components/profiles/calculator/calculatorState.svelte.js';
+import { createMockSsvcSettings } from '../../lib/createMockSsvcSettings';
 
 function renderEquipment(
 	profile: RectificationProfile = createDefaultProfile(),
-	options: { onShowIssues?: (issues: readonly CalcIssue[], title: string) => void } = {}
+	options: {
+		onShowIssues?: (issues: readonly CalcIssue[], title: string) => void;
+		showCurrentSsvc?: boolean;
+		currentSsvcSettings?: ReturnType<typeof createMockSsvcSettings> | null;
+		currentSsvcLoading?: boolean;
+	} = {}
 ) {
 	const state = createCalculatorState({ initialProfile: profile });
 	const draft = asEditableProfile(state.draft);
@@ -38,7 +44,10 @@ function renderEquipment(
 			startDelay: state.calculated.ssvcSettings.start_delay ?? 0,
 			ssvcSettings: state.calculated.ssvcSettings,
 			feasible: state.feasible,
-			onShowIssues: options.onShowIssues
+			onShowIssues: options.onShowIssues,
+			showCurrentSsvc: options.showCurrentSsvc,
+			currentSsvcSettings: options.currentSsvcSettings,
+			currentSsvcLoading: options.currentSsvcLoading
 		}
 	});
 	return { state, draft };
@@ -125,5 +134,145 @@ describe('CalculatorStepEquipment: периоды ШИМ', () => {
 			)
 		).toBe(true);
 		expect(screen.getByTestId('period-issues-heads')).toHaveTextContent(ISSUE_LABELS.warning);
+	});
+});
+
+describe('CalculatorStepEquipment: текущие настройки SSVC в режиме чтения', () => {
+	const currentSettings = () =>
+		createMockSsvcSettings({
+			valve_bw: [6500, 11500, 6800],
+			heads: [1.2, 90],
+			late_heads: [0.8, 45],
+			hearts: [2.1, 10],
+			tails: [0, 2],
+			tank_mmhg: 3,
+			start_delay: 600
+		});
+
+	it('без режима чтения не показывает текущие настройки', () => {
+		renderEquipment(createDefaultProfile(), {
+			currentSsvcSettings: currentSettings()
+		});
+
+		expect(screen.queryByTestId('ssvc-current-summary')).not.toBeInTheDocument();
+		expect(screen.queryByTestId('ssvc-current-valve_bw-0')).not.toBeInTheDocument();
+	});
+
+	it('показывает текущие значения для каждого поля и сбрасывает поле на них', async () => {
+		const user = userEvent.setup();
+		const profile = createDefaultProfile();
+		profile.ssvcSettings.valve_bw[0] = 7000;
+		const { draft } = renderEquipment(profile, {
+			showCurrentSsvc: true,
+			currentSsvcSettings: currentSettings()
+		});
+
+		expect(screen.getByTestId('ssvc-current-summary')).toHaveTextContent('отличия');
+		const valveLine = screen.getByTestId('ssvc-current-valve_bw-0');
+		expect(valveLine).toHaveTextContent('SSVC: 6 500 мл/ч');
+
+		const reset = valveLine.querySelector('button');
+		expect(reset).toBeTruthy();
+		await user.click(reset!);
+		expect(draft.ssvcSettings.valve_bw[0]).toBe(6500);
+	});
+
+	it('сброс периода возвращает оба значения пары из текущих настроек SSVC', async () => {
+		const user = userEvent.setup();
+		const profile = createDefaultProfile();
+		profile.ssvcSettings.heads[1] = 120;
+		const { draft } = renderEquipment(profile, {
+			showCurrentSsvc: true,
+			currentSsvcSettings: currentSettings()
+		});
+
+		const reset = screen.getByTestId('ssvc-current-period-heads').querySelector('button');
+		expect(reset).toBeTruthy();
+		await user.click(reset!);
+
+		expect(draft.ssvcSettings.heads[0]).toBe(1.2);
+		expect(draft.ssvcSettings.heads[1]).toBe(90);
+	});
+
+	it('«сбросить все» применяет все поля шага, включая давление и стабилизацию', async () => {
+		const user = userEvent.setup();
+		const profile = createDefaultProfile();
+		profile.ssvcSettings.tank_mmhg = 0;
+		profile.ssvcSettings.valve_bw = [7000, 12000, 7000];
+		profile.stabilizationMin = 20;
+		const { draft } = renderEquipment(profile, {
+			showCurrentSsvc: true,
+			currentSsvcSettings: currentSettings()
+		});
+
+		const summary = screen.getByTestId('ssvc-current-summary');
+		const resetAll = summary.querySelector('button');
+		expect(resetAll).toBeTruthy();
+		await user.click(resetAll!);
+
+		expect(draft.ssvcSettings.valve_bw).toEqual([6500, 11500, 6800]);
+		expect(draft.ssvcSettings.heads).toEqual([1.2, 90]);
+		expect(draft.ssvcSettings.late_heads).toEqual([0.8, 45]);
+		expect(draft.ssvcSettings.tank_mmhg).toBe(3);
+		expect(draft.stabilizationMin).toBe(10);
+	});
+
+	it('сброс задержки старта переводит секунды SSVC в минуты с сотыми', async () => {
+		const user = userEvent.setup();
+		const settings = currentSettings();
+		settings.start_delay = 650;
+		const { draft } = renderEquipment(createDefaultProfile(), {
+			showCurrentSsvc: true,
+			currentSsvcSettings: settings
+		});
+
+		const reset = screen.getByTestId('ssvc-current-start_delay').querySelector('button');
+		expect(reset).toBeTruthy();
+		await user.click(reset!);
+		expect(draft.stabilizationMin).toBe(10.83);
+	});
+
+	it('во время загрузки показывает ожидание', () => {
+		renderEquipment(createDefaultProfile(), {
+			showCurrentSsvc: true,
+			currentSsvcSettings: null,
+			currentSsvcLoading: true
+		});
+		expect(screen.getByTestId('ssvc-current-summary')).toHaveTextContent('Загрузка');
+	});
+
+	it('без текущих настроек сообщает об их недоступности', () => {
+		renderEquipment(createDefaultProfile(), {
+			showCurrentSsvc: true,
+			currentSsvcSettings: null
+		});
+		expect(screen.getByTestId('ssvc-current-summary')).toHaveTextContent('недоступны');
+	});
+
+	it('показывает расхождение расчётного открытия с текущим SSVC и не предлагает сбросить все', () => {
+		// Все вводимые поля уже совпадают с SSVC, но модель считает другое
+		// открытие — расхождение видно, а сбрасывать нечего.
+		const profile = createDefaultProfile();
+		profile.ssvcSettings.valve_bw = [6500, 11500, 6800];
+		profile.ssvcSettings.heads[1] = 90;
+		profile.ssvcSettings.late_heads[1] = 45;
+		profile.ssvcSettings.hearts[1] = 10;
+		profile.ssvcSettings.tails[1] = 2;
+		profile.ssvcSettings.tank_mmhg = 3;
+		profile.stabilizationMin = 10;
+		renderEquipment(profile, {
+			showCurrentSsvc: true,
+			currentSsvcSettings: currentSettings()
+		});
+
+		const summary = screen.getByTestId('ssvc-current-summary');
+		expect(summary).toHaveTextContent('открытие ≠');
+		expect(summary.querySelector('button')).toBeNull();
+		const openingDiff = screen.getByTestId('ssvc-opening-diff-period-heads');
+		expect(openingDiff).toHaveTextContent('≠');
+		expect(openingDiff).toHaveAttribute('title', expect.stringContaining('1,2 с'));
+
+		// Поля совпадают с SSVC — сброс периода не предлагается.
+		expect(screen.getByTestId('ssvc-current-period-heads').querySelector('button')).toBeNull();
 	});
 });
