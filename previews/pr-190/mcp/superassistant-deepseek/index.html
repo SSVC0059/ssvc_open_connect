@@ -2211,10 +2211,49 @@
   <a href="#3-mcp-openconnect" class="md-nav__link">
     <span class="md-ellipsis">
       
-        3. Подготовьте MCP-сервер OpenConnect
+        3. Скачайте и подготовьте MCP-сервер OpenConnect
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="3. Скачайте и подготовьте MCP-сервер OpenConnect">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-zip-git" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Вариант A — скачать ZIP (без Git)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#b-git" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Вариант B — клонировать через Git
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Соберите сервер
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -2296,7 +2335,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#_1" class="md-nav__link">
+  <a href="#_2" class="md-nav__link">
     <span class="md-ellipsis">
       
         Что дальше
@@ -3387,10 +3426,49 @@
   <a href="#3-mcp-openconnect" class="md-nav__link">
     <span class="md-ellipsis">
       
-        3. Подготовьте MCP-сервер OpenConnect
+        3. Скачайте и подготовьте MCP-сервер OpenConnect
       
     </span>
   </a>
+  
+    <nav class="md-nav" aria-label="3. Скачайте и подготовьте MCP-сервер OpenConnect">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-zip-git" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Вариант A — скачать ZIP (без Git)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#b-git" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Вариант B — клонировать через Git
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Соберите сервер
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
   
 </li>
       
@@ -3472,7 +3550,7 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#_1" class="md-nav__link">
+  <a href="#_2" class="md-nav__link">
     <span class="md-ellipsis">
       
         Что дальше
@@ -3513,6 +3591,8 @@
 <strong>локальный прокси</strong>, который запускает <code>mcp/dist/index.js --stdio</code> и отдаёт инструменты
 по адресу <code>http://localhost:3006/sse</code>. Чат DeepSeek видит инструменты как обычные функции,
 а расширение выполняет их на вашем компьютере и возвращает результат в чат.</p>
+<p>MCP-сервер OpenConnect не входит в комплект расширения и не устанавливается вместе с ним:
+его нужно один раз скачать с GitHub и собрать на своём компьютере (шаг 3).</p>
 <div class="admonition note">
 <p class="admonition-title">Скриншоты</p>
 <p>На скриншотах показан реальный интерфейс расширения, локального прокси и ответ контроллера.
@@ -3555,15 +3635,41 @@ npm -v
 </li>
 </ol>
 <hr>
-<h2 id="3-mcp-openconnect">3. Подготовьте MCP-сервер OpenConnect</h2>
-<p>MCP-сервер лежит в папке <code>mcp/</code> репозитория OpenConnect. Если вы ещё не собирали его:</p>
+<h2 id="3-mcp-openconnect">3. Скачайте и подготовьте MCP-сервер OpenConnect</h2>
+<p>MCP-сервер лежит в папке <code>mcp/</code> репозитория OpenConnect. Нужен весь репозиторий: в <code>mcp/</code>
+находится сам сервер, а в <code>packages/rectification</code> — общая модель расчёта, без которой
+сборка не пройдёт. Скачайте его на компьютер один раз.</p>
+<h3 id="a-zip-git">Вариант A — скачать ZIP (без Git)</h3>
+<ol>
+<li>Откройте репозиторий: <a href="https://github.com/SSVC0059/ssvc_open_connect">https://github.com/SSVC0059/ssvc_open_connect</a>.</li>
+<li>
+<p>Нажмите зелёную кнопку <strong>Code</strong> → <strong>Download ZIP</strong>:</p>
+<p><img alt="Кнопка Code и пункт Download ZIP на GitHub" src="../media/superassistant-download.png"></p>
+</li>
+<li>
+<p>Распакуйте архив и переименуйте папку в <code>C:\OpenConnect</code> так, чтобы внутри неё сразу лежали
+   папки <code>mcp</code>, <code>packages</code>, <code>docs</code> и остальные файлы репозитория:</p>
+<div class="highlight"><pre><span></span><code>C:\OpenConnect\
+├─ mcp\
+├─ packages\
+└─ ...
+</code></pre></div>
+</li>
+</ol>
+<h3 id="b-git">Вариант B — клонировать через Git</h3>
+<p>Если Git установлен, выполните в командной строке:</p>
+<div class="highlight"><pre><span></span><code>git clone https://github.com/SSVC0059/ssvc_open_connect.git C:\OpenConnect
+</code></pre></div>
+<h3 id="_1">Соберите сервер</h3>
+<p>Откройте командную строку и выполните:</p>
 <div class="highlight"><pre><span></span><code><span class="k">cd</span> C:\OpenConnect\mcp
 npm ci
 npm run build
 </code></pre></div>
-<p>После сборки появится файл <code>mcp\dist\index.js</code>. Проверьте, что рядом есть папка <code>mcp\node_modules</code>
-(без неё сервер не запустится).</p>
-<p>Теперь создайте в папке проекта (на уровень выше <code>mcp</code>) файл <strong><code>config.json</code></strong>:</p>
+<p><code>npm ci</code> скачает зависимости (нужен интернет, это может занять пару минут), <code>npm run build</code>
+соберёт <code>dist\index.js</code>. После сборки проверьте, что файл <code>C:\OpenConnect\mcp\dist\index.js</code>
+существует, а рядом есть папка <code>C:\OpenConnect\mcp\node_modules</code> (без неё сервер не запустится).</p>
+<p>Теперь создайте в корне <code>C:\OpenConnect</code> рядом с папкой <code>mcp</code> файл <strong><code>config.json</code></strong>:</p>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
 <span class="w">  </span><span class="nt">"mcpServers"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="nt">"openconnect"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
@@ -3620,8 +3726,8 @@ npm run build
 </div>
 <hr>
 <h2 id="4">4. Запустите локальный прокси</h2>
-<p>Откройте командную строку <strong>в папке, где лежит <code>config.json</code></strong> (например, в корне проекта),
-и выполните:</p>
+<p>Откройте командную строку <strong>в папке, где лежит <code>config.json</code></strong> (в нашем примере —
+<code>C:\OpenConnect</code>), и выполните:</p>
 <div class="highlight"><pre><span></span><code>npx -y @srbhptl39/mcp-superassistant-proxy@latest --config ./config.json --outputTransport sse
 </code></pre></div>
 <p>При первом запуске <code>npx</code> скачает прокси из интернета — это может занять минуту. В окне терминала
@@ -3796,7 +3902,11 @@ npm run build
 </tr>
 <tr>
 <td>В списке нет сервера <code>openconnect</code></td>
-<td>Прокси запущен не из папки с <code>config.json</code> или не нашёл <code>./mcp/dist/index.js</code>. Смотрите вывод терминала прокси.</td>
+<td>Прокси запущен не из папки с <code>config.json</code> или не нашёл <code>./mcp/dist/index.js</code>. Проверьте шаг 3 и запустите прокси из <code>C:\OpenConnect</code>.</td>
+</tr>
+<tr>
+<td>Прокси пишет <code>Cannot find module</code> или <code>ENOENT: ./mcp/dist/index.js</code></td>
+<td>MCP-сервер не скачан или не собран. Выполните шаг 3: скачайте репозиторий в <code>C:\OpenConnect</code> и соберите <code>mcp</code> (<code>npm ci</code>, затем <code>npm run build</code>).</td>
 </tr>
 <tr>
 <td>Прокси пишет <code>Cannot find package</code></td>
@@ -3825,7 +3935,7 @@ npm run build
 </tbody>
 </table>
 <hr>
-<h2 id="_1">Что дальше</h2>
+<h2 id="_2">Что дальше</h2>
 <ul>
 <li>Полный список инструментов и их параметры — <a href="../tools/">Инструменты</a>.</li>
 <li>Настройки MCP-сервера и переменные окружения — <a href="../configuration/">Настройка</a>.</li>
