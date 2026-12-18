@@ -2,12 +2,12 @@
  * Доменный слой профилей ректификации (WP8, mcp-server-agents.md §12).
  *
  * Контракт устройства (mcp-contract-notes.md §B.14, §D.6):
- *  - `GET    /rest/profiles`              → массив `{id,name,createdAt,isApplied}`;
+ *  - `GET    /rest/profiles`              → массив `{id,name,createdAt,isApplied,pendingApply}`;
  *  - `GET    /rest/profiles/active`       → `{id}` | 404;
  *  - `GET    /rest/profiles/content?id=…` → полный профиль;
  *  - `POST   /rest/profiles`              → 201 `{success:true,id}`;
  *  - `POST   /rest/profiles/copy`         → 201 `{success:true,id}` | 409 «source not found»;
- *  - `POST   /rest/profiles/content`      → 200 `{success:"Profile content updated"}`;
+ *  - `POST   /rest/profiles/content`      → 200 `{success:"Profile content updated",pendingApply}`;
  *  - `POST   /rest/profiles/save`         → 200 `{success:true,…}`;
  *  - `POST   /rest/profiles/set-active`   → 200 (делает профиль активным и применяет его);
  *  - `PUT    /rest/profiles/meta`         → 200 `{success:"Profile updated"}`;

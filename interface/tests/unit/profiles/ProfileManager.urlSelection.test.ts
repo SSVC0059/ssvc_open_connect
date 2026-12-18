@@ -5,6 +5,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/svelte';
+import userEvent from '@testing-library/user-event';
 
 const pageUrlRef = vi.hoisted(() => ({
 	href: 'http://test/oc/settings?tab=profiles&profile=2'
@@ -67,7 +68,7 @@ vi.mock('$lib/api/Profiles', () => ({
 }));
 
 import ProfileManager from '$lib/components/profiles/ProfileManager.svelte';
-import { getProfiles } from '$lib/api/Profiles';
+import { getProfiles, setActiveAndApplyProfile } from '$lib/api/Profiles';
 
 const PROFILES = [
 	{ id: '1', name: 'Первый', isApplied: true },
@@ -95,6 +96,32 @@ describe('ProfileManager: выбор профиля из URL', () => {
 
 		await waitFor(() => {
 			expect(screen.getByRole('heading', { level: 3, name: 'Первый' })).toBeInTheDocument();
+		});
+	});
+
+	it('показывает, что активный профиль не применён, и разрешает его применить', async () => {
+		pageUrlRef.href = 'http://test/oc/settings?tab=profiles&profile=1';
+		vi.mocked(getProfiles).mockResolvedValue([
+			{ id: '1', name: 'Первый', isApplied: true, pendingApply: true },
+			{ id: '2', name: 'Второй', isApplied: false, pendingApply: false }
+		] as never);
+		vi.mocked(setActiveAndApplyProfile).mockResolvedValue(true);
+
+		render(ProfileManager);
+
+		await waitFor(() => {
+			expect(screen.getByTestId('profile-pending-apply')).toHaveTextContent(
+				/не применён к контроллеру/
+			);
+		});
+		expect(screen.getAllByText('активен · не применён').length).toBeGreaterThan(0);
+
+		const apply = screen.getByRole('button', { name: /Применить/i });
+		expect(apply).toBeEnabled();
+		await userEvent.setup().click(apply);
+
+		await waitFor(() => {
+			expect(setActiveAndApplyProfile).toHaveBeenCalledWith('1');
 		});
 	});
 });

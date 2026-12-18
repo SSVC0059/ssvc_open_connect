@@ -350,6 +350,9 @@ bool SsvcOpenConnect::maybeApplyBootSsvcProfile() {
     if (ReadOnlyMode::isEnabled()) {
         ESP_LOGW(TAG, "bootProfileApply: режим только чтения включился во время применения — профиль SSVC не отправлен");
     } else {
+        // Настройки SSVC активного профиля дошли до контроллера — снимаем
+        // признак «не применён», если профиль был сохранён в режиме чтения.
+        ProfileService::getInstance()->markActiveProfileApplied();
         ESP_LOGI(TAG, "bootProfileApply: активный профиль SSVC применён после VERSION/GET_SETTINGS");
     }
     return true;

@@ -29,10 +29,15 @@ curl -X GET http://DEVICE_IP/rest/profiles \
 *   **`200 OK`**: Успешный ответ со списком профилей.
     ```json
     [
-      {"id": "0", "name": "Default Profile", "createdAt": "2024-01-01T12:00:00Z", "isApplied": true},
-      {"id": "1", "name": "Profile 1", "createdAt": "2024-01-02T10:30:00Z", "isApplied": false}
+      {"id": "0", "name": "Default Profile", "createdAt": "2024-01-01T12:00:00Z", "isApplied": true, "pendingApply": false},
+      {"id": "1", "name": "Profile 1", "createdAt": "2024-01-02T10:30:00Z", "isApplied": false, "pendingApply": false}
     ]
     ```
+
+    `pendingApply: true` у активного профиля означает, что профиль сохранён, но
+    его настройки SSVC не отправлены на контроллер (например, профиль изменён в
+    режиме «Только чтение»). После успешного применения профиля признак
+    снимается.
 
 ---
 
@@ -215,8 +220,12 @@ curl -X POST http://DEVICE_IP/rest/profiles/content \
 ### Ответы
 *   **`200 OK`**: Содержимое профиля успешно обновлено.
     ```json
-    {"success": "Profile content updated"}
+    {"success": "Profile content updated", "pendingApply": false}
     ```
+
+    В режиме «Только чтение» файл профиля сохраняется, но секция `ssvcSettings`
+    не применяется к контроллеру: для активного профиля возвращается
+    `"pendingApply": true`.
 *   **`400 Bad Request`**: Неверный JSON или отсутствуют поля `id` или `content`.
     ```json
     {"error": "Missing or invalid 'content' field"}

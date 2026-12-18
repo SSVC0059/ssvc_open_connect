@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/stores';
+	import { readOnly } from '$lib/stores/readOnly';
 	import TelegramSettings from './TelegramSettings.svelte';
 	import VkSettings from './VkSettings.svelte';
 	import type { SubsystemsState } from '$lib/types/ssvc';
@@ -20,6 +21,14 @@
 </script>
 
 <div class="flex min-w-0 flex-col gap-5">
+	{#if $readOnly}
+		<div class="alert alert-info alert-soft text-sm" role="note" data-testid="messengers-readonly-note">
+			<span>
+				Режим «Только чтение» ограничивает только запись настроек SSVC. Настройки Telegram и VK
+				остаются доступны для изменения и сохранения.
+			</span>
+		</div>
+	{/if}
 	<section class="space-y-3">
 		<h3 class="text-base-content/50 text-xs font-semibold tracking-wide uppercase">Telegram</h3>
 		<TelegramSettings

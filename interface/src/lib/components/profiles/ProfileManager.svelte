@@ -83,6 +83,9 @@
 	async function loadData() {
 		isLoading = true;
 		try {
+			// Не читаем здесь selectedProfile: loadData вызывается из $effect,
+			// и чтение состояния сделало бы эффект зависимым от выбранного
+			// профиля, а запись в него — бесконечным циклом загрузки.
 			profiles = await getProfiles();
 		} catch (err) {
 			console.error('Ошибка загрузки данных:', err);
@@ -102,10 +105,16 @@
 		try {
 			const success = await setActiveAndApplyProfile(id.toString());
 			if (success) {
-				// Update isApplied flag in local state (единственный источник «активен» в UI)
+				// Update isApplied flag in local state (единственный источник «активен» в UI).
+				// Успешное применение отправляет настройки SSVC, поэтому pendingApply снят.
 				if (profiles) {
-					profiles = profiles.map((p) => ({ ...p, isApplied: p.id === id }));
+					profiles = profiles.map((p) => ({
+						...p,
+						isApplied: p.id === id,
+						pendingApply: false
+					}));
 				}
+				selectedProfile = profiles?.find((p) => p.id === id) ?? selectedProfile;
 				notifications.success('Профиль успешно применен', 5000);
 			} else {
 				notifications.error('Не удалось применить профиль', 5000);
@@ -127,6 +136,9 @@
 			return;
 		}
 
+		// Признак активности есть у редактируемого профиля; в payload мастера
+		// он не входит, поэтому запоминаем до сброса editingProfile.
+		const wasActive = editingProfile?.isApplied === true;
 		try {
 			isLoading = true;
 
@@ -135,7 +147,20 @@
 			if (updateSuccess) {
 				editingProfile = null;
 				await loadData();
-				notifications.success('Профиль успешно сохранен', 5000);
+				const savedProfile = profiles?.find((p) => p.id === updatedProfile.id);
+				selectedProfile = savedProfile ?? selectedProfile;
+				// Сервер помечает активный профиль как pendingApply, если его
+				// настройки SSVC не были отправлены (режим «Только чтение»).
+				// Предупреждаем явно, чтобы пользователь понимал расхождение
+				// активного профиля с реальными настройками контроллера.
+				if (wasActive && (savedProfile?.pendingApply ?? $readOnly)) {
+					notifications.warning(
+						'Профиль сохранён, но настройки SSVC не применены к контроллеру: включён режим «Только чтение»',
+						7000
+					);
+				} else {
+					notifications.success('Профиль успешно сохранен', 5000);
+				}
 			} else {
 				notifications.error('Ошибка при сохранении содержимого профиля', 5000);
 			}
@@ -351,6 +376,7 @@
 			const success = await saveCurrentSettingsToProfile(profile.id);
 			if (success) {
 				await loadData();
+				selectedProfile = profiles?.find((p) => p.id === profile.id) ?? selectedProfile;
 				// Содержимое профиля изменилось: принудительно перечитываем просмотр.
 				viewerVersion += 1;
 				notifications.success(`Профиль «${profile.name}» записан из настроек контроллера`, 5000);
@@ -432,10 +458,20 @@
 								<span class="truncate">{profile.name}</span>
 								{#if profile.isApplied}
 									<span
-										class="text-success ml-auto flex shrink-0 items-center gap-1 text-[0.68rem] font-medium"
+										class="{profile.pendingApply
+											? 'text-warning'
+											: 'text-success'} ml-auto flex shrink-0 items-center gap-1 text-[0.68rem] font-medium"
+										title={profile.pendingApply
+											? 'Активный профиль сохранён, но настройки SSVC не применены к контроллеру'
+											: undefined}
 									>
-										<span class="bg-success size-1.5 rounded-full" aria-hidden="true"></span>
-										активен
+										<span
+											class="{profile.pendingApply
+												? 'bg-warning'
+												: 'bg-success'} size-1.5 rounded-full"
+											aria-hidden="true"
+										></span>
+										{profile.pendingApply ? 'активен · не применён' : 'активен'}
 									</span>
 								{/if}
 							</button>
@@ -462,13 +498,19 @@
 					<div class="flex min-w-0 items-center gap-2">
 						<h3 class="truncate text-lg font-semibold">{selectedProfile.name}</h3>
 						{#if selectedProfile.isApplied}
-							<span class="badge badge-success badge-sm">активен</span>
+							<span
+								class="badge badge-sm {selectedProfile.pendingApply
+									? 'badge-warning'
+									: 'badge-success'}"
+							>
+								{selectedProfile.pendingApply ? 'активен · не применён' : 'активен'}
+							</span>
 						{/if}
 					</div>
 					<!-- Действия выбранного профиля. Кластер прижат вправо: скрытие
 					     «Применить» у активного профиля не сдвигает соседние кнопки. -->
 					<div class="flex items-center gap-1">
-						{#if !selectedProfile.isApplied}
+						{#if !selectedProfile.isApplied || selectedProfile.pendingApply}
 							<button
 								type="button"
 								class="btn btn-sm gap-1"
@@ -478,7 +520,9 @@
 									? 'Режим «Только чтение»: применение профиля к SSVC запрещено'
 									: !$readOnlyInitialized
 										? 'Проверка режима «Только чтение»…'
-										: undefined}
+										: selectedProfile.pendingApply
+											? 'Применить активный профиль к SSVC'
+											: undefined}
 							>
 								<IconCheck class="size-4 shrink-0" />
 								Применить
@@ -547,6 +591,29 @@
 						</div>
 					</div>
 				</div>
+					{#if selectedProfile.pendingApply || ($readOnly && selectedProfile.isApplied)}
+						<div
+							class="alert alert-warning alert-soft mb-4 text-sm"
+							role="status"
+							data-testid="profile-pending-apply"
+						>
+							<span>
+								{#if selectedProfile.pendingApply}
+									{#if $readOnly}
+										Активный профиль сохранён, но его настройки SSVC не применены к контроллеру:
+										включён режим «Только чтение». Файл профиля обновлён; после выключения режима
+										нажмите «Применить».
+									{:else}
+										Активный профиль не применён к контроллеру: его настройки SSVC не были
+										отправлены. Нажмите «Применить», чтобы синхронизировать контроллер.
+									{/if}
+								{:else}
+									Режим «Только чтение»: сохранение профиля обновит файл, но его настройки SSVC не
+									будут применены к контроллеру, пока режим включён.
+								{/if}
+							</span>
+						</div>
+					{/if}
 				{#key `${selectedProfile.id}:${viewerVersion}`}
 					<ProfileViewer profileInfo={selectedProfile} />
 				{/key}

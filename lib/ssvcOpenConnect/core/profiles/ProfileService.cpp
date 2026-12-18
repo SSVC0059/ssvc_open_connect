@@ -69,6 +69,7 @@ void ProfileService::begin(FS* fs) {
                     newProfile["name"] = "Profile " + profileId;
                     newProfile["createdAt"] = getCurrentTimestamp();
                     newProfile["isApplied"] = false;
+                    newProfile["pendingApply"] = false;
                     metadataModified = true;
                 }
             }
@@ -253,6 +254,7 @@ std::vector<ProfileMetadata> ProfileService::getProfileList() const {
         meta.name = profile["name"].as<String>();
         meta.createdAt = profile["createdAt"].as<String>();
         meta.isApplied = profile["isApplied"].as<bool>();
+        meta.pendingApply = profile["pendingApply"].as<bool>();
         profiles.push_back(meta);
     }
     return profiles;
@@ -374,6 +376,12 @@ bool ProfileService::_createOrUpdateProfile(const String& profileId, const Strin
     for (JsonObject profile : profiles) {
         if (profile["id"].as<String>() == profileId) {
             profile["name"] = displayName;
+            // Актуализация из текущих настроек контроллера (saveCurrentSettingsToProfile)
+            // и пересоздание профиля дают файл, совпадающий с контроллером, поэтому
+            // признак «не применён к SSVC» для активного профиля снимаем.
+            if (profile["isApplied"].as<bool>()) {
+                profile["pendingApply"] = false;
+            }
             profileExistsInMetadata = true;
             break;
         }
@@ -385,6 +393,7 @@ bool ProfileService::_createOrUpdateProfile(const String& profileId, const Strin
         newProfile["name"] = displayName;
         newProfile["createdAt"] = getCurrentTimestamp();
         newProfile["isApplied"] = false; // New profiles are not active by default
+        newProfile["pendingApply"] = false;
     }
 
     return _writeMetadata(metadataDoc);
@@ -436,6 +445,7 @@ bool ProfileService::_addProfileToMetadata(const String& profileId, const String
     newProfile["name"] = displayName;
     newProfile["createdAt"] = getCurrentTimestamp();
     newProfile["isApplied"] = false;
+    newProfile["pendingApply"] = false;
     ESP_LOGI(TAG, "_addProfileToMetadata: New profile metadata added to array.");
 
     return _writeMetadata(metadataDoc);
@@ -568,6 +578,7 @@ bool ProfileService::_clearActiveProfileInternal() const {
     auto profiles = metadataDoc.as<JsonArray>();
     for (JsonObject profile : profiles) {
         profile["isApplied"] = false;
+        profile["pendingApply"] = false;
     }
     return _writeMetadata(metadataDoc);
 }
@@ -584,9 +595,11 @@ bool ProfileService::_setActiveProfileInternal(const String& profileId) const {
     for (JsonObject profile : profiles) {
         if (profile["id"].as<String>() == profileId) {
             profile["isApplied"] = true;
+            profile["pendingApply"] = false;
             profileFound = true;
         } else {
             profile["isApplied"] = false;
+            profile["pendingApply"] = false;
         }
     }
 
@@ -598,6 +611,54 @@ bool ProfileService::_setActiveProfileInternal(const String& profileId) const {
     return _writeMetadata(metadataDoc);
 }
 
+bool ProfileService::_setPendingApplyInternal(const String& profileId, const bool pending) const {
+    JsonSpiRamAllocator jsonAllocPending;
+    JsonDocument metadataDoc(&jsonAllocPending);
+    if (!_readMetadata(metadataDoc)) {
+        return false;
+    }
+
+    auto profiles = metadataDoc.as<JsonArray>();
+    bool profileFound = false;
+    for (JsonObject profile : profiles) {
+        if (profile["id"].as<String>() == profileId) {
+            profile["pendingApply"] = pending;
+            profileFound = true;
+            break;
+        }
+    }
+
+    if (!profileFound) {
+        return false;
+    }
+    return _writeMetadata(metadataDoc);
+}
+
+bool ProfileService::getProfilePendingApply(const String& profileId) const {
+    const std::lock_guard<std::recursive_mutex> lock(_mutex);
+    JsonSpiRamAllocator jsonAllocPendingRead;
+    JsonDocument metadataDoc(&jsonAllocPendingRead);
+    if (!_readMetadata(metadataDoc)) {
+        return false;
+    }
+    const JsonArray profiles = metadataDoc.as<JsonArray>();
+    for (JsonObject profile : profiles) {
+        if (profile["id"].as<String>() == profileId) {
+            return profile["pendingApply"].as<bool>();
+        }
+    }
+    return false;
+}
+
+bool ProfileService::markActiveProfileApplied() const {
+    const std::lock_guard<std::recursive_mutex> lock(_mutex);
+    const String activeId = getActiveProfileId();
+    if (activeId.isEmpty()) {
+        return false;
+    }
+    return _setPendingApplyInternal(activeId, false);
+}
+
 bool ProfileService::setActiveAndApplyProfile(const String& profileId) const {
     const std::lock_guard<std::recursive_mutex> lock(_mutex);
     if (ReadOnlyMode::isEnabled()) {
@@ -607,6 +668,7 @@ bool ProfileService::setActiveAndApplyProfile(const String& profileId) const {
     ESP_LOGI(TAG, "setActiveAndApplyProfile: Attempting to set profile %s as active and apply it.", profileId.c_str());
 
     const String previousActiveId = getActiveProfileId();
+    const bool previousPending = !previousActiveId.isEmpty() && getProfilePendingApply(previousActiveId);
 
     // 1. Set the profile as active in metadata
     if (!_setActiveProfileInternal(profileId)) {
@@ -622,11 +684,13 @@ bool ProfileService::setActiveAndApplyProfile(const String& profileId) const {
         ESP_LOGE(TAG, "setActiveAndApplyProfile: Failed to apply profile %s — возвращаю прежний активный профиль.", profileId.c_str());
         if (!previousActiveId.isEmpty()) {
             _setActiveProfileInternal(previousActiveId);
+            _setPendingApplyInternal(previousActiveId, previousPending);
         } else {
             _clearActiveProfileInternal();
         }
         return false;
     }
+    _setPendingApplyInternal(profileId, false);
     ESP_LOGI(TAG, "setActiveAndApplyProfile: Profile %s successfully applied.", profileId.c_str());
 
     return true;
@@ -691,6 +755,7 @@ void ProfileService::getProfileListAsJson(String& dest) const {
         profileObj["name"] = meta.name;
         profileObj["createdAt"] = meta.createdAt;
         profileObj["isApplied"] = meta.isApplied;
+        profileObj["pendingApply"] = meta.pendingApply;
     }
 
     serializeJson(doc, dest);
@@ -794,11 +859,32 @@ bool ProfileService::updateProfileContent(const String& profileId, const JsonObj
     }
     profileFileWrite.close();
 
-    // Если профиль активен, применяем его заново.
+    // Если профиль активен, применяем его заново. В режиме «Только чтение»
+    // запрещены только SET в SSVC: файл профиля и остальные секции (в том
+    // числе настройки мессенджеров, порогов и реле) сохраняются, а секция
+    // ssvcSettings пропускается и профиль помечается как не применённый.
     if (getActiveProfileId() == profileId) {
-        ESP_LOGI(TAG, "Profile %s is active. Re-applying settings.", profileId.c_str());
-        if (!_applyProfileInternal(profileId)) {
+        const bool skipSsvc = ReadOnlyMode::isEnabled();
+        ESP_LOGI(TAG, "Profile %s is active. %s", profileId.c_str(),
+                 skipSsvc ? "Re-applying non-SSVC settings (read-only)" : "Re-applying settings.");
+        if (!_applyProfileInternal(profileId, skipSsvc ? "ssvcSettings" : nullptr)) {
+            // Режим чтения мог включиться между проверкой и отправкой SET:
+            // файл профиля уже записан, а секция SSVC не применена. Не теряем
+            // сохранение — помечаем профиль как ожидающий применения.
+            if (!skipSsvc && ReadOnlyMode::isEnabled()) {
+                _setPendingApplyInternal(profileId, true);
+                ESP_LOGI(TAG,
+                         "Profile %s saved while read-only turned on: SSVC settings pending apply",
+                         profileId.c_str());
+                return true;
+            }
             return false;
+        }
+        if (skipSsvc) {
+            _setPendingApplyInternal(profileId, true);
+            ESP_LOGI(TAG, "Profile %s saved in read-only mode: SSVC settings pending apply", profileId.c_str());
+        } else {
+            _setPendingApplyInternal(profileId, false);
         }
     }
 

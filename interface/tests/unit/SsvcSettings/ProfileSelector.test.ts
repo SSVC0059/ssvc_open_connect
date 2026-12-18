@@ -92,4 +92,33 @@ describe('ProfileSelector', () => {
 
 		expect(goto).toHaveBeenCalledWith('/oc/settings?tab=profiles&profile=1');
 	});
+
+	it('помечает активный профиль как не применённый в режиме чтения', async () => {
+		readOnly.set(true);
+		vi.mocked(getProfiles).mockResolvedValue([
+			{ id: '1', name: 'Первый', isApplied: true, pendingApply: true },
+			{ id: '2', name: 'Второй', isApplied: false }
+		] as never);
+		render(ProfileSelector);
+
+		await waitFor(() => {
+			expect(screen.getByText(/не применён/)).toBeInTheDocument();
+		});
+		expect(screen.queryByRole('button', { name: /Применить/i })).not.toBeInTheDocument();
+	});
+
+	it('активный, но не применённый профиль можно применить кнопкой вне режима чтения', async () => {
+		vi.mocked(getProfiles).mockResolvedValue([
+			{ id: '1', name: 'Первый', isApplied: true, pendingApply: true },
+			{ id: '2', name: 'Второй', isApplied: false }
+		] as never);
+		render(ProfileSelector);
+
+		const apply = await screen.findByRole('button', { name: 'Применить выбранный профиль' });
+		await userEvent.setup().click(apply);
+
+		await waitFor(() => {
+			expect(setActiveAndApplyProfile).toHaveBeenCalledWith('1');
+		});
+	});
 });

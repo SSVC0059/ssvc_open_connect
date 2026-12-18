@@ -6,7 +6,7 @@
  * `ProfileCalculator` с сохранением и вкладками редактора.
  */
 
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 
@@ -14,6 +14,7 @@ import { createDefaultProfile } from '@ssvc/rectification';
 
 import ProfileEditor from '$lib/components/profiles/ProfileEditor.svelte';
 import { ACTION_LABELS } from '$lib/components/profiles/calculator/calculatorLabels';
+import { readOnly } from '$lib/stores/readOnly';
 import type { Profile } from '$lib/types/ssvc';
 
 vi.mock('$app/state', () => ({
@@ -50,6 +51,10 @@ async function renderWizard() {
 }
 
 describe('ProfileEditor: мастер (Task 11)', () => {
+	beforeEach(() => {
+		readOnly.set(false);
+	});
+
 	it('по умолчанию (без параметра) показывает 4 шага, первый активен и сводку', async () => {
 		await renderWizard();
 
@@ -114,5 +119,16 @@ describe('ProfileEditor: мастер (Task 11)', () => {
 
 		expect(screen.getByLabelText(/Объём заливки/)).toHaveValue(25);
 		expect(screen.getByLabelText(/Стабилизация/)).toHaveValue(45);
+	});
+
+	it('в режиме «Только чтение» предупреждает, но расчёт и сохранение доступны', async () => {
+		readOnly.set(true);
+		await renderWizard();
+
+		expect(screen.getByTestId('profile-editor-readonly-note')).toHaveTextContent(
+			/настройки SSVC не будут применены к контроллеру/
+		);
+		expect(screen.getByRole('button', { name: ACTION_LABELS.next })).toBeEnabled();
+		expect(screen.getByTestId('calculator-save')).toBeEnabled();
 	});
 });
