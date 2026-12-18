@@ -34,6 +34,11 @@ export const profileMetaSchema = z
     name: z.string(),
     createdAt: z.string().optional(),
     isApplied: z.boolean().optional(),
+    /**
+     * Активный профиль сохранён, но его настройки SSVC не применены к
+     * контроллеру (например, сохранение при включённом режиме «Только чтение»).
+     */
+    pendingApply: z.boolean().optional(),
   })
   .passthrough();
 

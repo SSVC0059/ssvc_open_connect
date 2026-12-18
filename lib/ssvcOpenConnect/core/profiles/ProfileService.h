@@ -13,6 +13,12 @@ struct ProfileMetadata {
     String name;
     String createdAt;
     bool isApplied;
+    /**
+     * Активный профиль сохранён, но его настройки SSVC не отправлены на
+     * контроллер (например, из-за режима «Только чтение»). Файл профиля и
+     * настройки Open Connect обновлены, а SSVC остаётся прежним до применения.
+     */
+    bool pendingApply = false;
 };
 
 class ProfileService {
@@ -34,6 +40,15 @@ public:
     void getProfileListAsJson(String& dest) const;
     bool saveCurrentSettingsToProfile(const String& profileId) const;
     bool updateProfileContent(const String& profileId, const JsonObject& content) const;
+
+    /** true, если профиль помечен как не применённый к SSVC. */
+    bool getProfilePendingApply(const String& profileId) const;
+
+    /**
+     * Снять признак pendingApply с активного профиля после успешного
+     * применения его секции ssvcSettings (например, при загрузке).
+     */
+    bool markActiveProfileApplied() const;
 
     /**
      * Re-read active profile file and invoke IProfileObserver::onProfileApply.
@@ -81,6 +96,7 @@ private:
                                const char* onlyKey = nullptr) const;
     bool _setActiveProfileInternal(const String& profileId) const;
     bool _clearActiveProfileInternal() const;
+    bool _setPendingApplyInternal(const String& profileId, bool pending) const;
 };
 
 #endif // ProfileService_h

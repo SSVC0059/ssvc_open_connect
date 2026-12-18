@@ -5,6 +5,7 @@
 	import type { Profile } from '$lib/types/ssvc';
 	import type { RectificationProfile } from '@ssvc/rectification';
 	import { page } from '$app/state';
+	import { readOnly } from '$lib/stores/readOnly';
 	import ProfileOpenConnectRelayTab from './ProfileOpenConnectRelayTab.svelte';
 	import ProfileCalculator from './calculator/ProfileCalculator.svelte';
 	import { buildWizardPayload } from './calculator/calculatorSave';
@@ -104,6 +105,19 @@
 {#if isLoading}
 	<div class="loader">Загрузка профиля...</div>
 {:else}
+	{#if $readOnly}
+		<div
+			class="alert alert-warning alert-soft mb-3 text-sm"
+			role="status"
+			data-testid="profile-editor-readonly-note"
+		>
+			<span>
+				Режим «Только чтение»: расчёт, редактирование и сохранение профиля доступны, но его
+				настройки SSVC не будут применены к контроллеру. Если сохраняется активный профиль, он
+				будет помечен как «не применён».
+			</span>
+		</div>
+	{/if}
 	<div class="editor-layout">
 		<!-- Одна вкладка («Процесс и фракции») — лишняя строка: вкладки нужны,
 		     только когда есть «Реле OC». -->

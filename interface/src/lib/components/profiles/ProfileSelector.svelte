@@ -13,12 +13,19 @@
 	let isLoading = $state(true);
 	let isSaving = $state(false);
 
-	const hasChanged = $derived(selectedProfileId !== appliedProfileId);
 	/** До первого ответа о режиме показываем статичную строку, а не список выбора. */
 	const readOnlyView = $derived($readOnly || !$readOnlyInitialized);
 	/** Имя активного профиля для режима «Только чтение»: вместо списка — статичный текст. */
 	const appliedProfileName = $derived(
 		profiles.find((profile) => profile.id === appliedProfileId)?.name ?? ''
+	);
+	/** Активный профиль сохранён, но настройки SSVC не отправлены на контроллер. */
+	const appliedProfilePending = $derived(
+		profiles.find((profile) => profile.id === appliedProfileId)?.pendingApply === true
+	);
+	/** Применить нужно, если выбран другой профиль или активный не применён. */
+	const needApply = $derived(
+		selectedProfileId !== null && (selectedProfileId !== appliedProfileId || appliedProfilePending)
 	);
 
 	$effect(() => {
@@ -42,15 +49,20 @@
 	}
 
 	async function saveProfileChange() {
-		if ($readOnly || !hasChanged || selectedProfileId === null) return;
+		if ($readOnly || !needApply || selectedProfileId === null) return;
 
 		isSaving = true;
 		try {
 			const success = await setActiveAndApplyProfile(selectedProfileId.toString());
 			if (success) {
 				appliedProfileId = selectedProfileId;
-				// Update isApplied flag in local state
-				profiles = profiles.map(p => ({ ...p, isApplied: p.id === selectedProfileId }));
+				// Update isApplied flag in local state; успешное применение
+				// отправляет настройки SSVC, поэтому pendingApply снят.
+				profiles = profiles.map((p) => ({
+					...p,
+					isApplied: p.id === selectedProfileId,
+					pendingApply: false
+				}));
 			}
 		} catch (error) {
 			console.error('Failed to switch profile:', error);
@@ -80,14 +92,19 @@
 		<div
 			class="profile-readonly"
 			aria-labelledby="profile-readonly-label"
-			title={$readOnly ? 'Режим «Только чтение»: профиль нельзя изменить' : 'Загрузка состояния режима…'}
+			title={$readOnly
+				? appliedProfilePending
+					? 'Режим «Только чтение»: активный профиль не применён к SSVC'
+					: 'Режим «Только чтение»: профиль нельзя изменить'
+				: 'Загрузка состояния режима…'}
 		>
 			<IconLock class="size-4 shrink-0 opacity-60" aria-hidden="true" />
 			<span class="min-w-0 truncate">
 				{#if isLoading}
 					Загрузка…
 				{:else if appliedProfileName}
-					{appliedProfileName}
+					{appliedProfileName}{#if appliedProfilePending}
+						<span class="text-warning"> · не применён</span>{/if}
 				{:else}
 					Профиль не выбран
 				{/if}
@@ -107,11 +124,13 @@
 				<option value="" disabled>Нет доступных профилей</option>
 			{:else}
 				{#each profiles as profile}
-					<option value={profile.id}>{profile.name}</option>
+					<option value={profile.id}>
+						{profile.name}{profile.isApplied && profile.pendingApply ? ' · не применён' : ''}
+					</option>
 				{/each}
 			{/if}
 		</select>
-		{#if hasChanged && selectedProfileId !== null}
+		{#if needApply && selectedProfileId !== null}
 			<button
 				type="button"
 				class="btn btn-primary profile-apply"

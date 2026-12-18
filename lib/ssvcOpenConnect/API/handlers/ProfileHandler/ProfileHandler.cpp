@@ -295,8 +295,19 @@ void ProfileHandler::handleUpdateProfileContent(AsyncWebServerRequest* request, 
         return;
     }
 
-    if (ProfileService::getInstance()->updateProfileContent(profileId, content)) {
-        request->send(200, "application/json", R"({"success": "Profile content updated"})");
+    ProfileService* service = ProfileService::getInstance();
+    if (service->updateProfileContent(profileId, content)) {
+        // В режиме «Только чтение» активный профиль сохраняется, но его
+        // настройки SSVC не отправляются на контроллер. Клиент должен видеть
+        // расхождение активного профиля с контроллером, а не считать его
+        // применённым.
+        const bool pendingApply = service->getProfilePendingApply(profileId);
+        JsonDocument responseDoc;
+        responseDoc["success"] = "Profile content updated";
+        responseDoc["pendingApply"] = pendingApply;
+        String responseBody;
+        serializeJson(responseDoc, responseBody);
+        request->send(200, "application/json", responseBody.c_str());
     } else {
         request->send(404, "application/json", R"({"error": "Profile not found or failed to update content"})");
     }

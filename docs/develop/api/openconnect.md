@@ -152,7 +152,7 @@ curl -X PUT http://DEVICE_IP/rest/oc/general-settings      -H "Authorization: Be
 
 | Поле | Тип | По умолчанию | Что делает |
 |------|-----|--------------|------------|
-| `readOnly` | boolean | `false` | Запрещает отправку `SET` в SSVC из любого канала: `/rest/settings`, `/rest/profiles/set-active`, `/rest/commands` (`set`), MQTT, ботов и ректификации. Чтение, `GET_SETTINGS`, `VERSION`, `STATUS`, `START`/`STOP`/`PAUSE`/`RESUME`/`NEXT` работают |
+| `readOnly` | boolean | `false` | Запрещает отправку `SET` в SSVC из любого канала: `/rest/settings`, `/rest/profiles/set-active`, `/rest/commands` (`set`), MQTT, ботов и ректификации. Чтение, `GET_SETTINGS`, `VERSION`, `STATUS`, `START`/`STOP`/`PAUSE`/`RESUME`/`NEXT` работают. Сохранение профиля и настройки Open Connect (мессенджеры, оборудование, общие настройки) не блокируются; при сохранении активного профиля его секция `ssvcSettings` не отправляется, а профиль получает `pendingApply: true` |
 
 Значение сохраняется в `/config/oc_general.json` и дублируется в
 `/rest/oc/info` как `oc.read_only`. Попытка `PUT /rest/settings`,
