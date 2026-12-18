@@ -21,9 +21,22 @@ const PERIOD_MAX = 999;
 const TIMER_MAX = 86400;
 const TIMER_STEP = 300;
 const START_DELAY_MAX = 18e3;
+const STABILIZATION_MAX_SEC = START_DELAY_MAX;
 const TANK_MMHG_MAX = 50;
 const PARALLEL_V3_RANGES = 4;
 const STABILIZATION_MAX_MIN = START_DELAY_MAX / 60;
+function resolveStabilizationSeconds(profile) {
+  const source = profile !== null && typeof profile === "object" ? profile : {};
+  const sec = source.stabilizationSec;
+  if (typeof sec === "number" && Number.isFinite(sec)) {
+    return Math.round(sec);
+  }
+  const min = source.stabilizationMin;
+  if (typeof min === "number" && Number.isFinite(min)) {
+    return Math.round(min * 60);
+  }
+  return 0;
+}
 const FORMULA_START_TEMP_MIN = 84;
 const FORMULA_START_TEMP_MAX = 100;
 const FORMULA_START_TEMP_DEFAULT = 92;
@@ -503,7 +516,16 @@ function validateProfileInput(profile, issues = []) {
       `Мощность нагрева должна быть больше 0 кВт; получено ${formatValue(source.powerKw)}`
     );
   }
-  if (!Number.isFinite(source.stabilizationMin) || source.stabilizationMin < 0 || source.stabilizationMin > STABILIZATION_MAX_MIN) {
+  const hasStabilizationSec = source.stabilizationSec !== void 0 && source.stabilizationSec !== null;
+  if (hasStabilizationSec) {
+    if (!Number.isInteger(source.stabilizationSec) || source.stabilizationSec < 0 || source.stabilizationSec > STABILIZATION_MAX_SEC) {
+      push(
+        ISSUE_CODES.STABILIZATION_RANGE,
+        "stabilizationSec",
+        `Стабилизация должна быть целым числом 0…${STABILIZATION_MAX_SEC} с; получено ${formatValue(source.stabilizationSec)}`
+      );
+    }
+  } else if (!Number.isFinite(source.stabilizationMin) || source.stabilizationMin < 0 || source.stabilizationMin > STABILIZATION_MAX_MIN) {
     push(
       ISSUE_CODES.STABILIZATION_RANGE,
       "stabilizationMin",
@@ -985,6 +1007,11 @@ class DistillationCycleModel {
     const inputSettings = asObject(profileRoot.ssvcSettings);
     const draft = {
       ...profileRoot,
+      // Канонические секунды стабилизации и синхронные минуты для старых
+      // потребителей: `stabilizationSec` — точный источник, минуты —
+      // совместимое представление (может быть дробным, например 20.5).
+      stabilizationSec: plan.analytics.stabilizationSec,
+      stabilizationMin: plan.analytics.stabilizationSec / 60,
       hearts: {
         ...asObject(profileRoot.hearts),
         percent: plan.heartsPercent
@@ -1192,7 +1219,7 @@ function buildPlan(source) {
   const heartsEnabled = Boolean(hearts.enabled);
   const extendedHeads = settings.extended_heads === 1;
   const netPowerWatts = profile.powerKw * 1e3;
-  const stabSec = profile.stabilizationMin * 60;
+  const stabSec = resolveStabilizationSeconds(profile);
   const stabilizationSec = Math.round(stabSec);
   const enabledPercentSum = enabledFractionPercentSum(profile);
   if (enabledPercentSum > 100 + FRACTION_SUM_EPSILON) {
@@ -1666,6 +1693,13 @@ const formatTime = (s) => {
   if (!s || s < 0 || isNaN(s)) return "00:00:00";
   return new Date(s * 1e3).toISOString().substring(11, 19);
 };
+const formatMinutesSeconds = (s) => {
+  if (!Number.isFinite(s) || s < 0) return "00:00";
+  const total = Math.round(s);
+  const m = Math.floor(total / 60);
+  const sec = total % 60;
+  return `${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
+};
 function buildFreshDefaults() {
   const p = deepClone(createDefaultProfile());
   return p;
@@ -1708,9 +1742,10 @@ function renderIssues(profile) {
   }
   document.querySelectorAll("[data-issue-for]").forEach((slot) => {
     const field = slot.dataset.issueFor;
-    const matched = issues.filter(
-      (issue) => issue.field === field || issue.field && (issue.field.startsWith(`${field}.`) || issue.field.startsWith(`${field}[`))
-    );
+    const matched = issues.filter((issue) => {
+      const issueField = issue.field === "stabilizationSec" ? "stabilizationMin" : issue.field;
+      return issueField === field || issueField && (issueField.startsWith(`${field}.`) || issueField.startsWith(`${field}[`));
+    });
     slot.textContent = matched.map((issue) => issue.message).join(" ");
   });
   const summary = document.getElementById("calc-issues-summary");
@@ -1754,13 +1789,13 @@ function initCalculator() {
       if (path.endsWith("avgFactor")) return `${Math.round(value * 100)} %`;
       return `${value.toFixed(1)} °C`;
     }
-    if (path === "ssvcSettings.start_delay") {
-      return formatTime(value);
+    if (path === "ssvcSettings.start_delay" || path === "analytics.stabilizationSec") {
+      return formatMinutesSeconds(value);
     }
     if (/^ssvcSettings\.(heads|late_heads|hearts|tails)\.0$/.test(path)) {
       return `${Number(value).toFixed(2)} с`;
     }
-    if (path.includes("timer") || path.includes("Time") || path.includes("process") || path.includes("stabilizationSec")) {
+    if (path.includes("timer") || path.includes("Time") || path.includes("process")) {
       return formatTime(value);
     }
     if (path.includes("Ratio") || path.includes("Temp") || path.includes("kpn")) {
@@ -1795,6 +1830,19 @@ function initCalculator() {
       }
       setValueByPath(currentParams, el.dataset.path, val);
     });
+    const stabMinEl = r.querySelector('[data-path="stabilizationMin"]');
+    const stabSecEl = r.querySelector("#calc-stabilization-sec");
+    if (stabMinEl && stabSecEl) {
+      const minRaw = parseFloat(stabMinEl.value);
+      const secRaw = parseFloat(stabSecEl.value);
+      const minutes = Number.isFinite(minRaw) ? Math.max(0, Math.trunc(minRaw)) : 0;
+      const seconds = Number.isFinite(secRaw) ? Math.max(0, Math.trunc(secRaw)) : 0;
+      const total = Math.min(18e3, minutes * 60 + seconds);
+      delete currentParams.stabilizationSec;
+      currentParams.stabilizationMin = total / 60;
+      stabMinEl.value = String(Math.floor(total / 60));
+      stabSecEl.value = String(total % 60).padStart(2, "0");
+    }
     try {
       if (auto92) {
         currentParams.ssvcSettings.formula_start_temp = 92;
@@ -1917,6 +1965,13 @@ function initCalculator() {
       else el.value = val;
     }
   });
+  const stabMinInit = root.querySelector('[data-path="stabilizationMin"]');
+  const stabSecInit = root.querySelector("#calc-stabilization-sec");
+  if (stabMinInit && stabSecInit) {
+    const total = Math.round((Number(stabMinInit.value) || 0) * 60);
+    stabMinInit.value = String(Math.floor(total / 60));
+    stabSecInit.value = String(total % 60).padStart(2, "0");
+  }
   updateUI();
   showCalcStep(0);
   root.dataset.calcReady = "1";
@@ -1928,10 +1983,10 @@ function bindDelegatedInputOnce() {
   document.addEventListener("input", (e) => {
     var _a;
     const t = e.target;
-    if (!((_a = t == null ? void 0 : t.dataset) == null ? void 0 : _a.path)) return;
+    if (!((_a = t == null ? void 0 : t.dataset) == null ? void 0 : _a.path) && (t == null ? void 0 : t.id) !== "calc-stabilization-sec") return;
     const root = getCalcRoot();
     if (!(root == null ? void 0 : root.contains(t))) return;
-    if (e.isTrusted) {
+    if (e.isTrusted && t.dataset.path) {
       if (t.dataset.path === "heads.targetFlowMlh") {
         const c = root.querySelector('[data-path="heads.targetCycles"]');
         if (c) c.value = "";

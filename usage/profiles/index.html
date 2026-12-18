@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../media/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -59,7 +59,7 @@
     
       <link rel="stylesheet" href="../../calculator/calculator.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -3482,13 +3482,19 @@
 <p>Мастер состоит из четырёх шагов. Перейти дальше можно, только когда текущий шаг
 не содержит ошибок; счётчик «Шаг N из 4» показывает, где вы находитесь.</p>
 <h3 id="1">1. Сырьё</h3>
-<p>Объём заливки, крепость сырца, мощность нагрева и стабилизация. Справа сразу видно
-расчётное количество абсолютного спирта (АС), температуру кипения в кубе и время
-одного цикла.</p>
+<p>Объём заливки, крепость сырца, мощность нагрева и стабилизация. Стабилизация
+вводится минутами и секундами (например, <code>20:30</code>; максимум <code>300:00</code>), а в API
+уходит как <code>start_delay</code> в секундах. Справа сразу видно расчётное количество
+абсолютного спирта (АС), температуру кипения в кубе и время одного цикла.</p>
 <h3 id="2">2. Оборудование</h3>
 <p>Пропускная способность клапанов (головы, тело, клапан 3), периоды SSVC и разрежение
 в кубе. Открытие клапана не вводится — оно рассчитывается по скорости и периоду.
-Задержка старта тоже вычисляется моделью и показывается только для справки.</p>
+Задержка старта тоже вычисляется моделью, показывается в формате мин:сек и только для справки.</p>
+<p>В режиме <strong>«Только чтение»</strong> под каждым полем показано текущее значение SSVC: для
+периодов — пара «открытие / период». Отличающееся поле можно сбросить на значение
+контроллера ссылкой <strong>«сбросить»</strong>, а все поля шага — кнопкой <strong>«сбросить все»</strong>.
+Если модель рассчитывает открытие, отличное от текущего SSVC, период помечается
+знаком <strong>≠</strong> (подсказка содержит текущее открытие).</p>
 <h3 id="3">3. Фракции</h3>
 <p>Четыре вкладки: головы, подголовники, тело, хвосты. На каждой вкладке видно долю
 фракции в процентах, а при ошибке — отметку на самой вкладке. Доли задаются
@@ -3537,6 +3543,13 @@
   свободен ли контроллер. Применяйте профиль до старта ректификации.</li>
 <li>Сохранение и применение — разные действия: сохранить профиль можно, не запуская
   ректификацию.</li>
+<li>В режиме <strong>«Только чтение»</strong> расчёт, редактирование и сохранение профиля
+  доступны, но настройки SSVC к контроллеру не применяются. Если сохраняется
+  активный профиль, он помечается <strong>«активен · не применён»</strong>: файл профиля
+  обновлён, а контроллер продолжает работать с прежними настройками SSVC.
+  На шаге <strong>«Оборудование»</strong> при этом видны текущие настройки SSVC и доступен
+  сброс полей на них. После выключения режима нажмите <strong>«Применить»</strong>, чтобы
+  синхронизировать контроллер.</li>
 </ul>
 <div class="admonition note">
 <p class="admonition-title">Применение профиля после перезагрузки</p>
@@ -3568,9 +3581,10 @@
   отличается от старого лишь несколькими полями.</li>
 <li><strong>Переименовать</strong> — изменить имя профиля; содержимое и признак активности не меняются.</li>
 <li><strong>Актуализировать</strong> — записать текущие настройки контроллера в профиль, заменив его
-  содержимое. Действие затирает профиль, поэтому сначала спрашивает подтверждение.
-  Сохраняются настройки тех подсистем, которые их отдают, — всё остальное из профиля
-  пропадёт.</li>
+  содержимое. Действие затирает настройки подсистем, которые их отдают (SSVC,
+  уведомления, пороги, правила реле), поэтому сначала спрашивает подтверждение.
+  Параметры рецепта (объём, крепость, мощность и стабилизация) сохраняются, а
+  <code>start_delay</code>/<code>stabilizationSec</code> синхронизируются с текущим значением контроллера.</li>
 <li><strong>Удалить</strong> — убрать профиль. Активный профиль удалить тоже можно; после этого
   активного профиля не останется, и его нужно будет назначить заново.</li>
 </ul>
@@ -3729,7 +3743,7 @@
           </form>
         </aside>
       </div>
-      <script>var consent=__md_get("__consent");if(consent)for(var input of document.forms.consent.elements)input.name&&(input.checked=consent[input.name]||!1);else"file:"!==location.protocol&&setTimeout((function(){document.querySelector("[data-md-component=consent]").hidden=!1}),250);var form=document.forms.consent;for(var action of["submit","reset"])form.addEventListener(action,(function(e){if(e.preventDefault(),"reset"===e.type)for(var n of document.forms.consent.elements)n.name&&(n.checked=!1);__md_set("__consent",Object.fromEntries(Array.from(new FormData(form).keys()).map((function(e){return[e,!0]})))),location.hash="",location.reload()}))</script>
+      <script>var consent=__md_get("__consent");if(consent)for(var input of document.forms.consent.elements)input.name&&(input.checked=consent[input.name]||!1);else"file:"!==location.protocol&&setTimeout(function(){document.querySelector("[data-md-component=consent]").hidden=!1},250);var form=document.forms.consent;for(var action of["submit","reset"])form.addEventListener(action,function(e){if(e.preventDefault(),"reset"===e.type)for(var n of document.forms.consent.elements)n.name&&(n.checked=!1);__md_set("__consent",Object.fromEntries(Array.from(new FormData(form).keys()).map(function(e){return[e,!0]}))),location.hash="",location.reload()})</script>
     
     
       

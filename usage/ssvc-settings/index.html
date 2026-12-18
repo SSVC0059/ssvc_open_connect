@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../media/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -59,7 +59,7 @@
     
       <link rel="stylesheet" href="../../calculator/calculator.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -3635,6 +3635,10 @@
 <td><strong>Таймер фиксации температуры отбора тела</strong></td>
 <td>Через сколько секунд после выхода на режим фиксируется температура</td>
 </tr>
+<tr>
+<td><strong>Отложенный пуск</strong></td>
+<td>Задержка перед отбором голов (стабилизация). Показывается в минутах и секундах, до 300:00; в контроллер уходит целым числом секунд 0…18000</td>
+</tr>
 </tbody>
 </table>
 <div class="admonition info">
@@ -3774,11 +3778,19 @@
   доступны только для просмотра;</li>
 <li>кнопка <strong>«Настройки этапа»</strong> скрывается из телеметрии, а применение профиля на
   телеметрии и в списке профилей блокируется;</li>
+<li>профиль можно редактировать, рассчитывать и сохранять, но его настройки SSVC
+  не применяются к контроллеру: активный профиль после сохранения помечается
+  «активен · не применён» (<code>pendingApply</code>), а в редакторе показывается
+  предупреждение. На шаге «Оборудование» для каждого поля видны текущие
+  значения SSVC, отличающиеся поля можно сбросить на них по одному или все
+  сразу. После выключения режима профиль можно применить кнопкой «Применить»;</li>
 <li>запуск ректификации с текущими настройками контроллера остаётся доступным.</li>
 </ul>
-<p>Режим не мешает чтению: телеметрия, журналы, диагностика и сами настройки SSVC
-продолжают обновляться. Отключить режим можно там же — в <strong>Open Connect → Общие</strong>.
-Подробное описание режима открывается по кнопке «?» рядом с переключателем.</p>
+<p>Режим ограничивает только запись настроек SSVC. Настройки Open Connect —
+мессенджеры (Telegram/VK), оборудование, профили — изменять можно. Чтение,
+телеметрия, журналы, диагностика и сами настройки SSVC продолжают обновляться.
+Отключить режим можно там же — в <strong>Open Connect → Общие</strong>. Подробное описание
+режима открывается по кнопке «?» рядом с переключателем.</p>
 <h2 id="formula">Формула и предекремент</h2>
 <p>Это самая непонятная часть настроек, поэтому разберём по порядку.</p>
 <p><strong>Зачем нужно снижение.</strong> К концу отбора тела спирта в кубе становится меньше, и
@@ -3975,7 +3987,7 @@
           </form>
         </aside>
       </div>
-      <script>var consent=__md_get("__consent");if(consent)for(var input of document.forms.consent.elements)input.name&&(input.checked=consent[input.name]||!1);else"file:"!==location.protocol&&setTimeout((function(){document.querySelector("[data-md-component=consent]").hidden=!1}),250);var form=document.forms.consent;for(var action of["submit","reset"])form.addEventListener(action,(function(e){if(e.preventDefault(),"reset"===e.type)for(var n of document.forms.consent.elements)n.name&&(n.checked=!1);__md_set("__consent",Object.fromEntries(Array.from(new FormData(form).keys()).map((function(e){return[e,!0]})))),location.hash="",location.reload()}))</script>
+      <script>var consent=__md_get("__consent");if(consent)for(var input of document.forms.consent.elements)input.name&&(input.checked=consent[input.name]||!1);else"file:"!==location.protocol&&setTimeout(function(){document.querySelector("[data-md-component=consent]").hidden=!1},250);var form=document.forms.consent;for(var action of["submit","reset"])form.addEventListener(action,function(e){if(e.preventDefault(),"reset"===e.type)for(var n of document.forms.consent.elements)n.name&&(n.checked=!1);__md_set("__consent",Object.fromEntries(Array.from(new FormData(form).keys()).map(function(e){return[e,!0]}))),location.hash="",location.reload()})</script>
     
     
       

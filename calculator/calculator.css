@@ -929,3 +929,27 @@
 		animation: none !important;
 	}
 }
+
+/* Минуты и секунды одним полем: два input’а и двоеточие между ними. */
+.calc-minsec {
+	display: flex;
+	align-items: center;
+	gap: 0.25rem;
+}
+
+.calc-minsec .calc-input {
+	min-width: 0;
+}
+
+.calc-minsec .calc-input:first-child {
+	flex: 0 0 4.5rem;
+}
+
+.calc-minsec .calc-input:last-child {
+	flex: 0 0 3.5rem;
+}
+
+.calc-minsec span {
+	color: var(--calc-muted);
+	font-family: monospace;
+}

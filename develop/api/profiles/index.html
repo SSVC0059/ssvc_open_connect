@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../../media/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -59,7 +59,7 @@
     
       <link rel="stylesheet" href="../../../calculator/calculator.css">
     
-    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -4211,12 +4211,18 @@
 </code></pre></div>
 <h3 id="_2">Ответы</h3>
 <ul>
-<li><strong><code>200 OK</code></strong>: Успешный ответ со списком профилей.
-    <div class="highlight"><pre><span></span><code><span class="p">[</span>
-<span class="w">  </span><span class="p">{</span><span class="nt">"id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"0"</span><span class="p">,</span><span class="w"> </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Default Profile"</span><span class="p">,</span><span class="w"> </span><span class="nt">"createdAt"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2024-01-01T12:00:00Z"</span><span class="p">,</span><span class="w"> </span><span class="nt">"isApplied"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">},</span>
-<span class="w">  </span><span class="p">{</span><span class="nt">"id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1"</span><span class="p">,</span><span class="w"> </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Profile 1"</span><span class="p">,</span><span class="w"> </span><span class="nt">"createdAt"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2024-01-02T10:30:00Z"</span><span class="p">,</span><span class="w"> </span><span class="nt">"isApplied"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">}</span>
+<li>
+<p><strong><code>200 OK</code></strong>: Успешный ответ со списком профилей.
+    </p><div class="highlight"><pre><span></span><code><span class="p">[</span>
+<span class="w">  </span><span class="p">{</span><span class="nt">"id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"0"</span><span class="p">,</span><span class="w"> </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Default Profile"</span><span class="p">,</span><span class="w"> </span><span class="nt">"createdAt"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2024-01-01T12:00:00Z"</span><span class="p">,</span><span class="w"> </span><span class="nt">"isApplied"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nt">"pendingApply"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">},</span>
+<span class="w">  </span><span class="p">{</span><span class="nt">"id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"1"</span><span class="p">,</span><span class="w"> </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Profile 1"</span><span class="p">,</span><span class="w"> </span><span class="nt">"createdAt"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2024-01-02T10:30:00Z"</span><span class="p">,</span><span class="w"> </span><span class="nt">"isApplied"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="nt">"pendingApply"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">}</span>
 <span class="p">]</span>
-</code></pre></div></li>
+</code></pre></div>
+<p><code>pendingApply: true</code> у активного профиля означает, что профиль сохранён, но
+его настройки SSVC не отправлены на контроллер (например, профиль изменён в
+режиме «Только чтение»). После успешного применения профиля признак
+снимается.</p>
+</li>
 </ul>
 <hr>
 <h2 id="_3">Получение активного профиля</h2>
@@ -4363,15 +4369,20 @@ curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </spa
 </code></pre></div>
 <h3 id="_13">Ответы</h3>
 <ul>
-<li><strong><code>200 OK</code></strong>: Содержимое профиля успешно обновлено.
-    <div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Profile content updated"</span><span class="p">}</span>
-</code></pre></div></li>
-<li><strong><code>400 Bad Request</code></strong>: Неверный JSON или отсутствуют поля <code>id</code> или <code>content</code>.
-    <div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">"error"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Missing or invalid 'content' field"</span><span class="p">}</span>
-</code></pre></div></li>
-<li><strong><code>404 Not Found</code></strong>: Профиль не найден или не удалось обновить.
-    <div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">"error"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Profile not found or failed to update content"</span><span class="p">}</span>
-</code></pre></div></li>
+<li>
+<p><strong><code>200 OK</code></strong>: Содержимое профиля успешно обновлено.
+    </p><div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">"success"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Profile content updated"</span><span class="p">,</span><span class="w"> </span><span class="nt">"pendingApply"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">}</span>
+</code></pre></div>
+<p>В режиме «Только чтение» файл профиля сохраняется, но секция <code>ssvcSettings</code>
+не применяется к контроллеру: для активного профиля возвращается
+<code>"pendingApply": true</code>.
+*   <strong><code>400 Bad Request</code></strong>: Неверный JSON или отсутствуют поля <code>id</code> или <code>content</code>.
+</p><div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">"error"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Missing or invalid 'content' field"</span><span class="p">}</span>
+</code></pre></div>
+*   <strong><code>404 Not Found</code></strong>: Профиль не найден или не удалось обновить.
+<div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">"error"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Profile not found or failed to update content"</span><span class="p">}</span>
+</code></pre></div>
+</li>
 </ul>
 <hr>
 <h2 id="_14">Удаление профиля</h2>
@@ -4518,14 +4529,22 @@ curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </spa
 <strong>Аутентификация:</strong> Требуется</p>
 <h3 id="_27">Тело запроса</h3>
 <div class="highlight"><pre><span></span><code><span class="p">{</span>
-<span class="w">  </span><span class="nt">"id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"идентификатор_профиля"</span>
+<span class="w">  </span><span class="nt">"id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"идентификатор_профиля"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"stabilizationSec"</span><span class="p">:</span><span class="w"> </span><span class="mi">1230</span>
 <span class="p">}</span>
 </code></pre></div>
+<ul>
+<li><code>id</code> (string, required) — идентификатор профиля.</li>
+<li><code>stabilizationSec</code> (number, необязательно) — точные секунды стабилизации
+    (<code>start_delay</code>, 0…18000). Передаётся, когда <code>start_delay</code> изменён в мастере
+    запуска: профиль хранит <code>stabilizationSec</code> и синхронный <code>stabilizationMin</code>,
+    чтобы не потерять секундную точность при следующем открытии калькулятора.</li>
+</ul>
 <h3 id="curl_8">Пример запроса (curl)</h3>
 <div class="highlight"><pre><span></span><code>curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </span>http://DEVICE_IP/rest/profiles/save<span class="w"> </span><span class="se">\</span>
 <span class="w">     </span>-H<span class="w"> </span><span class="s2">"Authorization: Bearer YOUR_AUTH_TOKEN"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">     </span>-H<span class="w"> </span><span class="s2">"Content-Type: application/json"</span><span class="w"> </span><span class="se">\</span>
-<span class="w">     </span>-d<span class="w"> </span><span class="s1">'{"id": "2"}'</span>
+<span class="w">     </span>-d<span class="w"> </span><span class="s1">'{"id": "2", "stabilizationSec": 1230}'</span>
 </code></pre></div>
 <h3 id="_28">Ответы</h3>
 <ul>
@@ -4671,7 +4690,7 @@ curl<span class="w"> </span>-X<span class="w"> </span>POST<span class="w"> </spa
           </form>
         </aside>
       </div>
-      <script>var consent=__md_get("__consent");if(consent)for(var input of document.forms.consent.elements)input.name&&(input.checked=consent[input.name]||!1);else"file:"!==location.protocol&&setTimeout((function(){document.querySelector("[data-md-component=consent]").hidden=!1}),250);var form=document.forms.consent;for(var action of["submit","reset"])form.addEventListener(action,(function(e){if(e.preventDefault(),"reset"===e.type)for(var n of document.forms.consent.elements)n.name&&(n.checked=!1);__md_set("__consent",Object.fromEntries(Array.from(new FormData(form).keys()).map((function(e){return[e,!0]})))),location.hash="",location.reload()}))</script>
+      <script>var consent=__md_get("__consent");if(consent)for(var input of document.forms.consent.elements)input.name&&(input.checked=consent[input.name]||!1);else"file:"!==location.protocol&&setTimeout(function(){document.querySelector("[data-md-component=consent]").hidden=!1},250);var form=document.forms.consent;for(var action of["submit","reset"])form.addEventListener(action,function(e){if(e.preventDefault(),"reset"===e.type)for(var n of document.forms.consent.elements)n.name&&(n.checked=!1);__md_set("__consent",Object.fromEntries(Array.from(new FormData(form).keys()).map(function(e){return[e,!0]}))),location.hash="",location.reload()})</script>
     
     
       

@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../../media/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -59,7 +59,7 @@
     
       <link rel="stylesheet" href="../../../calculator/calculator.css">
     
-    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -3684,9 +3684,18 @@
 <li><strong>Режим «Только чтение»:</strong> вкладка Open Connect → «Общие»
   (<code>OpenConnectGeneralSettings.svelte</code>) переключает <code>readOnly</code>; глобальный стор
   <code>$lib/stores/readOnly.ts</code> читает состояние из <code>/rest/oc/general-settings</code>.
-  Компоненты настроек получают проп <code>readOnly</code> и блокируют правки, а
-  <code>Control.svelte</code> скрывает кнопку «Настройки этапа». Описание режима —
-  в <code>ReadOnlyInfoModal.svelte</code> по кнопке «?».</li>
+  Компоненты настроек SSVC получают проп <code>readOnly</code> и блокируют правки, а
+  <code>Control.svelte</code> скрывает кнопку «Настройки этапа». Настройки мессенджеров,
+  оборудования и вкладка «Общие» не блокируются: ограничение касается только
+  записи SSVC. Редактор профиля в режиме чтения показывает предупреждение, что
+  расчёт и сохранение доступны, но настройки SSVC не применятся; активный
+  профиль с <code>pendingApply</code> отображается как «активен · не применён» в списке,
+  на телеметрии и в редакторе. На шаге «Оборудование» в режиме чтения
+  <code>ProfileEditor.svelte</code> загружает <code>/rest/settings</code>, а <code>CalculatorStepEquipment</code>
+  показывает текущие значения SSVC по каждому полю и сбрасывает на них поле,
+  период или все поля шага (<code>currentSsvc.ts</code>). Расхождение расчётного открытия
+  с текущим SSVC отмечается знаком <code>≠</code>. Описание режима — в
+  <code>ReadOnlyInfoModal.svelte</code> по кнопке «?».</li>
 <li><strong>Разделы оборудования:</strong> <code>HardwareConfigTab.svelte</code> — master-detail
   <code>lg:grid-cols-[15rem_minmax(0,1fr)]</code> с группами «Датчики» и «Устройства».
   Узкий режим выбирается по <code>COMPACT_MQ</code> из <code>$lib/breakpoints</code>, а не по
@@ -4153,7 +4162,8 @@ SCSS компонента удалены, остались только утил
 <li><strong>Доли — <code>% от АС</code></strong> для всех фракций; для хвостов отдельно задаётся крепость (D4).</li>
 <li><strong>Один КПН</strong> на стадию (<code>analytics.kpn</code>), второго «флегмового числа» нет.</li>
 <li><strong>Сохранение чистое:</strong> <code>analytics</code> не попадает в профиль, <code>heads_timer</code> — без стабилизации,
-  <code>start_delay</code> выводится из стабилизации.</li>
+  <code>start_delay</code> выводится из стабилизации (<code>stabilizationSec</code> в профиле, старые профили — из <code>stabilizationMin</code>).
+  В интерфейсе стабилизация и задержка показываются как <code>мин:сек</code>, а в API уходят секундами.</li>
 <li><strong>Docs-калькулятор</strong> (<code>docs/calculator/index.md</code>) использует ту же модель и те же подписи;
   тест <code>interface/tests/DistillationCycleModel.compiled.test.ts</code> читает реальную разметку
   страницы, а не свою копию.</li>
@@ -4293,7 +4303,7 @@ SCSS компонента удалены, остались только утил
           </form>
         </aside>
       </div>
-      <script>var consent=__md_get("__consent");if(consent)for(var input of document.forms.consent.elements)input.name&&(input.checked=consent[input.name]||!1);else"file:"!==location.protocol&&setTimeout((function(){document.querySelector("[data-md-component=consent]").hidden=!1}),250);var form=document.forms.consent;for(var action of["submit","reset"])form.addEventListener(action,(function(e){if(e.preventDefault(),"reset"===e.type)for(var n of document.forms.consent.elements)n.name&&(n.checked=!1);__md_set("__consent",Object.fromEntries(Array.from(new FormData(form).keys()).map((function(e){return[e,!0]})))),location.hash="",location.reload()}))</script>
+      <script>var consent=__md_get("__consent");if(consent)for(var input of document.forms.consent.elements)input.name&&(input.checked=consent[input.name]||!1);else"file:"!==location.protocol&&setTimeout(function(){document.querySelector("[data-md-component=consent]").hidden=!1},250);var form=document.forms.consent;for(var action of["submit","reset"])form.addEventListener(action,function(e){if(e.preventDefault(),"reset"===e.type)for(var n of document.forms.consent.elements)n.name&&(n.checked=!1);__md_set("__consent",Object.fromEntries(Array.from(new FormData(form).keys()).map(function(e){return[e,!0]}))),location.hash="",location.reload()})</script>
     
     
       

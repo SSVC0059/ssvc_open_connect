@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../media/favicon.png">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
       
@@ -59,7 +59,7 @@
     
       <link rel="stylesheet" href="calculator.css">
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -3299,7 +3299,7 @@
 <div class="calc-field"><label for="calc-volume">Объём заливки, л</label><input id="calc-volume" class="calc-input" data-path="volumeL" type="number" step="0.5" inputmode="decimal"></div>
 <div class="calc-field"><label for="calc-strength">Крепость сырца, % об.</label><input id="calc-strength" class="calc-input" data-path="strengthVol" type="number" step="0.1" inputmode="decimal"></div>
 <div class="calc-field"><label for="calc-power">Мощность нагрева, кВт</label><input id="calc-power" class="calc-input" data-path="powerKw" type="number" step="0.1" inputmode="decimal"></div>
-<div class="calc-field"><label for="calc-stabilization">Стабилизация, мин</label><input id="calc-stabilization" class="calc-input" data-path="stabilizationMin" type="number" step="1" inputmode="numeric"></div>
+<div class="calc-field"><label for="calc-stabilization">Стабилизация, мин:с</label><div class="calc-minsec"><input id="calc-stabilization" class="calc-input" data-path="stabilizationMin" type="number" step="1" min="0" max="300" inputmode="numeric" aria-label="Минуты"><span aria-hidden="true">:</span><input id="calc-stabilization-sec" class="calc-input" type="number" step="1" min="0" max="59" inputmode="numeric" aria-label="Секунды"></div></div>
 </div>
 <p class="calc-issue-slot" data-issue-for="volumeL" aria-live="polite"></p>
 <p class="calc-issue-slot" data-issue-for="strengthVol" aria-live="polite"></p>
@@ -3337,7 +3337,7 @@
 <legend>Давление и старт</legend>
 <div class="calc-fields">
 <div class="calc-field"><label for="calc-tank-mmhg">Разрежение в кубе, мм рт. ст.</label><input id="calc-tank-mmhg" class="calc-input" data-path="ssvcSettings.tank_mmhg" type="number" step="1" min="0" max="50" inputmode="numeric"></div>
-<div class="calc-field"><label for="calc-start-delay">Задержка старта, с</label><output id="calc-start-delay" class="calc-input calc-output" data-result="ssvcSettings.start_delay" aria-live="off"></output></div>
+<div class="calc-field"><label for="calc-start-delay">Задержка старта, мин:с</label><output id="calc-start-delay" class="calc-input calc-output" data-result="ssvcSettings.start_delay" aria-live="off"></output></div>
 </div>
 <p class="calc-issue-slot" data-issue-for="ssvcSettings.tank_mmhg" aria-live="polite"></p>
 <p class="calc-hint">Задержка старта вычисляется из стабилизации на шаге 1 и не вводится. Разрежение — уставка для SSVC, на расчёт плана не влияет.</p>
@@ -3663,7 +3663,7 @@
           </form>
         </aside>
       </div>
-      <script>var consent=__md_get("__consent");if(consent)for(var input of document.forms.consent.elements)input.name&&(input.checked=consent[input.name]||!1);else"file:"!==location.protocol&&setTimeout((function(){document.querySelector("[data-md-component=consent]").hidden=!1}),250);var form=document.forms.consent;for(var action of["submit","reset"])form.addEventListener(action,(function(e){if(e.preventDefault(),"reset"===e.type)for(var n of document.forms.consent.elements)n.name&&(n.checked=!1);__md_set("__consent",Object.fromEntries(Array.from(new FormData(form).keys()).map((function(e){return[e,!0]})))),location.hash="",location.reload()}))</script>
+      <script>var consent=__md_get("__consent");if(consent)for(var input of document.forms.consent.elements)input.name&&(input.checked=consent[input.name]||!1);else"file:"!==location.protocol&&setTimeout(function(){document.querySelector("[data-md-component=consent]").hidden=!1},250);var form=document.forms.consent;for(var action of["submit","reset"])form.addEventListener(action,function(e){if(e.preventDefault(),"reset"===e.type)for(var n of document.forms.consent.elements)n.name&&(n.checked=!1);__md_set("__consent",Object.fromEntries(Array.from(new FormData(form).keys()).map(function(e){return[e,!0]}))),location.hash="",location.reload()})</script>
     
     
       
