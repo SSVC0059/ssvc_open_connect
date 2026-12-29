@@ -92,7 +92,9 @@ nav:
           - "RGB-светодиод": usage/interfaces/rgb_led.md
           - "DS3231 (часы)": hardware/ds3231-rtc.md
 
-  - "Калькулятор": calculator/index.md
+  - "Калькулятор":
+      - "Расчёт": calculator/index.md
+      - "Как считаются фракции": calculator/model.md
 
   - "Справка":
       - "Частые вопросы (FAQ)": faq/faq.md
