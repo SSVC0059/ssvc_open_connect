@@ -70,6 +70,20 @@ export const ocGetCapabilities = defineTool({
     const info = await ctx.caps.get();
     const runtime = includeRuntime ? await loadRuntimeFeatures(ctx.client) : null;
     const view = buildCapabilities(info, runtime);
+    // Реестр с устройства приоритетнее встроенного списка: прошивка сама
+    // сообщает, для каких полей у неё есть SET, поэтому появление нового
+    // обработчика не потребует обновления MCP-сервера.
+    const deviceSettings = info.oc.settings;
+    // Пустые списки от устройства — валидный ответ: fallback только если
+    // реестра нет вовсе (старая прошивка).
+    const writable =
+      deviceSettings?.writable !== undefined
+        ? [...deviceSettings.writable]
+        : [...WRITABLE_SETTING_KEYS];
+    const readonly =
+      deviceSettings?.readonly !== undefined
+        ? [...deviceSettings.readonly]
+        : [...READ_ONLY_SETTING_KEYS];
     return {
       ok: true,
       include_runtime: includeRuntime,
@@ -78,8 +92,8 @@ export const ocGetCapabilities = defineTool({
       features: view.features,
       features_meta: view.features_meta,
       settings: {
-        writable: [...WRITABLE_SETTING_KEYS],
-        readonly: [...READ_ONLY_SETTING_KEYS],
+        writable,
+        readonly,
       },
     };
   },

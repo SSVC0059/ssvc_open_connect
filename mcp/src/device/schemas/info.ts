@@ -56,6 +56,18 @@ export const ocFirmwareInfoSchema = z
     api_compatibility: z.enum(['unknown', 'too_old', 'supported']).optional(),
     /** Реестр возможностей устройства. */
     api_features: z.array(apiFeatureSchema).optional(),
+    /**
+     * Внутренний реестр редактируемости настроек SSVC: какие поля принимает
+     * SET, а какие возвращаются только GET_SETTINGS. Необязателен для старых
+     * прошивок OpenConnect.
+     */
+    settings: z
+      .object({
+        writable: z.array(z.string()).optional(),
+        readonly: z.array(z.string()).optional(),
+      })
+      .passthrough()
+      .optional(),
   })
   .passthrough();
 

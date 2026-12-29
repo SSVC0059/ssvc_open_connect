@@ -96,6 +96,9 @@ void CommandHandler::handleCommand(AsyncWebServerRequest* request, JsonVariant& 
             } else if (reason == "read_only") {
                 request->send(409, "application/json",
                               R"({"success":false,"error":"read_only","message":"Read-only mode is enabled"})");
+            } else if (reason == "read_only_setting") {
+                request->send(400, "application/json",
+                              R"({"success":false,"error":"read_only_setting","message":"Setting is read-only"})");
             } else if (reason == "queue_full") {
                 request->send(503, "text/plain", "Command queue is full");
             } else {

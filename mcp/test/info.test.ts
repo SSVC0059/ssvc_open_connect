@@ -170,6 +170,44 @@ test('oc_get_capabilities: реестр ключей настроек отдел
   );
 });
 
+test('oc_get_capabilities: устройство задаёт реестр настроек, а старые прошивки — fallback', async (t) => {
+  const deviceSettings = {
+    writable: ['heads', 'hyst', 'tp2_shift'],
+    readonly: ['auto_mode'],
+  };
+  const infoWithSettings = {
+    ...INFO_110,
+    oc: { ...INFO_110.oc, settings: deviceSettings },
+  };
+  const testCtx = await makeTestContext([
+    signInRoute(),
+    infoRoute(infoWithSettings),
+    featuresRoute(),
+  ]);
+  t.after(() => testCtx.cleanup());
+
+  const payload = payloadOf(await runTool(tool('oc_get_capabilities'), testCtx.ctx, {}));
+  assert.deepEqual(payload.settings.writable, ['heads', 'hyst', 'tp2_shift']);
+  assert.deepEqual(payload.settings.readonly, ['auto_mode']);
+});
+
+test('oc_get_capabilities: пустые списки с устройства не подменяются встроенными', async (t) => {
+  const infoWithSettings = {
+    ...INFO_110,
+    oc: { ...INFO_110.oc, settings: { writable: [], readonly: [] } },
+  };
+  const testCtx = await makeTestContext([
+    signInRoute(),
+    infoRoute(infoWithSettings),
+    featuresRoute(),
+  ]);
+  t.after(() => testCtx.cleanup());
+
+  const payload = payloadOf(await runTool(tool('oc_get_capabilities'), testCtx.ctx, {}));
+  assert.deepEqual(payload.settings.writable, []);
+  assert.deepEqual(payload.settings.readonly, []);
+});
+
 test('oc_diagnostics не делает сетевых вызовов и не содержит секретов', async (t) => {
   const testCtx = await makeTestContext([signInRoute(), infoRoute()]);
   t.after(() => testCtx.cleanup());

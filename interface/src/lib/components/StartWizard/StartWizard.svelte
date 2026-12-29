@@ -14,6 +14,10 @@
 	import Step7 from '$lib/components/StartWizard/steps/WizardStep7.svelte';
 	import type { SsvcSettings } from '$lib/types/ssvc';
 	import { fetchSettings, getInfo, saveSettings, sendCommand } from '$lib/api/ssvcApi';
+	import {
+		filterWritableSettings,
+		type SettingsCapabilities
+	} from '$lib/utils/settingCapabilities';
 	import { getActiveProfile, saveCurrentSettingsToProfile } from '$lib/api/Profiles';
 	import { normalizeSettingsForWizard } from '$lib/components/StartWizard/wizardDefaults';
 	import { formulaStartTempForMode } from '$lib/actions/rectificationRules';
@@ -69,6 +73,8 @@
 	 * хотя `SET tails` такой контроллер не принимает.
 	 */
 	let firmwareMode = $state<string | undefined>(undefined);
+	/** Внутренний реестр редактируемости настроек из `/rest/oc/info`. */
+	let settingsCapabilities = $state<SettingsCapabilities | null>(null);
 
 	// Текущий шаг из кэшированного массива
 	const currentStep = $derived(cachedVisibleSteps[currentIndex] ?? null);
@@ -82,6 +88,7 @@
 			try {
 				const info = await getInfo();
 				firmwareMode = info?.ssvc?.mode;
+				settingsCapabilities = info?.oc?.settings ?? null;
 				// Ветка 2.2.* (хвосты) не поддерживает release-поля; 2.3.* —
 				// поддерживает. При неизвестной ветке — флаг openConnect.
 				releaseSupported = releaseFieldsAvailable(
@@ -243,7 +250,12 @@
 			 * принести `tails` от 2.2.* на устройство 2.3.* (и наоборот), и такой
 			 * `SET` молча не применялся бы, а мастер показывал бы успех.
 			 */
-			const payload = filterPayloadByFirmwareMode(diff, firmwareMode);
+			// Справочные поля (для которых нет SET) не отправляем, даже если
+			// будущая правка интерфейса случайно изменит их в черновике.
+			const payload = filterWritableSettings(
+				filterPayloadByFirmwareMode(diff, firmwareMode) as Record<string, unknown>,
+				settingsCapabilities
+			);
 			// Начало формулы приводим к тому же значению, которое видел пользователь:
 			// в «Авто 92+» это 92 °C, в остальных режимах — кламп 84…100 °C. Поле
 			// уходит на контроллер, только если пользователь его действительно менял.

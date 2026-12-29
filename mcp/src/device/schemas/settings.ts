@@ -98,12 +98,13 @@ export const KNOWN_SETTING_KEYS: readonly string[] = [
 ];
 
 /**
- * Ключи, которые `GET /rest/settings` отдаёт, но `PUT` молча игнорирует:
+ * Ключи, которые `GET /rest/settings` отдаёт, но `PUT` не принимает:
  * их нет в `PARAM_HANDLERS` прошивки (mcp-contract-notes.md §C.3).
  *
- * Знание не выводится из устройства: `ignored` в ответе PUT приходит без причины,
- * поэтому список зафиксирован здесь и используется в `ignored_reasons`
- * (`oc_update_settings`) и в `settings.readonly` (`oc_get_capabilities`).
+ * Запасной список для прошивок без `oc.settings` в `/rest/oc/info`: свежая
+ * прошивка отдаёт реестр `settings.readonly/writable` сама. Используется в
+ * `oc_update_settings` (отклонение справочных полей до PUT, `ignored_reasons`)
+ * и в `settings.readonly` (`oc_get_capabilities`).
  */
 export const READ_ONLY_SETTING_KEYS: readonly string[] = [
   'sound',

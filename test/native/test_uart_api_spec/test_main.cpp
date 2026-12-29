@@ -11,6 +11,7 @@
 #include <cstdio>
 #include "core/SsvcUartApiSpec/SsvcUartApiSpec.h"
 #include "core/SsvcApiCapabilities/SsvcApiCapabilities.h"
+#include "core/SsvcSettings/SettingsFieldCapabilities.h"
 
 TEST_CASE("SsvcUartApiSpec - SpeedLimits") {
     CHECK(SsvcUartApiSpec::SPEED_TIME_MAX == doctest::Approx(99.9f));
@@ -276,6 +277,34 @@ TEST_CASE("SsvcUartApiSpec - ParseApiVersion rejects comma separator") {
     CHECK_FALSE(SsvcUartApiSpec::parseApiVersion("1,7", version));
     CHECK(SsvcUartApiSpec::parseApiVersion("1.10", version));
     CHECK(version.code() == 110);
+}
+
+TEST_CASE("SettingsFieldCapabilities - GET_SETTINGS keys registry") {
+    // Реестр покрывает все поля GET_SETTINGS, включая справочные
+    // (tp2_shift, tp_filter) и историческое autoresume. При добавлении поля в
+    // протокол или появлении обработчика SET список правится в одном месте.
+    using namespace SettingsFieldCapabilities;
+    CHECK(GET_SETTINGS_KEY_COUNT == 41);
+    CHECK(isGetSettingsKey("heads"));
+    CHECK(isGetSettingsKey("tp2_shift"));
+    CHECK(isGetSettingsKey("tp_filter"));
+    CHECK(isGetSettingsKey("autoresume"));
+    CHECK(isGetSettingsKey("backlight"));
+    CHECK_FALSE(isGetSettingsKey("unknown_field"));
+    CHECK_FALSE(isGetSettingsKey("s_temp"));
+
+    int unique = 0;
+    for (int i = 0; i < GET_SETTINGS_KEY_COUNT; ++i) {
+        bool seen = false;
+        for (int j = 0; j < i; ++j) {
+            if (std::string(GET_SETTINGS_KEYS[i]) == GET_SETTINGS_KEYS[j]) {
+                seen = true;
+                break;
+            }
+        }
+        if (!seen) ++unique;
+    }
+    CHECK(unique == GET_SETTINGS_KEY_COUNT);
 }
 
 TEST_CASE("SsvcUartApiSpec - target API version is consistent with GET_LOG") {

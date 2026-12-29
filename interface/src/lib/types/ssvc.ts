@@ -64,6 +64,15 @@ export type os_info = {
 	api_compatibility?: 'unknown' | 'too_old' | 'supported';
 	/** Реестр возможностей: чем можно пользоваться на этом устройстве. */
 	api_features?: OcApiFeature[];
+	/**
+	 * Внутренний реестр редактируемости настроек SSVC: какие поля принимает
+	 * SET, а какие только возвращаются GET_SETTINGS. Необязателен для старых
+	 * прошивок openConnect.
+	 */
+	settings?: {
+		writable?: string[];
+		readonly?: string[];
+	};
 };
 
 // ======================== Статус ректификации ======================== //

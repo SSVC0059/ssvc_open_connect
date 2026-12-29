@@ -45,10 +45,19 @@ curl -X GET http://DEVICE_IP/rest/oc/info \
         "api_compatibility": "supported",
         "api_features": [
           { "name": "get_log", "min_api": "1.10", "available": true }
-        ]
+        ],
+        "settings": {
+          "writable": ["heads", "hyst", "predec", "..."],
+          "readonly": ["tp2_shift", "tp_filter", "hearts_pause", "..."]
+        }
       }
     }
     ```
+    `oc.settings` — внутренний реестр для клиентов: `writable` — поля настроек, для
+    которых в прошивке есть обработчик `SET` (в том числе оперативные `s_*` и
+    `tank_mmhg_act`); `readonly` — справочные поля `GET_SETTINGS`, которые нельзя
+    записать через `PUT /rest/settings`. На старых прошивках openConnect поле
+    может отсутствовать.
 *   **`401 Unauthorized`**: Ошибка аутентификации.
 *   **`500 Internal Server Error`**: Внутренняя ошибка сервера.
 

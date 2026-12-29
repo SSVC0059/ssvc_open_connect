@@ -54,8 +54,9 @@ JSON-объект. Имя команды — в поле **`commands`** (име�
 | `get_log` | получить журнал (`parameters` — номер процесса или пусто) | нет (сессия журнала) |
 | `emergency_stop` | `STOP` вне общего FIFO, с новым поколением safety | не всегда |
 
-Имена, параметры и allowlist — прежние; коды `400/501/503` не менялись, а у
-`set` появился отказ `409` в режиме «Только чтение» (см. таблицу ниже).
+Имена, параметры и allowlist — прежние. У `set` есть отказ `409` в режиме
+«Только чтение» и `400`, если в параметрах есть справочное поле без обработчика
+`SET` (см. таблицу ниже).
 
 ### Пример запроса (curl)
 
@@ -113,6 +114,7 @@ UART-команды нет). `GET /rest/commands/0` вернёт `404`.
 | `200` | application/json | `{"status":"accepted","command":"…","commandId":N[,"warnings":[…]]}` | принято в очередь |
 | `400` | text/plain | `Invalid JSON format` | тело не JSON-объект |
 | `400` | text/plain | `Missing or invalid 'commands' field` | нет строкового `commands` |
+| `400` | application/json | `{"success":false,"error":"read_only_setting","message":"Setting is read-only"}` | команда `set` пытается изменить справочное поле (есть в `GET_SETTINGS`, но нет обработчика `SET`) |
 | `401` | — | пусто | нет токена/не тот пользователь |
 | `409` | application/json | `{"success":false,"error":"read_only","message":"Read-only mode is enabled"}` | режим «Только чтение»: команда `set` запрещена |
 | `409` | application/json | `{"status":"rejected","command":"start","blockReasons":[…]}` | предохранитель XKC-25 в режиме block |
@@ -185,7 +187,7 @@ curl -X GET http://DEVICE_IP/rest/commands/42 \
 | `running` | воркер забрал команду и начал работу (после проверок generation/safety и откладывания на время лог-сессии) | `SsvcCommandsQueue.cpp:458` |
 | `sent` | байты успешно записаны в UART (не терминальное состояние, попытки могут продолжаться) | `SsvcCommandsQueue.cpp:573` |
 | `done` | пришёл ожидаемый бит и callback подтвердил успех (`ok:true`) | `SsvcCommandsQueue.cpp:680` |
-| `rejected` | отказ на постановке: `invalid_parameters`, `no_supported_params`, `api_unknown`, `feature_unsupported`, `not_ready`, `queue_full`, `safety_rejected` | `SsvcCommandsQueue.cpp:875,898,927,936,964-969`, `:1079-1090`; `emergency_stop` — `:290-295` |
+| `rejected` | отказ на постановке: `invalid_parameters`, `no_supported_params`, `api_unknown`, `feature_unsupported`, `read_only_setting`, `not_ready`, `queue_full`, `safety_rejected` | `SsvcCommandsQueue.cpp:875,898,927,936,964-969`, `:1079-1090`; `emergency_stop` — `:290-295` |
 | `rejected` | отказ уже после отправки: `device_rejected` (SSVC ответил `result != OK`, бит `BIT1`), `invalid_response` (бит пришёл, но ответ не разобран), `uart_write_failed` (ни одна запись в UART не удалась), `cancelled_before_send` / `stale_after_emergency_stop` (команда снята до отправки) | `SsvcCommandsQueue.cpp:424,435,682,686,690` |
 | `timeout` | попытки исчерпаны, ответа нет (`reason:"no_response"`) | `SsvcCommandsQueue.cpp:695` |
 | `sent` (итог) | ответа может не быть вовсе — `START`/`NEXT`/`RESUME`/`STOP`/`GET_LOG`: остаётся честное «отправлено, ответа не ждём» (`reason:null`); прерванная аварийной командой — `reason:"preempted_by_safety"` | `SsvcCommandsQueue.cpp:579,677,693` |
