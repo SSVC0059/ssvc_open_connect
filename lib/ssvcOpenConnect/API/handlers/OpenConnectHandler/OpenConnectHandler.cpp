@@ -18,6 +18,8 @@
  **/
 
 #include "core/SsvcOpenConnect.h"
+#include "core/SsvcSettings/SettingsFieldCapabilities.h"
+#include "core/SsvcSettings/SettingsSetterHandlers.h"
 #include "core/SsvcSettings/SsvcSettings.h"
 #include "core/ReadOnlyMode/ReadOnlyMode.h"
 #include "core/StatefulServices/TelemetryService/TelemetryService.h"
@@ -101,6 +103,24 @@ void buildInfoJson(JsonObject root) {
                               .c_str();
         item["available"] = SsvcApiCapabilities::featureAvailable(
             settings.getSsvcApiVersionCode(), feature);
+    }
+    // Внутренний реестр редактируемости настроек: клиенты (веб-интерфейс, MCP)
+    // не позволяют менять поля, для которых в OpenConnect нет обработчика SET.
+    // writable — все ключи PARAM_HANDLERS (включая оперативные s_* и
+    // tank_mmhg_act), readonly — поля GET_SETTINGS без обработчика SET.
+    // Источник истины — PARAM_HANDLERS; при появлении нового обработчика поле
+    // автоматически переходит в writable, без правок списков у клиентов.
+    JsonObject settingsCaps = oc["settings"].to<JsonObject>();
+    JsonArray writable = settingsCaps["writable"].to<JsonArray>();
+    for (const auto& entry : PARAM_HANDLERS) {
+        writable.add(entry.first.c_str());
+    }
+    JsonArray readonly = settingsCaps["readonly"].to<JsonArray>();
+    for (int index = 0; index < SettingsFieldCapabilities::GET_SETTINGS_KEY_COUNT; ++index) {
+        const char* key = SettingsFieldCapabilities::GET_SETTINGS_KEYS[index];
+        if (!SsvcSettings::isWritableSettingKey(key)) {
+            readonly.add(key);
+        }
     }
 }
 

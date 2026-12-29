@@ -16,8 +16,10 @@
  **/
 
 #include "SsvcSettings.h"
+#include "SettingsFieldCapabilities.h"
 #include "SettingsSetterHandlers.h"
 #include "SsvcJsonUtils.h"
+#include "commons/JsonSpiRamAllocator.h"
 #include "core/ReadOnlyMode/ReadOnlyMode.h"
 #include <algorithm>
 
@@ -32,6 +34,15 @@ SsvcSettings &SsvcSettings::init() {
 }
 
 SsvcSettings::SsvcSettings() = default;
+
+bool SsvcSettings::isWritableSettingKey(const std::string& key) {
+  return PARAM_HANDLERS.find(String(key.c_str())) != PARAM_HANDLERS.end();
+}
+
+bool SsvcSettings::isReadOnlySettingKey(const std::string& key) {
+  return SettingsFieldCapabilities::isGetSettingsKey(key) &&
+         !isWritableSettingKey(key);
+}
 
 bool SsvcSettings::load(const std::string &json) {
   ESP_LOGD("SsvcConnector", "Загрузка настроек контроллера");
@@ -1111,12 +1122,23 @@ bool SsvcSettings::onProfileApply(const JsonObject& src) {
     SsvcCommandsQueue::getQueue().getSettings();
     return false;
   }
-  updateStateFromJson(src);
-  // Часть полей профиля нельзя передать контроллеру: в UART API нет SET для
-  // hearts_pause, stab_limit_*, tp_filter, tp2_shift, signal_*, backlight и
-  // других «экранных» настроек. Профиль менял бы их только у нас, а на
-  // контроллере оставались бы прежние значения — интерфейс показывал бы
-  // не то, что реально работает. Перечитываем фактическое состояние.
+  // В локальный снимок переносим только поля, которые реально принимает SET.
+  // Справочные поля (tp2_shift, tp_filter, sound и т.п.) не отправляются
+  // контроллеру и должны оставаться его фактическими значениями, а не
+  // подменяться значениями из профиля. Когда в API появится SET для поля,
+  // его обработчик попадёт в PARAM_HANDLERS — фильтр пропустит поле сам.
+  JsonSpiRamAllocator writableAllocator;
+  JsonDocument writableDoc(&writableAllocator);
+  JsonObject writable = writableDoc.to<JsonObject>();
+  for (JsonPair kv : src) {
+    const std::string key = kv.key().c_str();
+    if (isWritableSettingKey(key)) {
+      writable[kv.key()] = kv.value();
+    }
+  }
+  updateStateFromJson(writable);
+  // Перечитываем фактическое состояние контроллера: часть полей профиля
+  // могла быть отброшена очередью по версии API или ветке прошивки.
   SsvcCommandsQueue::getQueue().getSettings();
   return true;
 }

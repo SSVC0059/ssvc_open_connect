@@ -69,6 +69,14 @@ void SettingsHandler::updateSettings(AsyncWebServerRequest* request, JsonVariant
 
         auto it = PARAM_HANDLERS.find(key);
         if (it == PARAM_HANDLERS.end()) {
+            if (SsvcSettings::isReadOnlySettingKey(key.c_str())) {
+                // Поле есть в GET_SETTINGS, но SET для него нет: запись
+                // запрещена, а не «успешно проигнорирована».
+                ESP_LOGE(TAG, "Read-only setting rejected: '%s'", key.c_str());
+                errors[key] = "Read-only setting";
+                hasErrors = true;
+                return;
+            }
             // Ключи, которых прошивка не знает (локальные настройки
             // OpenConnect в полном объекте настроек), не отменяют весь запрос:
             // остальные поля валидны. Клиент получает их список в "ignored" и

@@ -286,6 +286,100 @@ test('strict:true при 503 partial → validation_failed, а не тихий �
   assert.deepEqual(payload.error.details.failed, ['decrement=2']);
 });
 
+test('oc_update_settings: справочное поле отклоняется до PUT', async (t) => {
+  const testCtx = await makeTestContext([
+    signInRoute(),
+    {
+      method: 'GET',
+      path: '/rest/oc/info',
+      reply: () => ({
+        body: {
+          ssvc: { version: '2.5.1', api: '1.10', api_code: 110, mode: 'late_heads' },
+          oc: { version: '0.2.10.1' },
+        },
+      }),
+    },
+    getRoute(() => SETTINGS),
+    putRoute(() => ({
+      body: { success: true, accepted: 1, ignored: [], skipped: [] },
+    })),
+  ]);
+  t.after(() => testCtx.cleanup());
+
+  const result = await runTool(tool('oc_update_settings'), testCtx.ctx, {
+    settings: { hyst: 0.6, tp2_shift: 0.1 },
+  });
+
+  assert.equal(result.isError, true);
+  const payload = payloadOf(result);
+  assert.equal(payload.ok, false);
+  assert.equal(payload.error.code, 'validation_failed');
+  assert.deepEqual(payload.error.details.readonly_keys, ['tp2_shift']);
+  assert.equal(settingsCalls(testCtx.calls, 'PUT').length, 0, 'PUT не должен уходить');
+});
+
+test('oc_update_settings: реестр устройства приоритетнее встроенного списка справочных полей', async (t) => {
+  const testCtx = await makeTestContext([
+    signInRoute(),
+    {
+      method: 'GET',
+      path: '/rest/oc/info',
+      reply: () => ({
+        body: {
+          ssvc: { version: '2.5.1', api: '1.10', api_code: 110, mode: 'late_heads' },
+          oc: {
+            version: '0.2.10.1',
+            settings: { writable: ['hyst', 'tp2_shift'], readonly: ['auto_mode'] },
+          },
+        },
+      }),
+    },
+    getRoute(() => SETTINGS),
+    putRoute(() => ({
+      body: { success: true, accepted: 2, ignored: [], skipped: [] },
+    })),
+  ]);
+  t.after(() => testCtx.cleanup());
+
+  const result = await runTool(tool('oc_update_settings'), testCtx.ctx, {
+    settings: { hyst: 0.6, tp2_shift: 0.1 },
+  });
+
+  assert.equal(result.isError, undefined);
+  assert.equal(settingsCalls(testCtx.calls, 'PUT').length, 1);
+});
+
+test('oc_update_settings: пустой readonly от устройства разрешает поле без видимого fallback', async (t) => {
+  const testCtx = await makeTestContext([
+    signInRoute(),
+    {
+      method: 'GET',
+      path: '/rest/oc/info',
+      reply: () => ({
+        body: {
+          ssvc: { version: '2.5.1', api: '1.10', api_code: 110, mode: 'late_heads' },
+          oc: {
+            version: '0.2.10.1',
+            settings: { writable: ['hyst', 'tp2_shift'], readonly: [] },
+          },
+        },
+      }),
+    },
+    getRoute(() => SETTINGS),
+    putRoute(() => ({
+      body: { success: true, accepted: 2, ignored: [], skipped: [] },
+    })),
+  ]);
+  t.after(() => testCtx.cleanup());
+
+  const result = await runTool(tool('oc_update_settings'), testCtx.ctx, {
+    settings: { hyst: 0.6, tp2_shift: 0.1 },
+  });
+
+  assert.equal(result.isError, undefined);
+  assert.equal(settingsCalls(testCtx.calls, 'PUT').length, 1);
+});
+
 test('400 с полями → validation_failed с details.fields и без перечитывания', async (t) => {
   const testCtx = await makeTestContext([
     signInRoute(),
@@ -420,17 +514,26 @@ test('oc_get_settings: predec=13 при hyst=0.06 — предупреждени
   assert.equal(warning.field, 'predec');
 });
 
-test('oc_update_settings: ignored объясняется как read-only, warnings — по применённому', async (t) => {
-  let current: Record<string, unknown> = { ...SETTINGS, auto_mode: false };
+test('oc_update_settings: warnings считаются по применённому состоянию', async (t) => {
+  let current: Record<string, unknown> = { ...SETTINGS, hyst: 0.5, predec: 7 };
   const testCtx = await makeTestContext([
     signInRoute(),
+    {
+      method: 'GET',
+      path: '/rest/oc/info',
+      reply: () => ({
+        body: {
+          ssvc: { version: '2.5.1', api: '1.10', api_code: 110, mode: 'late_heads' },
+          oc: { version: '0.2.10.1' },
+        },
+      }),
+    },
     getRoute(() => current),
     putRoute((call) => {
       const body = call.body as Record<string, unknown>;
-      const { auto_mode: _dropped, ...applied } = body;
-      current = { ...current, ...applied };
+      current = { ...current, ...body };
       return {
-        body: { success: true, accepted: Object.keys(applied).length, ignored: ['auto_mode'], skipped: [] },
+        body: { success: true, accepted: Object.keys(body).length, ignored: [], skipped: [] },
       };
     }),
   ]);
@@ -438,12 +541,10 @@ test('oc_update_settings: ignored объясняется как read-only, warni
 
   const payload = payloadOf(
     await runTool(tool('oc_update_settings'), testCtx.ctx, {
-      settings: { hyst: 0.06, predec: 13, auto_mode: true },
+      settings: { hyst: 0.06, predec: 13 },
     }),
   );
 
-  assert.deepEqual(payload.ignored, ['auto_mode']);
-  assert.match(payload.ignored_reasons.auto_mode, /read-only/);
   const warning = payload.warnings.find(
     (entry: { code: string }) => entry.code === 'predec_hyst_incompatible',
   );

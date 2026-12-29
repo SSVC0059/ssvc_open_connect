@@ -1140,6 +1140,12 @@ bool SsvcCommandsQueue::pushCommandInQueue(const SsvcCommandType type,
         const std::string name = equals == std::string::npos
                                      ? part
                                      : SsvcApiCapabilities::trimCopy(part.substr(0, equals));
+        if (SsvcSettings::isReadOnlySettingKey(name)) {
+          ESP_LOGW(TAG, "SET отклонён: поле '%s' нельзя изменить через SET", name.c_str());
+          journalRejected(commandNameFor(type), parameters, "read_only_setting");
+          rememberRejection("read_only_setting", "", "", deviceApi);
+          return false;
+        }
         const bool wrongBranch = tailsBranch ? SsvcSettings::isLateHeadsBranchSetParam(name)
                                              : SsvcSettings::isTailsBranchSetParam(name);
         if (wrongBranch) {

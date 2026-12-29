@@ -11,6 +11,10 @@
 	import { getActiveProfile, saveCurrentSettingsToProfile } from '$lib/api/Profiles';
 	import GeneralSettings from '$lib/components/SsvcSettings/GeneralSettings.svelte';
 	import FlowSettings from '$lib/components/SsvcSettings/FlowSettings.svelte';
+	import {
+		isReadonlySetting,
+		type SettingsCapabilities
+	} from '$lib/utils/settingCapabilities';
 	import { readOnly, readOnlyInitialized, refreshReadOnlyState } from '$lib/stores/readOnly';
 	import TabbedPage from '$lib/components/ui/TabbedPage.svelte';
 	import type { TabItem } from '$lib/components/ui/TabbedPage.svelte';
@@ -31,6 +35,8 @@
 	 * контроллера нет; наличие поля в настройках — не признак.
 	 */
 	let firmwareMode = $state<string | undefined>(undefined);
+	/** Внутренний реестр редактируемости настроек из `/rest/oc/info`. */
+	let settingsCapabilities = $state<SettingsCapabilities | null>(null);
 	// Текущая целевая ТД1 из телеметрии: панель защиты показывает реальные
 	// пороги остановки/предекремента. null — данных ещё нет (панель покажет
 	// «Т + гистерезис» вместо точной температуры).
@@ -57,6 +63,7 @@
 		apiFeatures = info?.oc.api_features ?? [];
 		isSupportRelease = info?.oc.is_support_release;
 		firmwareMode = info?.ssvc?.mode;
+		settingsCapabilities = info?.oc?.settings ?? null;
 	};
 
 	/** Целевая ТД1 для панели защиты; устаревшие ответы отбрасываются. */
@@ -98,6 +105,11 @@
 				'Режим «Только чтение»: отправка настроек SSVC запрещена',
 				5000
 			);
+			return;
+		}
+		// Поле, для которого прошивка не принимает SET, не отправляем и здесь:
+		// интерфейс показывает его справочно, а не как редактируемое.
+		if (isReadonlySetting(field, settingsCapabilities)) {
 			return;
 		}
 		const result = await updateSetting(field, value);

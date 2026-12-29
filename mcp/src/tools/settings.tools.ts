@@ -8,7 +8,9 @@
  * Риск 1 по §2.6 не требует `confirm`, но каждая запись идёт через
  * `client.withWrite('settings', …)` и попадает в аудит. Неизвестные ключи НЕ
  * валидируются локально: прошивка отбрасывает их в `ignored`, а список
- * `PARAM_HANDLERS` в описании поля — только подсказка агенту.
+ * `PARAM_HANDLERS` в описании поля — только подсказка агенту. Справочные
+ * поля (`oc.settings.readonly` с устройства или встроенный fallback)
+ * отклоняются до PUT: прошивка не принимает для них SET.
  */
 
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -109,6 +111,48 @@ export const ocUpdateSettings = defineTool({
     const settings = rawSettings as Record<string, unknown>;
     const keys = Object.keys(settings);
 
+    // Поля, которые прошивка возвращает в GET_SETTINGS, но не принимает через
+    // SET, не отправляем: запись отклоняется до сетевого вызова. Реестр с
+    // устройства приоритетнее встроенного — при появлении нового обработчика
+    // SET поле автоматически станет записываемым. Если /rest/oc/info недоступен
+    // (старая прошивка или ошибка сети), остаётся встроенный список.
+    let deviceSettings:
+      | { writable?: readonly string[]; readonly?: readonly string[] }
+      | undefined;
+    try {
+      deviceSettings = (await ctx.caps.get()).oc.settings;
+    } catch {
+      deviceSettings = undefined;
+    }
+    let readonlyKeys: readonly string[] = READ_ONLY_SETTING_KEYS;
+    if (deviceSettings?.readonly !== undefined) {
+      // Пустой список — валидный ответ «справочных полей нет»; fallback не нужен.
+      readonlyKeys = deviceSettings.readonly;
+    } else if (deviceSettings?.writable !== undefined) {
+      // Пришёл только список записываемых полей: всё остальное, кроме
+      // оперативных, — справочное.
+      const writable = new Set(deviceSettings.writable);
+      readonlyKeys = keys.filter(
+        (key) => !writable.has(key) && !key.startsWith('s_') && key !== 'tank_mmhg_act',
+      );
+    }
+    const readonlyRequested = keys.filter((key) => readonlyKeys.includes(key));
+    if (readonlyRequested.length > 0) {
+      throw new OcError(
+        'validation_failed',
+        `Поля только для чтения нельзя изменить: ${readonlyRequested.join(', ')}`,
+        {
+          hint:
+            'Уберите поля, для которых прошивка не принимает SET, и повторите запрос. ' +
+            'Их можно изменить только на самом контроллере.',
+          details: {
+            reason: 'read_only_settings',
+            readonly_keys: readonlyRequested,
+          },
+        },
+      );
+    }
+
     try {
       const outcome = await updateSettings(ctx.client, settings, {
         strict: args.strict === true,
@@ -132,7 +176,7 @@ export const ocUpdateSettings = defineTool({
         accepted: outcome.accepted,
         ignored: outcome.ignored,
         skipped: outcome.skipped,
-        ignored_reasons: explainIgnored([...outcome.ignored, ...outcome.skipped]),
+        ignored_reasons: explainIgnored([...outcome.ignored, ...outcome.skipped], readonlyKeys),
         warnings: lintSettings(outcome.applied ?? (settings as SsvcSettings)),
         applied: outcome.applied,
         partial: outcome.partial,
@@ -159,18 +203,21 @@ export const ocUpdateSettings = defineTool({
  * а read-only ключ (есть в GET, отсутствует в `PARAM_HANDLERS`) внешне неотличим
  * от опечатки в имени. Причина не влияет на факт записи — только на понимание агентом.
  */
-function explainIgnored(keys: readonly string[]): Record<string, string> {
+function explainIgnored(
+  keys: readonly string[],
+  readonlyKeys: readonly string[] = READ_ONLY_SETTING_KEYS,
+): Record<string, string> {
   const reasons: Record<string, string> = {};
   for (const key of keys) {
     if (Object.prototype.hasOwnProperty.call(reasons, key)) continue;
     const equals = key.indexOf('=');
-    reasons[key] = reasonFor(equals > 0 ? key.slice(0, equals) : key);
+    reasons[key] = reasonFor(equals > 0 ? key.slice(0, equals) : key, readonlyKeys);
   }
   return reasons;
 }
 
-function reasonFor(name: string): string {
-  if (READ_ONLY_SETTING_KEYS.includes(name)) {
+function reasonFor(name: string, readonlyKeys: readonly string[]): string {
+  if (readonlyKeys.includes(name)) {
     return (
       'read-only: ключ есть в GET, но отсутствует в PARAM_HANDLERS прошивки (API ≤ 1.10) — ' +
       'значение не записывается; такую настройку меняют кнопками на контроллере'

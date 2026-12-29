@@ -207,6 +207,18 @@ public:
     /** Параметр SET известен только ветке 2.3.* (подголовники). */
     static bool isLateHeadsBranchSetParam(const std::string& key);
 
+    /**
+     * Можно ли записать поле через SET.
+     *
+     * Единый источник — обработчики PARAM_HANDLERS (SettingsSetterHandlers.cpp):
+     * если в UART API появится SET для поля, достаточно добавить обработчик,
+     * и проверки начнут пропускать его автоматически.
+     */
+    static bool isWritableSettingKey(const std::string& key);
+
+    /** Поле возвращается GET_SETTINGS, но SET для него нет — справочное. */
+    static bool isReadOnlySettingKey(const std::string& key);
+
     // SETTERS
 
     bool setSsvcVersion(std::string _ssvcVersion);

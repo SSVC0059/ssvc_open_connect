@@ -281,6 +281,52 @@ describe('StartWizard', () => {
 		});
 	});
 
+	it('не отправляет справочные поля, даже если они изменились в черновике', async () => {
+		const user = userEvent.setup();
+		render(StartWizard, { props: { isOpen: true } });
+
+		await user.click(await screen.findByTestId('mock-change', {}, { timeout: 3000 }));
+		await user.click(await screen.findByTestId('mock-change-readonly', {}, { timeout: 3000 }));
+
+		const nextButton = await screen.findByRole('button', { name: /Дальше/i }, { timeout: 3000 });
+		for (let i = 0; i < 6; i++) {
+			await user.click(nextButton);
+		}
+
+		await user.click(await screen.findByRole('button', { name: /Запустить/i }, { timeout: 2000 }));
+
+		await waitFor(() => {
+			expect(saveSettings).toHaveBeenCalledWith({ hyst: 1 });
+		});
+		const sent = vi.mocked(saveSettings).mock.calls.at(-1)?.[0] as Record<string, unknown>;
+		expect(sent).not.toHaveProperty('tp2_shift');
+	});
+
+	it('реестр с устройства может разрешить поле: оно уходит в PUT', async () => {
+		const user = userEvent.setup();
+		vi.mocked(getInfo).mockResolvedValue({
+			...API_INFO_1_9,
+			oc: {
+				...API_INFO_1_9.oc,
+				settings: { writable: ['tp2_shift'], readonly: [] }
+			}
+		});
+		render(StartWizard, { props: { isOpen: true } });
+
+		await user.click(await screen.findByTestId('mock-change-readonly', {}, { timeout: 3000 }));
+
+		const nextButton = await screen.findByRole('button', { name: /Дальше/i }, { timeout: 3000 });
+		for (let i = 0; i < 6; i++) {
+			await user.click(nextButton);
+		}
+
+		await user.click(await screen.findByRole('button', { name: /Запустить/i }, { timeout: 2000 }));
+
+		await waitFor(() => {
+			expect(saveSettings).toHaveBeenCalledWith({ tp2_shift: 0.42 });
+		});
+	});
+
 	it('не закрывает мастер, если контроллер отклонил запуск', async () => {
 		const user = userEvent.setup();
 		vi.mocked(sendCommand).mockResolvedValue({ success: false, message: 'busy' });
