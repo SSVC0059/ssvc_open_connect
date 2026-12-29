@@ -36,6 +36,12 @@ node dist/index.js --stdio
 `node dist/index.js --stdio`, рабочий каталог `mcp/`; после этого инструменты видны как
 `mcp__openconnect__oc_*` в новой сессии.
 
+## MCP SuperAssistant и DeepSeek
+
+Пошаговая инструкция для новичков — установка расширения и локального прокси, подключение
+и вызов инструментов `openconnect` в чате [chat.deepseek.com](https://chat.deepseek.com):
+[MCP SuperAssistant и DeepSeek](superassistant-deepseek.md).
+
 ## Claude Desktop
 
 Claude Desktop умеет запускать stdio-серверы напрямую:
